@@ -20,7 +20,7 @@ workflows:
           set -euo pipefail
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
-      - name: Generate native App and Widget project
+      - name: Generate native iOS project
         script: |
           set -euo pipefail
           rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
@@ -50,3 +50,32 @@ workflows:
       - package-policy.log
       - ios-device.log
       - ios-simulator.log
+  ios-verify-signed:
+    name: Verify locally signed iPhone release
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      xcode: '16.4'
+    scripts:
+      - name: Verify archive digest, Apple signature, profile and entitlements
+        script: |
+          set -euo pipefail
+          export SIGNED_IPA="$(mktemp -t AirSIM-signed)"
+          trap 'rm -f "$SIGNED_IPA"' EXIT
+          python3 - <<'PY'
+          import os, re, shutil, sys, urllib.parse, urllib.request
+          url = os.environ['AIRSIM_SIGNED_ASSET_URL']
+          parts = urllib.parse.urlsplit(url)
+          if parts.scheme != 'https' or parts.hostname != 'release-assets.githubusercontent.com':
+              sys.exit('Expected a private GitHub release asset download')
+          if not re.fullmatch('[0-9a-f]{64}', os.environ['AIRSIM_SIGNED_SHA256']):
+              sys.exit('Invalid expected digest')
+          try:
+              with urllib.request.urlopen(url, timeout=45) as source, open(os.environ['SIGNED_IPA'], 'wb') as target:
+                  shutil.copyfileobj(source, target)
+          except OSError:
+              sys.exit('Signed asset download failed')
+          PY
+          python3 v2/ios/tools/verify-signed-package.py "$SIGNED_IPA" "$AIRSIM_SIGNED_SHA256" signed-verification.json
+    artifacts:
+      - signed-verification.json

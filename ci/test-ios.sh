@@ -6,15 +6,12 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   all) ;;
   navigation)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredWidgetURLArrivesAtDialerWithoutPlacingCall
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDesktopPreviewOpensDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredURLArrivesAtDialerWithoutPlacingCall
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
   focused)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredWidgetURLArrivesAtDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredURLArrivesAtDialerWithoutPlacingCall
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testWidgetAndLockScreenContentAcrossSixThemes
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDesktopPreviewOpensDialerWithoutPlacingCall
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;

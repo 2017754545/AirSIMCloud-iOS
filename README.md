@@ -1,11 +1,9 @@
 # AirSIM Cloud iOS
 
-Independent iOS build source for Codemagic. Requires iOS 18 or later. App bundle ID: `com.starryxhs.airsim`; Widget bundle ID: `com.starryxhs.airsim.widgets`.
+AirSIM Cloud runs on iOS 18 and later. Build 200106 contains the iPhone app with bundle ID `com.starryxhs.airsim`. System calls use CallKit.
 
-The source includes the App, Widget/Live Activity, Swift packages, native tests and existing brand icon. It has no backend, Android or gateway sources, private Git history, credentials, provisioning profiles or signing identities. `SOURCE.json` records the exported source revision and file digests.
+Codemagic workflow `ios-v2-build` compiles Release for iPhone. `AIRSIM_VALIDATION_SCOPE=navigation` runs the client unit tests, the registered dial URL test and secondary navigation. Choose `focused` to include login themes and large text or `all` for the complete simulator UI suite. Additional unit test selections are `unit`, `boundary` and `route`.
 
-In Codemagic, use workflow `ios-v2-build`. The default `AIRSIM_VALIDATION_SCOPE=navigation` runs all App unit tests plus registered Widget URL, desktop preview and secondary navigation checks. `focused` adds login and Widget six-theme content screenshots and large text; `all` runs the full available UI matrix. Other scopes are `unit`, `boundary` and `route`.
+The build publishes an unsigned IPA for local signing. `SOURCE.json` records the source commit and file digests. Simulator tests use fixture accounts and intercepted requests. Carrier audio, stereo recording playback and push delivery require verification on an installed device.
 
-Artifacts named `BUILD-ONLY-unsigned.ipa` cannot be installed. Signing remains a separate local step requiring valid profiles for both the App and extension. SDK compilation, simulator content screenshots and synthetic request tests do not establish real-device calls, SMS, push, Widget presentation or stereo recording acceptance. Test requests are intercepted; UI previews do not submit carrier commands.
-
-See [ATTRIBUTIONS.md](ATTRIBUTIONS.md) for UI design attribution.
+Design attribution is in [ATTRIBUTIONS.md](ATTRIBUTIONS.md).

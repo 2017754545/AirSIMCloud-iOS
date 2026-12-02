@@ -44,7 +44,6 @@ private struct SnapshotRequest {
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     let api: CloudAPI
     let audio: CloudAudioController
-    let liveActivity: CloudLiveActivityController
     let callKit = CloudRuntime.shared.callKit
     private var outgoingID: UUID?
     private var outgoingGateway: String?
@@ -52,7 +51,6 @@ private struct SnapshotRequest {
     private var commandTask: Task<Void, Never>?
     var callInterfaceMessage: String?
     @ObservationIgnored private var snapshotRequest: SnapshotRequest?
-    @ObservationIgnored private var activityPulse: Task<Void, Never>?
     var previewMode = false
     init(loadSession: Bool = true, sessionCoordinator supplied: CloudSessionCoordinator? = nil,
          configuration: URLSessionConfiguration? = nil) {
@@ -61,7 +59,6 @@ private struct SnapshotRequest {
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
         audio = CloudAudioController(api: api)
-        liveActivity = CloudLiveActivityController(performSystemRequests: loadSession)
         sessionCoordinator.renew = { try await client.refreshSession($0) }
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
@@ -72,14 +69,12 @@ private struct SnapshotRequest {
                 if old?.accessToken == next.accessToken { return }
                 self.audio.update(call: self.presentedCall, auth: next,
                     gateway: self.gateways.first { $0.id == self.presentedCall?.gatewayId })
-                self.synchronizeLiveActivity()
             }
         }
         guard loadSession else { return }
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
         catch { errorMessage = error.localizedDescription }
-        synchronizeLiveActivity()
         callKit.onControl = { [weak self] call, kind, digit in
             guard let self else { return false }
             return await self.controlCall(call, kind: kind, digit: digit)
@@ -176,8 +171,6 @@ private struct SnapshotRequest {
         return true
     }
     private func clearRuntimeState() {
-        activityPulse?.cancel(); activityPulse = nil
-        liveActivity.submit(nil, foreground: false)
         snapshotRequest?.task.cancel(); snapshotRequest = nil
         audio.endCall()
         callKit.endAll()
@@ -222,7 +215,6 @@ private struct SnapshotRequest {
             callKit.synchronize(calls)
             audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
             lastSync = Date()
-            synchronizeLiveActivity()
             return true
         } catch {
             if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
@@ -233,48 +225,11 @@ private struct SnapshotRequest {
         if let preferred { return choices.first { $0.id == preferred } }
         return choices.count == 1 ? choices.first : nil
     }
-    func synchronizeLiveActivity() {
-        guard !previewMode else { return }
-        let enabled = UserDefaults.standard.object(forKey: CloudActivityPresentation.enabledKey) as? Bool ?? true
-        guard enabled, let auth = credentials, let ownerString = auth.localSessionId,
-              let owner = UUID(uuidString: ownerString), let call = presentedCall, let lastSync else {
-            liveActivity.submit(nil, foreground: UIApplication.shared.applicationState == .active)
-            activityPulse?.cancel(); activityPulse = nil
-            return
-        }
-        let gateway = gateways.first { $0.id == call.gatewayId }
-        let line = gateway?.lines.first { $0.lineId == call.actualLineId }
-        let route = "\(gateway?.name ?? "云端网关") · \(line.map { "SIM \($0.slotIndex + 1)" } ?? "线路待确认")"
-        var verified = gateway?.online == true ? lastSync : Date(timeIntervalSince1970: 0)
-        if audio.running, let received = audio.quality.lastReceived, Date().timeIntervalSince1970 - received <= 2 {
-            verified = max(verified, Date(timeIntervalSince1970: received))
-        }
-        let snapshot = CloudActivityPresentation.snapshot(call: call, owner: owner, name: displayName(call.peer), route: route,
-            theme: UserDefaults.standard.string(forKey: "cloud-v2-theme") ?? "system", verifiedAt: verified,
-            showCaller: UserDefaults.standard.bool(forKey: CloudActivityPresentation.callerKey))
-        liveActivity.submit(snapshot, foreground: UIApplication.shared.applicationState == .active)
-        if activityPulse == nil {
-            activityPulse = Task { [weak self] in
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(20)) } catch { return }
-                    guard let self else { return }
-                    // Refresh only from actual received PCM, never a gateway poll.
-                    if self.audio.running, let received = self.audio.quality.lastReceived,
-                       Date().timeIntervalSince1970 - received <= 2 { self.synchronizeLiveActivity() }
-                }
-            }
-        }
-    }
-    func open(_ link: CloudDeepLink) {
-        switch link {
-        case .dial: tab = 1
-        case .call(let token):
-            guard let call = presentedCall, let rawOwner = credentials?.localSessionId,
-                  let owner = UUID(uuidString: rawOwner), let snapshot = CloudActivityPresentation.snapshot(
-                    call: call, owner: owner, name: "", route: "", theme: "system", verifiedAt: Date(), showCaller: false),
-                  snapshot.attributes.call.linkToken(owner: owner) == token else { return }
-            tab = 0
-        }
+    func open(_ url: URL) {
+        guard url.scheme?.lowercased() == "airsim-v2", url.host == "dial",
+              url.user == nil, url.password == nil, url.port == nil, url.query == nil,
+              url.fragment == nil, url.path.isEmpty || url.path == "/" else { return }
+        tab = 1
     }
     func displayName(_ number: String) -> String {
         let normalized = number.filter(\.isNumber)

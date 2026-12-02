@@ -2,7 +2,7 @@ import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
-    @MainActor func testRegisteredWidgetURLArrivesAtDialerWithoutPlacingCall() throws {
+    @MainActor func testRegisteredURLArrivesAtDialerWithoutPlacingCall() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-cloud-v2-theme", "system"]
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
@@ -19,38 +19,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertEqual(app.alerts.count, 0)
         XCTAssertFalse(app.buttons["挂断"].exists)
         let image = XCTAttachment(screenshot: app.screenshot())
-        image.name = "registered-widget-url-dialer"; image.lifetime = .keepAlways; add(image)
-    }
-    @MainActor func testWidgetAndLockScreenContentAcrossSixThemes() throws {
-        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
-            for page in ["widget", "desktop-lockscreen", "lock-screen", "lock-screen-incoming", "lock-screen-stale"] {
-                let app = XCUIApplication()
-                app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
-                app.launch()
-                XCTAssertTrue(app.descendants(matching: .any)["capture.\(page)"].waitForExistence(timeout: 10))
-                XCTAssertEqual(app.alerts.count, 0)
-                let screenshot = XCTAttachment(screenshot: app.screenshot())
-                screenshot.name = "\(page)-\(theme)"; screenshot.lifetime = .keepAlways; add(screenshot)
-                app.terminate()
-            }
-        }
-    }
-    @MainActor func testDesktopPreviewOpensDialerWithoutPlacingCall() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-cloud-v2-theme", "system"]
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
-        app.launch()
-        for _ in 0..<4 {
-            if app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "桌面与锁屏")).firstMatch.isHittable { break }
-            app.swipeUp()
-        }
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "桌面与锁屏")).firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["桌面与锁屏"].waitForExistence(timeout: 5))
-        app.buttons["desktop.openDialer"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["dial.number"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.alerts.count, 0)
-        XCTAssertFalse(app.buttons["挂断"].exists)
+        image.name = "registered-url-dialer"; image.lifetime = .keepAlways; add(image)
     }
     @MainActor func testPrimaryPagesAcrossSixThemes() throws {
         for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {

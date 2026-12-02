@@ -5,7 +5,6 @@ import SwiftUI
 struct ScreenshotHost: View {
     let page: String
     @Bindable var store: CloudStore
-    @AppStorage("cloud-v2-theme") private var theme = "system"
     init(page: String, store: CloudStore) {
         self.page = page
         self.store = store
@@ -56,26 +55,6 @@ struct ScreenshotHost: View {
             else if page == "help" { NavigationStack { HelpView() } }
             else if page == "connection" { NavigationStack { ConnectionView(store: store) } }
             else if page == "about" { NavigationStack { AboutView() } }
-            else if page == "desktop-lockscreen" { NavigationStack { LockScreenSettingsView(store: store) } }
-            else if page == "widget" {
-                NavigationStack {
-                    CloudPage(title: "桌面小组件") {
-                        CloudDialWidgetContent(theme: CloudTheme(rawValue: theme) ?? .system)
-                            .padding(18).frame(width: 156, height: 156)
-                            .background((CloudTheme(rawValue: theme) ?? .system).palette.card, in: RoundedRectangle(cornerRadius: 22))
-                    }
-                }
-            }
-            else if ["lock-screen", "lock-screen-incoming", "lock-screen-stale"].contains(page) {
-                NavigationStack {
-                    CloudPage(title: "锁屏通话") {
-                        CloudCallActivityCard(state: .init(phase: page == "lock-screen-incoming" ? .incoming : .active,
-                            displayName: "张伟", route: "Android 网关 · SIM 1", theme: theme,
-                            activeAt: Date().addingTimeInterval(-156), verifiedAt: Date()), stale: page == "lock-screen-stale")
-                            .background((CloudTheme(rawValue: theme) ?? .system).palette.card, in: RoundedRectangle(cornerRadius: 22))
-                    }
-                }
-            }
             else { CloudTabsView(store: store) }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
     }

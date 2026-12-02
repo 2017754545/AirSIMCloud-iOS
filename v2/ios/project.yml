@@ -11,16 +11,14 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: '18.0'
     DEVELOPMENT_TEAM: '77NNLP7P42'
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: '200105'
+    CURRENT_PROJECT_VERSION: '200106'
     MARKETING_VERSION: '2.0.0'
 targets:
   AirSIMCloudV2:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources: [App]
     dependencies:
-      - target: AirSIMCloudWidgets
-        embed: true
       - package: AirSIMDomain
         product: AirSIMDomain
       - package: AirSIMDomain
@@ -33,18 +31,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/AirSIMCloud.entitlements
         TARGETED_DEVICE_FAMILY: '1'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  AirSIMCloudWidgets:
-    type: app-extension
-    platform: iOS
-    sources: [Widgets, Shared, App/UI/CloudTheme.swift]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.starryxhs.airsim.widgets
-        INFOPLIST_FILE: Config/WidgetInfo.plist
-        GENERATE_INFOPLIST_FILE: NO
-        APPLICATION_EXTENSION_API_ONLY: YES
-        SKIP_INSTALL: YES
-        TARGETED_DEVICE_FAMILY: '1'
   AirSIMCloudV2Tests:
     type: bundle.unit-test
     platform: iOS

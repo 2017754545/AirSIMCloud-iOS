@@ -49,8 +49,6 @@ struct AccountView: View {
             CloudCard {
                 NavigationLink { AppearanceView() } label: { CloudRow(title: "外观", symbol: "paintpalette", value: "六种主题") }
                 Divider().overlay(p.separator)
-                NavigationLink { LockScreenSettingsView(store: store) } label: { CloudRow(title: "桌面与锁屏", symbol: "rectangle.stack") }
-                Divider().overlay(p.separator)
                 NavigationLink { NotificationSettingsView() } label: { CloudRow(title: "系统权限与后台", symbol: "hand.raised") }
             }
         }.toolbar(.hidden, for: .navigationBar)

@@ -20,7 +20,6 @@
 <key>NSContactsUsageDescription</key><string>用于在本机匹配来电姓名、选择拨号和短信联系人</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><false/></dict>
 <key>UIBackgroundModes</key><array><string>voip</string><string>audio</string><string>remote-notification</string></array>
-<key>NSSupportsLiveActivities</key><true/>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>com.starryxhs.airsim.navigation</string>
 <key>CFBundleURLSchemes</key><array><string>airsim-v2</string></array>

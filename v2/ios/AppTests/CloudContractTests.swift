@@ -2,6 +2,22 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class CloudContractTests: XCTestCase {
+    @MainActor func testDialURLOnlyOpensTheDialer() throws {
+        let store = CloudStore(loadSession: false)
+        store.tab = 3
+        store.dialedNumber = "123"
+        for raw in ["airsim-v2://dial/123", "airsim-v2://dial?number=123", "airsim-v2://dial#answer",
+                    "airsim-v2://user@dial", "airsim-v2://dial:42", "airsim-v2://call/old"] {
+            store.open(try XCTUnwrap(URL(string: raw)))
+            XCTAssertEqual(store.tab, 3)
+        }
+        store.open(try XCTUnwrap(URL(string: "airsim-v2://dial")))
+        XCTAssertEqual(store.tab, 1)
+        XCTAssertEqual(store.dialedNumber, "123")
+        XCTAssertTrue(store.calls.isEmpty)
+        XCTAssertNil(store.presentedCall)
+    }
+
     func testCloudEventContractDecodesSMSWithoutCallFieldsAndKeepsCursor() throws {
         let json = #"{"events":[{"event_id":"sms-101","gateway_id":"gateway-a","event":"sms.received","sequence":101,"payload":{"delivery_id":"delivery-1","actual_line_id":"sim-2"}}],"next_after":101}"#
         let decoder = JSONDecoder()

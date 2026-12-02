@@ -107,7 +107,11 @@ def verify(source, expected):
                 "profile_expires_at": extension_profile["ExpirationDate"].isoformat() + "Z",
                 "registered_device_count": len(extension_profile.get("ProvisionedDevices", []))})
         require(len(extensions) <= 1, "duplicate widget extensions")
-        require(int(info["CFBundleVersion"]) < 200104 or len(extensions) == 1, "widget extension missing from this build")
+        build = int(info["CFBundleVersion"])
+        if 200104 <= build <= 200105:
+            require(len(extensions) == 1, "widget extension missing from this build")
+        elif build >= 200106:
+            require(not extensions, "widget extension is not part of this release")
         return {
             "sha256": actual, "bundle_id": info["CFBundleIdentifier"],
             "version": info["CFBundleShortVersionString"], "build": info["CFBundleVersion"],

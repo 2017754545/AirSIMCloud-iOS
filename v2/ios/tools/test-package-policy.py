@@ -77,6 +77,11 @@ class PackagePolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "widget extension missing"):
             self.check(widget=False)
 
+    def test_single_app_release_accepts_main_bundle_and_refuses_embedded_widget(self):
+        self.assertEqual(self.check(widget=False, build="200106")["extensions"], [])
+        with self.assertRaisesRegex(ValueError, "not part of this release"):
+            self.check(build="200106")
+
     def test_foreign_or_renamed_extension_is_refused(self):
         with self.assertRaisesRegex(ValueError, "extension bundle ID"):
             self.check(identifier=MAIN + ".foreign")
