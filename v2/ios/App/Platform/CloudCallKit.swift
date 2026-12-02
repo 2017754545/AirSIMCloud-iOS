@@ -1,0 +1,120 @@
+import Foundation
+@preconcurrency import CallKit
+@preconcurrency import AVFAudio
+
+@MainActor final class CloudCallKit: NSObject, @preconcurrency CXProviderDelegate {
+    private let provider: CXProvider
+    private let controller = CXCallController()
+    private var starters: [UUID: @MainActor () async -> Bool] = [:]
+    private var calls: [UUID: CallDTO] = [:]
+    var onControl: (@MainActor (CallDTO, String, String?) async -> Bool)?
+    var onAudioActivation: (@MainActor (Bool) -> Void)?
+    var onReset: (@MainActor () -> Void)?
+    var onPrepareAudio: (@MainActor () throws -> Void)?
+    var onMute: (@MainActor (Bool) -> Void)?
+    var onStartFailed: (@MainActor (UUID) -> Void)?
+    override init() {
+        let config = CXProviderConfiguration()
+        config.supportedHandleTypes = [.phoneNumber]
+        config.maximumCallsPerCallGroup = 1
+        config.maximumCallGroups = 1
+        config.supportsVideo = false
+        config.includesCallsInRecents = false
+        provider = CXProvider(configuration: config)
+        super.init()
+        provider.setDelegate(self, queue: .main)
+    }
+    func start(id: UUID, peer: String, perform: @escaping @MainActor () async -> Bool) async throws {
+        starters[id] = perform
+        let action = CXStartCallAction(call: id, handle: CXHandle(type: .phoneNumber, value: peer))
+        do { try await controller.request(CXTransaction(action: action)) }
+        catch { starters.removeValue(forKey: id); throw error }
+    }
+    func bind(_ call: CallDTO, to id: UUID) {
+        calls[id] = call
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
+        update.hasVideo = false
+        update.supportsDTMF = true
+        provider.reportCall(with: id, updated: update)
+        if call.state == "active" { provider.reportOutgoingCall(with: id, connectedAt: call.activeAt.map { Date(timeIntervalSince1970: $0 / 1000) }) }
+        if call.state == "ended" { end(id, reason: .remoteEnded) }
+    }
+    func bindIncoming(_ call: CallDTO, to id: UUID) {
+        calls[id] = call
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
+        update.hasVideo = false
+        update.supportsDTMF = true
+        provider.reportCall(with: id, updated: update)
+    }
+    func synchronize(_ snapshots: [CallDTO]) {
+        for (id, previous) in Array(calls) {
+            guard let current = snapshots.first(where: { $0.id == previous.id }) else { continue }
+            if current.state == "ended" { end(id, reason: .remoteEnded) }
+            else { calls[id] = current }
+        }
+    }
+    func reportIncoming(id: UUID, name: String, completion: @escaping (Error?) -> Void) {
+        let update = CXCallUpdate()
+        update.localizedCallerName = name
+        update.hasVideo = false
+        update.supportsDTMF = true
+        provider.reportNewIncomingCall(with: id, update: update, completion: completion)
+    }
+    func end(_ id: UUID, reason: CXCallEndedReason) {
+        provider.reportCall(with: id, endedAt: Date(), reason: reason)
+        calls.removeValue(forKey: id)
+        starters.removeValue(forKey: id)
+    }
+    func endAll() {
+        for id in Set(calls.keys).union(starters.keys) { end(id, reason: .failed) }
+        onAudioActivation?(false)
+    }
+    func providerDidReset(_ provider: CXProvider) {
+        calls.removeAll(); starters.removeAll(); onAudioActivation?(false); onReset?()
+    }
+    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        guard let perform = starters.removeValue(forKey: action.callUUID) else { action.fail(); return }
+        do { try onPrepareAudio?() } catch {
+            action.fail(); end(action.callUUID, reason: .failed); onStartFailed?(action.callUUID); return
+        }
+        Task { @MainActor in
+            if await perform() {
+                self.provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: Date())
+                action.fulfill()
+            } else {
+                action.fail(); end(action.callUUID, reason: .failed); onStartFailed?(action.callUUID)
+            }
+        }
+    }
+    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        do { try onPrepareAudio?() } catch { action.fail(); return }
+        control(action.callUUID, kind: "answer", action: action)
+    }
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        guard let onMute else { action.fail(); return }
+        onMute(action.isMuted); action.fulfill()
+    }
+    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        control(action.callUUID, kind: "hangup", action: action)
+    }
+    func provider(_ provider: CXProvider, perform action: CXPlayDTMFCallAction) {
+        guard action.digits.count == 1 else { action.fail(); return }
+        control(action.callUUID, kind: "dtmf", digit: action.digits, action: action)
+    }
+    private func control(_ id: UUID, kind: String, digit: String? = nil, action: CXAction) {
+        Task { @MainActor in
+            // A user can answer before the event fetch has bound its exact call identity.
+            for _ in 0..<30 {
+                if calls[id] != nil { break }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { action.fail(); return }
+            }
+            guard let call = calls[id], let onControl else { action.fail(); return }
+            if await onControl(call, kind, digit) { action.fulfill() }
+            else { action.fail() }
+        }
+    }
+    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) { onAudioActivation?(true) }
+    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { onAudioActivation?(false) }
+}

@@ -1,0 +1,467 @@
+import SwiftUI
+import Observation
+import Contacts
+import AVFAudio
+
+struct LineSelection: Hashable, Identifiable, Sendable {
+    let gateway: GatewayDTO
+    let line: LineDTO
+    var id: String { "\(gateway.id)/\(line.id)" }
+}
+struct SMSDraft: Identifiable, Sendable {
+    let id = UUID()
+    let peer, text, gatewayId, lineId, routeLabel, loginId: String
+    let owner: SessionOwner
+}
+struct LocalContact: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let numbers: [String]
+}
+private struct SnapshotRequest {
+    let id: UUID
+    let loginIdentity: String
+    let task: Task<Bool, Never>
+}
+@Observable @MainActor final class CloudStore {
+    let sessionCoordinator: CloudSessionCoordinator
+    var credentials: SessionCredentials? { sessionCoordinator.credentials }
+    var gateways: [GatewayDTO] = []
+    var calls: [CallDTO] = []
+    var messages: [SMSDTO] = []
+    var contacts: [LocalContact] = []
+    var selectedCallLine: LineSelection? { didSet { if let selectedCallLine { preferredCallLineID = selectedCallLine.id } } }
+    var selectedSMSLine: LineSelection? { didSet { if let selectedSMSLine { preferredSMSLineID = selectedSMSLine.id } } }
+    @ObservationIgnored private var preferredCallLineID: String?
+    @ObservationIgnored private var preferredSMSLineID: String?
+    var dialedNumber = ""
+    var tab = 0
+    var busy = false
+    var errorMessage: String?
+    var statusMessage: String?
+    var lastSync: Date?
+    var presentedCall: CallDTO?
+    var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
+    let api: CloudAPI
+    let audio: CloudAudioController
+    let liveActivity: CloudLiveActivityController
+    let callKit = CloudRuntime.shared.callKit
+    private var outgoingID: UUID?
+    private var outgoingGateway: String?
+    private var outgoingLine: String?
+    private var commandTask: Task<Void, Never>?
+    var callInterfaceMessage: String?
+    @ObservationIgnored private var snapshotRequest: SnapshotRequest?
+    @ObservationIgnored private var activityPulse: Task<Void, Never>?
+    var previewMode = false
+    init(loadSession: Bool = true, sessionCoordinator supplied: CloudSessionCoordinator? = nil,
+         configuration: URLSessionConfiguration? = nil) {
+        let sessionCoordinator = supplied ?? CloudSessionCoordinator()
+        self.sessionCoordinator = sessionCoordinator
+        let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
+        api = client
+        audio = CloudAudioController(api: api)
+        liveActivity = CloudLiveActivityController(performSystemRequests: loadSession)
+        sessionCoordinator.renew = { try await client.refreshSession($0) }
+        sessionCoordinator.discard = { await client.discardSession($0) }
+        sessionCoordinator.didChange = { [weak self] old, next in
+            guard let self else { return }
+            if next == nil { self.clearRuntimeState() }
+            else if let next {
+                if let old, old.owner != next.owner { self.clearRuntimeState() }
+                if old?.accessToken == next.accessToken { return }
+                self.audio.update(call: self.presentedCall, auth: next,
+                    gateway: self.gateways.first { $0.id == self.presentedCall?.gatewayId })
+                self.synchronizeLiveActivity()
+            }
+        }
+        guard loadSession else { return }
+        CloudRuntime.shared.store = self
+        do { try sessionCoordinator.restore(SessionVault.load()) }
+        catch { errorMessage = error.localizedDescription }
+        synchronizeLiveActivity()
+        callKit.onControl = { [weak self] call, kind, digit in
+            guard let self else { return false }
+            return await self.controlCall(call, kind: kind, digit: digit)
+        }
+        callKit.onReset = { [weak self] in
+            self?.commandTask?.cancel()
+            self?.outgoingID = nil
+            self?.callInterfaceMessage = "系统通话服务已重置，请检查当前通话状态"
+            self?.audio.endCall()
+        }
+        callKit.onAudioActivation = { [weak self] active in self?.audio.setSystemAudio(active) }
+        callKit.onPrepareAudio = { [weak self] in try self?.audio.prepare() }
+        callKit.onMute = { [weak self] muted in self?.audio.setMuted(muted) }
+        callKit.onStartFailed = { [weak self] id in
+            guard let self, self.outgoingID == id else { return }
+            self.outgoingID = nil; self.outgoingGateway = nil; self.outgoingLine = nil
+            self.audio.endCall(); self.errorMessage = "无法启动此次通话，请检查音频权限后重试"
+        }
+    }
+    var callLines: [LineSelection] { lines(forSMS: false) }
+    var smsLines: [LineSelection] { lines(forSMS: true) }
+    func observeEvents() async {
+        guard !previewMode, let auth = credentials else { return }
+        await CloudEventChannel.run(api: api, auth: auth) { [weak self] events in
+            guard let self, self.credentials?.identity == auth.identity,
+                  await self.refresh(), self.credentials?.identity == auth.identity else { return false }
+            return events.allSatisfy { event in
+                if event.event.hasPrefix("call.") {
+                    return self.calls.contains { $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId }
+                }
+                if event.event.hasPrefix("sms.") {
+                    return self.messages.contains { $0.gatewayId == event.gatewayId && $0.deliveryId == event.payload.deliveryId && $0.actualLineId == event.payload.actualLineId }
+                }
+                return true
+            }
+        }
+    }
+    var latestMessages: [SMSDTO] {
+        var seen = Set<String>()
+        return messages.sorted { $0.occurredAt > $1.occurredAt }.filter { seen.insert($0.threadId).inserted }
+    }
+    func lines(forSMS: Bool) -> [LineSelection] {
+        gateways.flatMap { gateway in gateway.lines.filter { forSMS ? $0.smsCapable : $0.callCapable }.map { LineSelection(gateway: gateway, line: $0) } }
+    }
+    @discardableResult
+    func signIn(account: String, member: String, device: String, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            let previous = credentials
+            let request = LoginRequest(
+                accountId: account.trimmingCharacters(in: .whitespacesAndNewlines),
+                principalId: member.trimmingCharacters(in: .whitespacesAndNewlines), password: password, totp: totp,
+                device: LoginDevice(deviceId: device.trimmingCharacters(in: .whitespacesAndNewlines), deviceLabel: "iPhone"), rememberDevice: rememberDevice)
+            let response = try await api.post(SessionCredentials.self, path: "session/login", body: request)
+            guard response.session.accountId == request.accountId, response.session.principalId == request.principalId,
+                  response.session.deviceId == request.device.deviceId, !response.accessToken.isEmpty,
+                  !response.session.sessionId.isEmpty, response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
+                  rememberDevice == (response.refreshToken?.isEmpty == false) else {
+                await api.discardSession(response)
+                throw CloudError.invalidResponse
+            }
+            do { try sessionCoordinator.acceptLogin(response) }
+            catch { await api.discardSession(response); throw error }
+            if let previous { await api.discardSession(previous) }
+            await CloudRuntime.shared.registerTokens()
+            await synchronizeEvents()
+            return true
+        } catch {
+            if reportError { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    func signOut() async {
+        guard !busy, !previewMode else { return }
+        guard let auth = credentials else { clearLocalSession(); return }
+        busy = true
+        defer { busy = false }
+        do {
+            _ = try await api.post(CloudAcknowledgement.self, path: "session/logout", body: [String: String](), auth: auth)
+            guard credentials?.identity == auth.identity else { return }
+            clearLocalSession()
+        } catch {
+            guard credentials?.identity == auth.identity else { return }
+            if (error as? CloudError)?.status == 401 { clearLocalSession() }
+            else { errorMessage = "退出未完成：\(error.localizedDescription)" }
+        }
+    }
+    @discardableResult
+    func clearLocalSession() -> Bool {
+        do { try sessionCoordinator.clear() }
+        catch { errorMessage = error.localizedDescription; return false }
+        return true
+    }
+    private func clearRuntimeState() {
+        activityPulse?.cancel(); activityPulse = nil
+        liveActivity.submit(nil, foreground: false)
+        snapshotRequest?.task.cancel(); snapshotRequest = nil
+        audio.endCall()
+        callKit.endAll()
+        if let outgoingID { callKit.end(outgoingID, reason: .failed) }
+        commandTask?.cancel(); commandTask = nil
+        outgoingID = nil; outgoingGateway = nil; outgoingLine = nil
+        gateways = []; calls = []; messages = []
+        selectedCallLine = nil; selectedSMSLine = nil; presentedCall = nil
+        preferredCallLineID = nil; preferredSMSLineID = nil
+        dialedNumber = ""; lastSync = nil
+    }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard !previewMode, let auth = credentials else { return false }
+        if let request = snapshotRequest, request.loginIdentity == auth.identity { return await request.task.value }
+        snapshotRequest?.task.cancel()
+        let id = UUID()
+        let task = Task { await self.fetchSnapshot(auth: auth) }
+        snapshotRequest = SnapshotRequest(id: id, loginIdentity: auth.identity, task: task)
+        let result = await task.value
+        if snapshotRequest?.id == id { snapshotRequest = nil }
+        return result
+    }
+    private func fetchSnapshot(auth: SessionCredentials) async -> Bool {
+        do {
+            async let directory = api.get(GatewaysResponse.self, path: "gateways", auth: auth)
+            async let history = api.get(CallsResponse.self, path: "calls/recent", auth: auth)
+            async let sms = api.get(SMSResponse.self, path: "sms/messages", auth: auth)
+            let result = try await (directory, history, sms)
+            guard credentials?.identity == auth.identity else { return false }
+            gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
+            selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines)
+            selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
+            presentedCall = calls.first { $0.state != "ended" }
+            if let outgoingID, let call = calls.first(where: {
+                // Both gateway implementations use the dial command ID as the call ID.
+                $0.matchesDial(command: outgoingID, gateway: outgoingGateway, line: outgoingLine)
+            }) {
+                callKit.bind(call, to: outgoingID)
+                if call.state == "ended" { self.outgoingID = nil }
+            }
+            callKit.synchronize(calls)
+            audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
+            lastSync = Date()
+            synchronizeLiveActivity()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    private func restoreSelection(preferred: String?, choices: [LineSelection]) -> LineSelection? {
+        if let preferred { return choices.first { $0.id == preferred } }
+        return choices.count == 1 ? choices.first : nil
+    }
+    func synchronizeLiveActivity() {
+        guard !previewMode else { return }
+        let enabled = UserDefaults.standard.object(forKey: CloudActivityPresentation.enabledKey) as? Bool ?? true
+        guard enabled, let auth = credentials, let ownerString = auth.localSessionId,
+              let owner = UUID(uuidString: ownerString), let call = presentedCall, let lastSync else {
+            liveActivity.submit(nil, foreground: UIApplication.shared.applicationState == .active)
+            activityPulse?.cancel(); activityPulse = nil
+            return
+        }
+        let gateway = gateways.first { $0.id == call.gatewayId }
+        let line = gateway?.lines.first { $0.lineId == call.actualLineId }
+        let route = "\(gateway?.name ?? "云端网关") · \(line.map { "SIM \($0.slotIndex + 1)" } ?? "线路待确认")"
+        var verified = gateway?.online == true ? lastSync : Date(timeIntervalSince1970: 0)
+        if audio.running, let received = audio.quality.lastReceived, Date().timeIntervalSince1970 - received <= 2 {
+            verified = max(verified, Date(timeIntervalSince1970: received))
+        }
+        let snapshot = CloudActivityPresentation.snapshot(call: call, owner: owner, name: displayName(call.peer), route: route,
+            theme: UserDefaults.standard.string(forKey: "cloud-v2-theme") ?? "system", verifiedAt: verified,
+            showCaller: UserDefaults.standard.bool(forKey: CloudActivityPresentation.callerKey))
+        liveActivity.submit(snapshot, foreground: UIApplication.shared.applicationState == .active)
+        if activityPulse == nil {
+            activityPulse = Task { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(20)) } catch { return }
+                    guard let self else { return }
+                    // Refresh only from actual received PCM, never a gateway poll.
+                    if self.audio.running, let received = self.audio.quality.lastReceived,
+                       Date().timeIntervalSince1970 - received <= 2 { self.synchronizeLiveActivity() }
+                }
+            }
+        }
+    }
+    func open(_ link: CloudDeepLink) {
+        switch link {
+        case .dial: tab = 1
+        case .call(let token):
+            guard let call = presentedCall, let rawOwner = credentials?.localSessionId,
+                  let owner = UUID(uuidString: rawOwner), let snapshot = CloudActivityPresentation.snapshot(
+                    call: call, owner: owner, name: "", route: "", theme: "system", verifiedAt: Date(), showCaller: false),
+                  snapshot.attributes.call.linkToken(owner: owner) == token else { return }
+            tab = 0
+        }
+    }
+    func displayName(_ number: String) -> String {
+        let normalized = number.filter(\.isNumber)
+        return contacts.first { $0.numbers.contains { $0.filter(\.isNumber) == normalized } }?.name ?? number
+    }
+    func dial(peer: String? = nil, route: LineSelection? = nil) async {
+        let number = peer ?? dialedNumber
+        guard !number.isEmpty, number.count <= 32, number.allSatisfy({ "+0123456789*#".contains($0) }) else {
+            errorMessage = "请输入有效号码"; return
+        }
+        guard let route = route ?? selectedCallLine else { errorMessage = "请选择设备与 SIM 卡"; return }
+        guard route.gateway.online else { errorMessage = "所选网关已离线"; return }
+        guard outgoingID == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            errorMessage = "请在系统设置允许麦克风后再拨打电话"; return
+        }
+        do { try audio.prepare() }
+        catch { errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
+        let id = UUID()
+        let operation = id.uuidString.lowercased()
+        outgoingID = id; outgoingGateway = route.gateway.id; outgoingLine = route.line.id
+        callInterfaceMessage = nil
+        let perform: @MainActor () async -> Bool = { [weak self] in
+            guard let self else { return false }
+            let accepted = await self.submit(kind: "dial", route: route, payload: ["peer": number], operationId: operation)
+            if !accepted { self.outgoingID = nil; self.audio.endCall() }
+            else { self.observeDialCommand(id: id) }
+            return accepted
+        }
+        do { try await callKit.start(id: id, peer: number, perform: perform) }
+        catch {
+            // Reuse the exact operation if the system UI cannot accept the transaction.
+            callInterfaceMessage = "系统通话界面暂不可用，请保持应用在前台"
+            do { try audio.enableForegroundAudio() }
+            catch { outgoingID = nil; errorMessage = "无法启用应用内通话音频"; return }
+            if !(await perform()) { outgoingID = nil }
+        }
+    }
+    private func observeDialCommand(id: UUID) {
+        commandTask?.cancel()
+        guard let auth = credentials else { return }
+        // Bounded reconciliation of this one submitted command, never gateway polling.
+        commandTask = Task { [weak self] in
+            for _ in 0..<15 {
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                guard let self, self.credentials?.identity == auth.identity,
+                      self.outgoingID == id else { return }
+                do {
+                    let result = try await self.api.get(CommandResponse.self, path: "commands/\(id.uuidString.lowercased())", auth: auth)
+                    if ["failed", "expired", "cancelled"].contains(result.state) {
+                        self.callKit.end(id, reason: .failed)
+                        self.audio.endCall()
+                        self.outgoingID = nil
+                        self.statusMessage = "拨号未完成"
+                        self.errorMessage = "网关未能完成拨号，请检查设备和 SIM 卡状态（\(result.resultCode ?? result.state)）"
+                        _ = await self.refresh()
+                        return
+                    }
+                    if result.state == "completed" {
+                        await self.synchronizeEvents()
+                        return
+                    }
+                } catch {
+                    // A lost response does not mean a failed call; keep the same operation ID.
+                    self.statusMessage = "正在确认本次拨号结果"
+                }
+            }
+            self?.statusMessage = "拨号结果尚未确认，请检查云端连接后刷新"
+        }
+    }
+    func callbackRoute(_ call: CallDTO) -> LineSelection? {
+        callLines.first { $0.gateway.id == call.gatewayId && $0.line.id == call.actualLineId }
+    }
+    func prepareSMS(peer: String, text: String, route: LineSelection) -> SMSDraft? {
+        guard !peer.isEmpty, peer.count <= 32, peer.allSatisfy({ "+0123456789*#".contains($0) }),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMessage = "请输入有效的收件人号码与短信内容"; return nil
+        }
+        guard let auth = credentials, let loginId = auth.localSessionId, !loginId.isEmpty else {
+            errorMessage = "登录状态已变化，请重新登录后发送"; return nil
+        }
+        guard let current = smsLines.first(where: { $0.gateway.id == route.gateway.id && $0.line.id == route.line.id }),
+              current.gateway.online else {
+            errorMessage = "所选短信线路已不可用，请重新选择"; return nil
+        }
+        return SMSDraft(peer: peer, text: text, gatewayId: current.gateway.id, lineId: current.line.id,
+            routeLabel: "\(current.gateway.name) · SIM \(current.line.slotIndex + 1) · \(current.line.caption)",
+            loginId: loginId, owner: auth.owner)
+    }
+    func sendSMS(_ draft: SMSDraft) async -> Bool {
+        guard let auth = credentials, auth.localSessionId == draft.loginId, auth.owner == draft.owner else {
+            errorMessage = "登录状态已变化，请重新确认短信"; return false
+        }
+        guard let route = smsLines.first(where: { $0.gateway.id == draft.gatewayId && $0.line.id == draft.lineId }),
+              route.gateway.online else {
+            errorMessage = "所确认的短信线路已不可用，请重新选择并确认"; return false
+        }
+        return await submit(kind: "send_sms", route: route, payload: ["peer": draft.peer, "text": draft.text],
+            operationId: draft.id.uuidString.lowercased(), expectedLoginId: draft.loginId)
+    }
+    @discardableResult
+    func submit(kind: String, route: LineSelection, payload: [String: String] = [:], call: CallDTO? = nil, operationId: String? = nil, expectedLoginId: String? = nil) async -> Bool {
+        guard !previewMode, let auth = credentials, !busy else { return false }
+        guard expectedLoginId == nil || auth.localSessionId == expectedLoginId else { return false }
+        busy = true
+        defer { busy = false }
+        let id = operationId ?? UUID().uuidString.lowercased()
+        let command = CommandRequest(commandId: id, operationId: id, gatewayId: route.gateway.id, kind: kind,
+            requestedLineId: call == nil ? route.line.id : nil, call: call?.commandCall, payload: payload)
+        do {
+            let result = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            guard !["failed", "expired", "cancelled"].contains(result.state) else {
+                errorMessage = "网关未完成操作（\(result.resultCode ?? result.state)）"; return false
+            }
+            statusMessage = result.state == "completed" ? "操作已完成" : "请求已提交，等待网关确认"
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    func controlCall(_ call: CallDTO, kind: String, digit: String? = nil) async -> Bool {
+        guard !previewMode, let auth = credentials, ["answer", "reject", "hangup", "dtmf"].contains(kind) else { return false }
+        let id = UUID().uuidString.lowercased()
+        do {
+            let command = CommandRequest(commandId: id, operationId: id, gatewayId: call.gatewayId, kind: kind,
+                call: call.commandCall, payload: digit.map { ["digit": $0] } ?? [:])
+            let result = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            guard !["failed", "expired", "cancelled"].contains(result.state) else {
+                errorMessage = "网关未完成操作（\(result.resultCode ?? result.state)）"; return false
+            }
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    func loadContacts() async {
+        do {
+            let contactStore = CNContactStore()
+            guard try await contactStore.requestAccess(for: .contacts) else {
+                contactPermission = CNContactStore.authorizationStatus(for: .contacts); return
+            }
+            let keys = [CNContactIdentifierKey, CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+            let fetched = try contactStore.unifiedContacts(matching: CNContact.predicateForContactsInContainer(withIdentifier: contactStore.defaultContainerIdentifier()), keysToFetch: keys)
+            contacts = fetched.map { LocalContact(id: $0.identifier, name: ($0.familyName + $0.givenName).isEmpty ? "未命名联系人" : $0.familyName + $0.givenName,
+                numbers: $0.phoneNumbers.map { $0.value.stringValue }) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            contactPermission = CNContactStore.authorizationStatus(for: .contacts)
+        } catch { errorMessage = "读取通讯录失败，请在系统设置检查权限" }
+    }
+    @discardableResult
+    func synchronizeEvents(eventId: String? = nil) async -> CallDTO? {
+        guard !previewMode, let auth = credentials else { return nil }
+        do {
+            guard await refresh() else { return nil }
+            var incoming: CallDTO?
+            var cursor = 0
+            // Drain a bounded backlog with the server cursor; unconfirmed events stay pending.
+            for _ in 0..<10 {
+              let batch = try await api.get(CloudEventsResponse.self, path: "events?limit=100&after=\(cursor)", auth: auth)
+              guard credentials?.identity == auth.identity else { return nil }
+              for event in batch.events {
+                let matchingCall = calls.first {
+                    $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId
+                        && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId
+                }
+                if event.eventId == eventId, event.event == "call.incoming" { incoming = matchingCall }
+                // Only acknowledge call transitions after matching the authoritative history.
+                if event.event.hasPrefix("call."), matchingCall == nil { continue }
+                if event.event.hasPrefix("sms."), !messages.contains(where: {
+                    $0.gatewayId == event.gatewayId && $0.deliveryId == event.payload.deliveryId && $0.actualLineId == event.payload.actualLineId
+                }) { continue }
+                let pathId = event.eventId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#%"))) ?? ""
+                guard !pathId.isEmpty else { continue }
+                _ = try await api.post(CloudAcknowledgement.self, path: "events/\(pathId)/ack", body: [String: String](), auth: auth)
+              }
+              guard batch.events.count == 100, batch.nextAfter > cursor else { break }
+              cursor = batch.nextAfter
+            }
+            return incoming
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return nil
+        }
+    }
+}

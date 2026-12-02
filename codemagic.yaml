@@ -1,0 +1,52 @@
+workflows:
+  ios-v2-build:
+    name: AirSIM Cloud iOS Release compile and native checks
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      vars:
+        AIRSIM_VALIDATION_SCOPE: navigation
+    scripts:
+      - name: Prepare native build tools
+        script: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rsvg-convert >/dev/null || brew install librsvg
+          xcodebuild -version | tee toolchain.log
+          swift --version | tee -a toolchain.log
+      - name: Test Swift domain and package policy
+        script: |
+          set -euo pipefail
+          swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
+          python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+      - name: Generate native App and Widget project
+        script: |
+          set -euo pipefail
+          rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cd v2/ios && xcodegen generate
+      - name: Build iPhone Release without signing
+        script: |
+          set -euo pipefail
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-device CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-device.log
+      - name: Package unsigned compile artifact
+        script: |
+          set -euo pipefail
+          mkdir -p build/package/Payload
+          cp -R build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app build/package/Payload/
+          cd build/package && zip -qry ../AirSIMCloudV2-BUILD-ONLY-unsigned.ipa Payload
+      - name: Test native iPhone app and navigation
+        script: bash ci/test-ios.sh
+    artifacts:
+      - build/*.ipa
+      - build/ThemeSmoke.xcresult
+      - build/screenshots/**/*.png
+      - build/screenshots/manifest.json
+      - build/build-info.json
+      - toolchain.log
+      - swift-domain.log
+      - package-policy.log
+      - ios-device.log
+      - ios-simulator.log

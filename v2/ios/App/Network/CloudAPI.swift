@@ -1,0 +1,279 @@
+import Foundation
+
+struct SessionCredentials: Codable, Sendable {
+    let accessToken: String
+    let session: LoginSession
+    var refreshToken: String? = nil
+    var refreshExpiresAt: Double? = nil
+    var refreshIdleExpiresAt: Double? = nil
+    // Local-only identity survives a token rotation, never a new MFA login.
+    var localSessionId: String? = nil
+    var verifiedAt: Double? = nil
+    var refreshAttempted: Bool? = nil
+    var identity: String { localSessionId ?? accessToken }
+    var owner: SessionOwner { SessionOwner(accountId: session.accountId, principalId: session.principalId, deviceId: session.deviceId) }
+}
+struct SessionOwner: Equatable, Sendable {
+    let accountId, principalId, deviceId: String
+}
+struct LoginSession: Codable, Sendable {
+    let sessionId: String
+    let accountId: String
+    let principalId: String
+    let deviceId: String
+    let absoluteExpiresAt: Double
+}
+struct LoginRequest: Encodable, Sendable {
+    let accountId: String
+    let principalId: String
+    let password: String
+    let totp: String
+    let device: LoginDevice
+    var rememberDevice = false
+}
+private struct RefreshRequest: Encodable, Sendable {
+    let accountId, principalId, refreshToken: String
+}
+struct LoginDevice: Encodable, Sendable {
+    let deviceId: String
+    let deviceLabel: String
+    let platform = "ios"
+}
+struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
+    var id: String { gatewayId }
+    var gatewayId: String
+    var kind: String
+    var online: Bool
+    var capabilities: [String]
+    var lines: [LineDTO]
+    var name: String { kind == "u30air" ? "U30 Air" : "Android 网关" }
+}
+struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
+    var id: String { lineId }
+    var lineId: String
+    var slotIndex: Int
+    var displayLabel: String
+    var carrierLabel: String
+    var displayNumber: String
+    var callCapable: Bool
+    var smsCapable: Bool
+    var caption: String { displayNumber.isEmpty ? displayLabel : displayNumber }
+}
+struct CallDTO: Decodable, Sendable, Identifiable, Hashable {
+    var id: String { "\(gatewayId)/\(callId)/\(generation)/\(actualLineId)" }
+    var gatewayId: String
+    var callId: String
+    var generation: Int
+    var actualLineId: String
+    var state: String
+    var peer: String
+    var startedAt: Double
+    var activeAt: Double?
+    var endedAt: Double?
+    var terminalReason: String?
+    var commandCall: CommandCall { .init(callId: callId, generation: generation, actualLineId: actualLineId) }
+    func matchesDial(command: UUID, gateway: String?, line: String?) -> Bool {
+        gatewayId == gateway && callId == command.uuidString.lowercased() && generation == 1 && actualLineId == line
+    }
+}
+struct SMSDTO: Decodable, Sendable, Identifiable, Hashable {
+    var id: String { "\(gatewayId)/\(deliveryId)" }
+    var gatewayId: String
+    var deliveryId: String
+    var actualLineId: String
+    var direction: String
+    var peer: String
+    var body: String
+    var occurredAt: Double
+    var threadId: String { "\(gatewayId)/\(actualLineId)/\(peer)" }
+}
+struct GatewaysResponse: Decodable, Sendable { let gateways: [GatewayDTO] }
+struct CallsResponse: Decodable, Sendable { let calls: [CallDTO] }
+struct SMSResponse: Decodable, Sendable { let messages: [SMSDTO] }
+struct CloudEventsResponse: Decodable, Sendable { let events: [CloudEventDTO]; let nextAfter: Int }
+struct CloudEventDTO: Decodable, Sendable {
+    let eventId: String
+    let gatewayId: String
+    let event: String
+    let sequence: Int
+    let payload: Payload
+    struct Payload: Decodable, Sendable {
+        let callId: String?
+        let generation: Int?
+        let actualLineId: String?
+        let deliveryId: String?
+    }
+}
+struct CloudAcknowledgement: Decodable, Sendable {}
+struct CommandCall: Encodable, Sendable {
+    let callId: String
+    let generation: Int
+    let actualLineId: String
+}
+struct CommandRequest: Encodable, Sendable {
+    let commandId: String
+    let operationId: String
+    let gatewayId: String
+    let kind: String
+    var requestedLineId: String? = nil
+    var call: CommandCall? = nil
+    var payload: [String: String] = [:]
+}
+struct CommandResponse: Decodable, Sendable {
+    let commandId: String
+    let state: String
+    let resultCode: String?
+}
+enum MediaStopOutcome: Sendable {
+    case completed, leaseAbsent, pending, terminalFailure
+}
+private struct FailureResponse: Decodable { let error: String }
+final class CloudRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        guard let url = request.url, CloudAPI.trusted(url) else { completionHandler(nil); return }
+        completionHandler(request)
+    }
+}
+enum CloudError: LocalizedError {
+    case server(String, Int)
+    case invalidResponse
+    var code: String? { if case .server(let code, _) = self { code } else { nil } }
+    var status: Int? { if case .server(_, let status) = self { status } else { nil } }
+    var errorDescription: String? {
+        switch self {
+        case .server(let code, let status):
+            switch code {
+            case "invalid_credentials", "unauthorized", "invalid_refresh": return "登录信息无效或会话已过期，请重新登录"
+            case "device_authorization_limit": return "保持登录的设备授权已达上限，请先在账号安全中撤销不再使用的会话"
+            case "gateway_offline": return "该网关已离线，请检查网关连接"
+            case "line_selection_required": return "请选择用于本次操作的 SIM 卡"
+            case "requested_line_unavailable": return "所选 SIM 卡当前不可用"
+            case "permission_denied": return "当前账号没有此操作权限"
+            case "login_rate_limited": return "尝试次数较多，请稍后重试"
+            case "reauthentication_required": return "请先重新验证密码与验证器代码，再执行安全操作"
+            case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
+            case "member_exists": return "这个成员 ID 已存在，请先检查成员列表"
+            case "member_revoked": return "该成员已撤销，不能恢复或重复使用原 ID"
+            case "member_limit": return "成员数量已达上限"
+            case "invalid_password": return "新密码不符合要求，请使用至少 12 位且不超过 256 字节的密码"
+            case "invalid_display_name": return "请输入有效的成员名称"
+            case "invalid_role", "invalid_member_status": return "所选成员权限或状态无效"
+            case "session_not_found": return "该登录会话已不可用，请刷新列表"
+            default: return "操作未完成（\(code)，\(status)）"
+            }
+        case .invalidResponse: return "云端响应无效，请稍后重试"
+        }
+    }
+}
+
+actor CloudAPI {
+    static let baseURL = URL(string: "https://airsim.bg5ipl.top/v2/")!
+    static func trusted(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host == baseURL.host && (url.port == nil || url.port == 443)
+            && url.user == nil && url.password == nil && url.path.hasPrefix("/v2/")
+            && !url.path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+    }
+    static func endpoint(_ path: String) throws -> URL {
+        guard !path.hasPrefix("/"), let url = URL(string: path, relativeTo: baseURL)?.absoluteURL, trusted(url) else {
+            throw CloudError.invalidResponse
+        }
+        return url
+    }
+    static func component(_ identifier: String) -> String {
+        identifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? ""
+    }
+    private let session: URLSession
+    private let coordinator: CloudSessionCoordinator?
+    init(coordinator: CloudSessionCoordinator? = nil, configuration: URLSessionConfiguration? = nil) {
+        self.coordinator = coordinator
+        let config = configuration ?? URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 30
+        config.urlCache = nil
+        config.httpShouldSetCookies = false
+        session = URLSession(configuration: config, delegate: CloudRedirectPolicy(), delegateQueue: nil)
+    }
+    func credentials(for supplied: SessionCredentials) async throws -> SessionCredentials {
+        if let coordinator { return try await coordinator.authorize(supplied) }
+        return supplied
+    }
+    func refreshSession(_ old: SessionCredentials) async throws -> SessionCredentials {
+        guard let token = old.refreshToken else { throw CloudSessionError.signInRequired }
+        return try await post(SessionCredentials.self, path: "session/refresh", body: RefreshRequest(
+            accountId: old.session.accountId, principalId: old.session.principalId, refreshToken: token))
+    }
+    // Cleanup of a discarded refresh result must not resolve to a newer login.
+    func discardSession(_ auth: SessionCredentials) async {
+        await Task.detached { [self] in
+            _ = try? await request(CloudAcknowledgement.self, path: "session/logout", method: "POST",
+                                  body: Data("{}".utf8), auth: auth, resolve: false)
+        }.value
+    }
+    func eventAuthorizationEnded(_ auth: SessionCredentials) async {
+        await coordinator?.eventAuthorizationEnded(auth)
+    }
+    // Explicit MFA can replace the login identity. Only exact stop_media cleanup
+    // may use its current credentials, and only for the same member and device.
+    func stopMedia(_ command: CommandRequest, owner: SessionOwner) async throws -> MediaStopOutcome {
+        guard command.kind == "stop_media", command.call != nil,
+              command.commandId == command.operationId, !command.commandId.isEmpty,
+              Set(command.payload.keys) == ["session_id"], command.payload["session_id"]?.isEmpty == false,
+              let coordinator else { throw CloudError.invalidResponse }
+        var auth = try await coordinator.authorizeMediaStop(owner: owner)
+        var result: CommandResponse
+        do { result = try await post(CommandResponse.self, path: "commands", body: command, auth: auth) }
+        catch CloudError.server("media_lease_unavailable", 409) {
+            // The authenticated store found no lease for this exact device,
+            // gateway, call generation, SIM and media session. This is distinct
+            // from a missing command, timeout or an untrusted response.
+            return .leaseAbsent
+        }
+        for _ in 0..<20 {
+            guard result.commandId == command.commandId else { throw CloudError.invalidResponse }
+            if result.state == "completed" { return .completed }
+            if ["failed", "expired", "cancelled"].contains(result.state) { return .terminalFailure }
+            try await Task.sleep(for: .milliseconds(250))
+            auth = try await coordinator.authorizeMediaStop(owner: owner)
+            result = try await get(CommandResponse.self, path: "commands/\(Self.component(command.commandId))", auth: auth)
+        }
+        return .pending
+    }
+    func get<T: Decodable & Sendable>(_ type: T.Type, path: String, auth: SessionCredentials) async throws -> T {
+        try await request(type, path: path, method: "GET", body: nil, auth: auth)
+    }
+    func post<T: Decodable & Sendable, B: Encodable & Sendable>(_ type: T.Type, path: String, body: B, auth: SessionCredentials? = nil) async throws -> T {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return try await request(type, path: path, method: "POST", body: encoder.encode(body), auth: auth)
+    }
+    private func request<T: Decodable & Sendable>(_ type: T.Type, path: String, method: String, body: Data?, auth supplied: SessionCredentials?, resolve: Bool = true) async throws -> T {
+        let auth: SessionCredentials?
+        if let supplied, resolve { auth = try await credentials(for: supplied) } else { auth = supplied }
+        let url = try Self.endpoint(path)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let auth {
+            request.setValue("Bearer \(auth.accessToken)", forHTTPHeaderField: "Authorization")
+            request.setValue(auth.session.accountId, forHTTPHeaderField: "x-airsim-account-id")
+            request.setValue(auth.session.principalId, forHTTPHeaderField: "x-airsim-principal-id")
+        }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, data.count <= 1_048_576,
+              let responseURL = http.url, Self.trusted(responseURL) else { throw CloudError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let code = (try? JSONDecoder().decode(FailureResponse.self, from: data).error) ?? "request_failed"
+            if resolve, http.statusCode == 401, code == "unauthorized", let auth {
+                await coordinator?.rejected(auth)
+            }
+            throw CloudError.server(code, http.statusCode)
+        }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decoded = try decoder.decode(type, from: data)
+        if resolve, let auth { await coordinator?.authenticated(auth) }
+        return decoded
+    }
+}

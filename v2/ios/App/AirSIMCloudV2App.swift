@@ -1,0 +1,125 @@
+import SwiftUI
+
+@main struct AirSIMCloudV2App: App {
+    @UIApplicationDelegateAdaptor(CloudAppDelegate.self) private var appDelegate
+    @State private var store = CloudStore()
+    @AppStorage("cloud-v2-theme") private var themeName = "system"
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            let theme = CloudTheme(rawValue: themeName) ?? .system
+            Group {
+                #if DEBUG
+                if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] { ScreenshotHost(page: page) }
+                else { CloudRootView(store: store) }
+                #else
+                CloudRootView(store: store)
+                #endif
+            }
+                .environment(\.palette, theme.palette).tint(theme.palette.tint)
+                .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+                .preferredColorScheme(theme.scheme)
+                .onOpenURL { url in if let link = CloudDeepLink(url: url) { store.open(link) } }
+                .onChange(of: themeName) { _, _ in store.synchronizeLiveActivity() }
+                .task { if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() } }
+                .onChange(of: phase) { _, value in if value == .active { Task { await store.synchronizeEvents() } } }
+        }
+    }
+}
+struct CloudRootView: View {
+    @Bindable var store: CloudStore
+    @Environment(\.palette) private var p
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        Group {
+            if store.credentials == nil { NavigationStack { LoginView(store: store) } }
+            else {
+                CloudTabsView(store: store)
+            }
+        }
+        .foregroundStyle(p.text)
+        .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil)") {
+            if phase == .active || store.presentedCall != nil { await store.observeEvents() }
+        }
+        .fullScreenCover(item: $store.presentedCall) { call in ActiveCallView(store: store, initialCall: call) }
+        .alert("AirSIM Cloud", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button("知道了", role: .cancel) { store.errorMessage = nil }
+        } message: { Text(store.errorMessage ?? "") }
+        .overlay(alignment: .top) {
+            if store.busy { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel("正在处理") }
+        }
+    }
+}
+struct CloudTabsView: View {
+    @Bindable var store: CloudStore
+    @Environment(\.palette) private var p
+    var body: some View {
+        TabView(selection: $store.tab) {
+            NavigationStack { HomeView(store: store) }.tabItem { Label("首页", systemImage: "house") }.tag(0)
+            NavigationStack { DialView(store: store) }.tabItem { Label("拨号", systemImage: "circle.grid.3x3") }.tag(1)
+            NavigationStack { MessagesView(store: store) }.tabItem { Label("消息", systemImage: "bubble.left.and.bubble.right") }.tag(2)
+            NavigationStack { AccountView(store: store) }.tabItem { Label("我的", systemImage: "person") }.tag(3)
+        }.toolbarBackground(p.background, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
+    }
+}
+struct CloudPage<Content: View>: View {
+    @Environment(\.palette) private var p
+    let title: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView { VStack(alignment: .leading, spacing: 20) { content }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity) }
+            .scrollDismissesKeyboard(.interactively)
+            .font(.body)
+            .background(p.background).navigationTitle(title)
+            .toolbar(.visible, for: .navigationBar)
+            .toolbarBackground(p.background, for: .navigationBar, .tabBar)
+            .toolbarBackground(.visible, for: .navigationBar, .tabBar)
+    }
+}
+struct LoginView: View {
+    @Bindable var store: CloudStore
+    @Environment(\.palette) private var p
+    @AppStorage("cloud-v2-account") private var account = ""
+    @AppStorage("cloud-v2-member") private var member = ""
+    @AppStorage("cloud-v2-device") private var device = ""
+    @State private var password = ""
+    @State private var totp = ""
+    @State private var rememberDevice = false
+    var body: some View {
+        CloudPage(title: "AirSIM Cloud") {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "phone.connection.fill").font(.system(size: 23, weight: .regular)).foregroundStyle(p.tint)
+                        .frame(width: 48, height: 48).background(p.card, in: RoundedRectangle(cornerRadius: 14))
+                    Text("你的电话，随身连接").font(.title2.weight(.semibold))
+                }
+                Text("通过私人云端，使用你的号码通话和收发短信").font(.subheadline).foregroundStyle(p.subtle)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+            CloudSectionHeading(title: "登录账号", detail: "由私人服务端提供")
+            CloudCard {
+                loginField("账号", text: $account).textContentType(.none).accessibilityIdentifier("login.account")
+                Divider().overlay(p.separator)
+                loginField("成员 ID", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
+                Divider().overlay(p.separator)
+                loginField("设备 ID", text: $device).textContentType(.none).accessibilityIdentifier("login.device")
+                Divider().overlay(p.separator)
+                SecureField("密码", text: $password, prompt: Text("密码").foregroundColor(p.subtle)).textContentType(.password).frame(minHeight: 52).accessibilityIdentifier("login.password")
+                Divider().overlay(p.separator)
+                TextField("六位验证器代码", text: $totp, prompt: Text("六位验证器代码").foregroundColor(p.subtle)).keyboardType(.numberPad).textContentType(.oneTimeCode).frame(minHeight: 52).accessibilityIdentifier("login.totp")
+            }
+            Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).frame(minHeight: 44)
+                .accessibilityIdentifier("login.rememberDevice")
+            Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
+                .font(.footnote).foregroundStyle(p.subtle)
+            NavigationLink("连接与账号帮助") { HelpView() }.font(.subheadline).frame(maxWidth: .infinity)
+        }.safeAreaInset(edge: .bottom, spacing: 0) {
+            Button("登录") {
+                Task { await store.signIn(account: account, member: member, device: device, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
+            }.buttonStyle(PrimaryCloudButton()).disabled(store.busy || account.isEmpty || member.isEmpty || device.isEmpty || password.isEmpty || totp.count != 6)
+                .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(p.background)
+        }
+    }
+    private func loginField(_ title: String, text: Binding<String>) -> some View {
+        TextField(title, text: text, prompt: Text(title).foregroundColor(p.subtle)).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
+    }
+}

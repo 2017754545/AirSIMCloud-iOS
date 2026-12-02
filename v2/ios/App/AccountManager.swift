@@ -1,0 +1,123 @@
+import Foundation
+import Observation
+
+@Observable @MainActor final class AccountManager {
+    var profile: AccountProfile?
+    var members: [AccountMember] = []
+    var sessions: [AccountSession] = []
+    var created: OneTimeMemberCredentials?
+    var errorMessage: String?
+    var needsReauthentication = false
+    private(set) var busy = false
+    private(set) var loading = false
+    private(set) var hasMoreSessions = false
+    private var nextSession: String?
+
+    func loadProfile(_ store: CloudStore) async {
+        guard !store.previewMode, let auth = store.credentials else { return }
+        do {
+            let result = try await store.api.get(AccountProfile.self, path: "account", auth: auth)
+            guard sameSession(store, auth) else { return }
+            guard result.accountId == auth.session.accountId, result.principalId == auth.session.principalId,
+                  result.sessionId == store.credentials?.session.sessionId else { throw CloudError.invalidResponse }
+            profile = result
+        } catch { handle(error, store: store, auth: auth) }
+    }
+    func loadMembers(_ store: CloudStore) async {
+        guard !store.previewMode, let auth = store.credentials, !loading else { return }
+        loading = true; defer { loading = false }
+        do {
+            let result = try await store.api.get(AccountMembersResponse.self, path: "members", auth: auth)
+            guard sameSession(store, auth) else { return }
+            members = result.members
+        } catch { handle(error, store: store, auth: auth) }
+    }
+    func loadSessions(_ store: CloudStore, reset: Bool = true) async {
+        guard !store.previewMode, let auth = store.credentials, !loading else { return }
+        if !reset && !hasMoreSessions { return }
+        let cursor = reset ? nil : nextSession
+        loading = true; defer { loading = false }
+        do {
+            let path = "sessions?limit=50" + (cursor.map { "&before=\(CloudAPI.component($0))" } ?? "")
+            let result = try await store.api.get(AccountSessionsResponse.self, path: path, auth: auth)
+            guard sameSession(store, auth) else { return }
+            if reset { sessions = result.sessions }
+            else {
+                let known = Set(sessions.map(\.id))
+                sessions.append(contentsOf: result.sessions.filter { !known.contains($0.id) })
+            }
+            nextSession = result.nextBefore
+            hasMoreSessions = result.sessions.count == 50 && result.nextBefore != nil && result.nextBefore != cursor
+        } catch { handle(error, store: store, auth: auth) }
+    }
+    func createMember(_ store: CloudStore, principal: String, name: String, role: AccountRole) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner,
+              AccountFormValidation.memberID(principal), AccountFormValidation.name(name) else { return false }
+        busy = true; defer { busy = false }
+        do {
+            let result = try await store.api.post(OneTimeMemberCredentials.self, path: "members",
+                body: ["principal_id": principal, "display_name": name, "role": role.rawValue], auth: auth)
+            guard sameSession(store, auth), result.principalId == principal, result.role == role,
+                  !result.temporaryPassword.isEmpty, result.totpUri.hasPrefix("otpauth://totp/") else { throw CloudError.invalidResponse }
+            created = result
+            await loadMembers(store)
+            return true
+        } catch {
+            if (error as? CloudError)?.status == nil, sameSession(store, auth), !Task.isCancelled {
+                errorMessage = "创建结果尚未确认。请先刷新成员列表，一次性账号资料不会重复返回。"
+            } else { handle(error, store: store, auth: auth) }
+            return false
+        }
+    }
+    func updateMember(_ store: CloudStore, member: AccountMember, role: AccountRole, status: MemberStatus) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner, member.status != .revoked else { return false }
+        busy = true; defer { busy = false }
+        do {
+            let result = try await store.api.post(MemberMutationResponse.self, path: "members/\(CloudAPI.component(member.id))",
+                body: ["role": role.rawValue, "status": status.rawValue], auth: auth)
+            guard sameSession(store, auth), result.principalId == member.id, result.role == role, result.status == status else {
+                throw CloudError.invalidResponse
+            }
+            if member.id == auth.session.principalId, !result.duplicate { store.clearLocalSession() }
+            else { await loadMembers(store) }
+            return true
+        } catch { handle(error, store: store, auth: auth); return false }
+    }
+    func changePassword(_ store: CloudStore, password: String) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, AccountFormValidation.password(password) else { return false }
+        busy = true; defer { busy = false }
+        do {
+            let result = try await store.api.post(PasswordChangeResponse.self, path: "account/password", body: ["new_password": password], auth: auth)
+            guard sameSession(store, auth), result.changed, result.signInRequired else { throw CloudError.invalidResponse }
+            created = nil
+            return store.clearLocalSession()
+        } catch {
+            if (error as? CloudError)?.status == nil, sameSession(store, auth), !Task.isCancelled {
+                errorMessage = "修改结果尚未确认。重新登录时请尝试刚设置的新密码。"
+            } else { handle(error, store: store, auth: auth) }
+            return false
+        }
+    }
+    func revokeSession(_ store: CloudStore, session: AccountSession) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, session.revokedAt == nil else { return false }
+        busy = true; defer { busy = false }
+        do {
+            _ = try await store.api.post(CloudAcknowledgement.self, path: "sessions/\(CloudAPI.component(session.id))/revoke", body: [String: String](), auth: auth)
+            guard sameSession(store, auth) else { return false }
+            if session.id == store.credentials?.session.sessionId { return store.clearLocalSession() }
+            await loadSessions(store)
+            return true
+        } catch { handle(error, store: store, auth: auth); return false }
+    }
+    private func sameSession(_ store: CloudStore, _ auth: SessionCredentials) -> Bool {
+        store.credentials?.identity == auth.identity
+    }
+    private func handle(_ error: Error, store: CloudStore, auth: SessionCredentials) {
+        guard sameSession(store, auth), !Task.isCancelled else { return }
+        let failure = error as? CloudError
+        if failure?.code == "reauthentication_required" { needsReauthentication = true }
+        else if failure?.status == 401 {
+            if store.clearLocalSession() { store.errorMessage = "会话已失效，请重新登录" }
+        } else { errorMessage = error.localizedDescription }
+    }
+}

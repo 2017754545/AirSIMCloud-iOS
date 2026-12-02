@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].values.flatten.find{|x| x["name"].start_with?("iPhone")}; abort "No iPhone simulator" unless d; puts d["udid"]')
+TEST_SELECTION=()
+case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
+  all) ;;
+  navigation)
+    TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredWidgetURLArrivesAtDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDesktopPreviewOpensDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
+  focused)
+    TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testRegisteredWidgetURLArrivesAtDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testWidgetAndLockScreenContentAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDesktopPreviewOpensDialerWithoutPlacingCall
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
+  unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
+  boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
+  route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;
+  *) echo 'Unknown validation scope'; exit 2 ;;
+esac
+mkdir -p build
+python3 - <<'PY'
+import json,os
+from pathlib import Path
+source=json.loads(Path('SOURCE.json').read_text())
+Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.get('CM_COMMIT'),
+    'source_revision':source['source_revision'],'build':source['build'],
+    'validation_scope':os.environ.get('AIRSIM_VALIDATION_SCOPE','navigation'),
+    'signed':False,'real_device_acceptance':False},indent=2))
+PY
+set +e
+xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+  -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
+  -resultBundlePath build/ThemeSmoke.xcresult "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-simulator.log
+RESULT=${PIPESTATUS[0]}
+set -e
+if [ -d build/ThemeSmoke.xcresult ]; then
+  xcrun xcresulttool export attachments --path build/ThemeSmoke.xcresult --output-path build/screenshots || echo 'Screenshot export failed; original xcresult is retained'
+fi
+exit "$RESULT"

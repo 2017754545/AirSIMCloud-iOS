@@ -1,0 +1,210 @@
+import Foundation
+import CryptoKit
+import AirSIMMedia
+
+enum CloudMediaError: LocalizedError {
+    case unavailable, invalidFrame, unconfirmed
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "通话音频暂不可用，请检查网关的音频桥状态"
+        case .invalidFrame: "通话音频校验失败，已停止音频连接"
+        case .unconfirmed: "网关尚未确认音频连接，请检查设备状态"
+        }
+    }
+}
+
+private struct MediaStartCommand: Encodable, Sendable {
+    let commandId, operationId, gatewayId: String
+    let kind = "start_media"
+    let call: CommandCall
+    let payload: Payload
+    struct Payload: Encodable, Sendable {
+        let sessionId, state: String
+        let expiresAt: Int64
+        let mediaKey: String
+    }
+}
+private struct MediaLease: Sendable {
+    let id: String
+    let call: CallDTO
+    let owner: SessionOwner
+    let expiresAt: Int64
+}
+
+/// One transport per logical device. Keys stay in memory and never appear in a URL or log.
+actor CloudMediaTransport {
+    private let api: CloudAPI
+    private var lease: MediaLease?
+    private var pendingStop: MediaLease?
+    private var stopOperation: String?
+    private var cipher: MediaFrameCipher?
+    private var socket: URLSessionWebSocketTask?
+    private var network: URLSession?
+    private var receiver: Task<Void, Never>?
+    private var expiry: Task<Void, Never>?
+    private var sequence: UInt32 = 0
+    private var canSend = false
+    private var stopped = true
+    init(api: CloudAPI) { self.api = api }
+
+    func start(call: CallDTO, auth: SessionCredentials, early: Bool,
+               receive: @escaping @MainActor @Sendable (Data) -> Void,
+               failed: @escaping @MainActor @Sendable (String) -> Void) async throws {
+        let auth = try await api.credentials(for: auth)
+        try Task.checkCancellation()
+        guard lease == nil else { throw CloudMediaError.unavailable }
+        if let previous = pendingStop, previous.owner != auth.owner {
+            // Its socket and keys are already closed. Never forward another
+            // owner's cleanup using the current login, or block its new call.
+            pendingStop = nil; stopOperation = nil
+        }
+        if pendingStop != nil, !(await closePendingLease()) { throw CloudMediaError.unconfirmed }
+        guard lease == nil, pendingStop == nil else { throw CloudMediaError.unavailable }
+        let id = UUID().uuidString.lowercased()
+        let expiresAt = Int64(Date().timeIntervalSince1970 * 1000) + 3_590_000
+        lease = MediaLease(id: id, call: call, owner: auth.owner, expiresAt: expiresAt)
+        stopped = false
+        let key = SymmetricKey(size: .bits256)
+        var root = key.withUnsafeBytes { Data($0) }
+        defer { root.resetBytes(in: root.startIndex..<root.endIndex) }
+        let binding = try MediaBinding(accountID: auth.session.accountId, deviceID: auth.session.deviceId,
+            gatewayID: call.gatewayId, callID: call.callId, generation: Int64(call.generation),
+            actualLineID: call.actualLineId, sessionID: id, expiresAt: expiresAt)
+        cipher = try MediaFrameCipher(rootKey: root, binding: binding)
+        sequence = 0; canSend = !early
+        let commandId = UUID().uuidString.lowercased()
+        let command = MediaStartCommand(commandId: commandId, operationId: commandId, gatewayId: call.gatewayId,
+            call: call.commandCall, payload: .init(sessionId: id, state: early ? "early" : "active", expiresAt: expiresAt,
+            mediaKey: root.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")))
+        do {
+            let accepted = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
+            guard accepted.commandId == commandId else { throw CloudError.invalidResponse }
+            var confirmed = false
+            // A lease is usable only after the gateway has claimed the start command.
+            for _ in 0..<20 {
+                try Task.checkCancellation()
+                guard lease?.id == id else { throw CancellationError() }
+                let state = try await api.get(CommandResponse.self, path: "commands/\(commandId)", auth: auth)
+                guard state.commandId == commandId else { throw CloudError.invalidResponse }
+                if ["leased", "completed"].contains(state.state) { confirmed = true; break }
+                if ["failed", "expired", "cancelled"].contains(state.state) { throw CloudMediaError.unavailable }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            guard confirmed else { throw CloudMediaError.unconfirmed }
+            try Task.checkCancellation()
+            guard lease?.id == id else { throw CancellationError() }
+            var request = URLRequest(url: URL(string: "wss://airsim.bg5ipl.top/v2/media/socket")!)
+            request.timeoutInterval = 10
+            let fields = [
+                "Authorization": "Bearer \(auth.accessToken)", "x-airsim-principal-id": auth.session.principalId,
+                "x-airsim-account-id": auth.session.accountId, "x-airsim-device-id": auth.session.deviceId,
+                "x-airsim-gateway-id": call.gatewayId, "x-airsim-call-id": call.callId,
+                "x-airsim-call-generation": String(call.generation), "x-airsim-actual-line-id": call.actualLineId,
+                "x-airsim-media-session-id": id, "x-airsim-media-state": early ? "early" : "active",
+                "x-airsim-media-expires-at": String(expiresAt), "x-airsim-media-role": "client"
+            ]
+            for (name, value) in fields { request.setValue(value, forHTTPHeaderField: name) }
+            let config = URLSessionConfiguration.ephemeral
+            config.urlCache = nil; config.httpShouldSetCookies = false
+            let session = URLSession(configuration: config, delegate: CloudRedirectPolicy(), delegateQueue: nil)
+            let ws = session.webSocketTask(with: request)
+            ws.maximumMessageSize = MediaFrameCipher.frameBytes
+            network = session; socket = ws; ws.resume()
+            receiver = Task { [weak self] in
+                do {
+                    while !Task.isCancelled {
+                        let message = try await ws.receive()
+                        guard let self else { return }
+                        let pcm = try await self.decrypt(message, leaseID: id)
+                        await receive(pcm)
+                    }
+                } catch {
+                    guard let self, await self.isCurrent(id), !Task.isCancelled else { return }
+                    await self.stop(leaseID: id)
+                    await failed("音频连接已中断，请检查云端与网关状态")
+                }
+            }
+            expiry = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(3_590_000)) } catch { return }
+                guard let self, await self.isCurrent(id) else { return }
+                await self.stop(leaseID: id)
+                await failed("本次音频会话已到期，请重新建立音频连接")
+            }
+        } catch {
+            await stop(leaseID: id)
+            throw error
+        }
+    }
+
+    func send(_ pcm: Data) async throws {
+        guard !stopped, canSend, let socket, let lease,
+              Int64(Date().timeIntervalSince1970 * 1000) < lease.expiresAt else { return }
+        guard sequence < UInt32.max / 160 else { throw CloudMediaError.unavailable }
+        sequence += 1
+        guard let frame = try cipher?.seal(pcm, direction: .uplink, sequence: sequence, timestamp: sequence * 160) else {
+            throw CloudMediaError.unavailable
+        }
+        try await socket.send(.data(frame))
+    }
+    private func decrypt(_ message: URLSessionWebSocketTask.Message, leaseID: String) throws -> Data {
+        guard !stopped, lease?.id == leaseID, let lease,
+              Int64(Date().timeIntervalSince1970 * 1000) < lease.expiresAt,
+              case .data(let bytes) = message, let pcm = try cipher?.open(bytes, direction: .downlink) else {
+            throw CloudMediaError.invalidFrame
+        }
+        return pcm
+    }
+    private func isCurrent(_ id: String) -> Bool { !stopped && lease?.id == id }
+    /// Measures only this iPhone's WSS round trip to the relay, not end-to-end voice latency.
+    func probeRTT() async -> Double? {
+        guard !stopped, let socket else { return nil }
+        let start = Date()
+        return await withCheckedContinuation { continuation in
+            socket.sendPing { @Sendable error in
+                continuation.resume(returning: error == nil ? Date().timeIntervalSince(start) * 1000 : nil)
+            }
+        }
+    }
+    func stop() async {
+        await stop(leaseID: nil)
+    }
+    private func stop(leaseID expected: String?) async {
+        // A failed old start/receiver/expiry may resume after a replacement.
+        // Its cleanup must never close that replacement's socket or keys.
+        if let expected, lease?.id != expected, pendingStop?.id != expected { return }
+        let previous = lease
+        stopped = true; canSend = false; lease = nil
+        receiver?.cancel(); receiver = nil; expiry?.cancel(); expiry = nil
+        socket?.cancel(with: .normalClosure, reason: nil); socket = nil
+        network?.invalidateAndCancel(); network = nil
+        cipher?.close(); cipher = nil
+        if let previous { pendingStop = previous; stopOperation = UUID().uuidString.lowercased() }
+        _ = await closePendingLease()
+    }
+    private func closePendingLease() async -> Bool {
+        guard let previous = pendingStop else { return true }
+        let operation = stopOperation ?? UUID().uuidString.lowercased()
+        stopOperation = operation
+        let command = CommandRequest(commandId: operation, operationId: operation, gatewayId: previous.call.gatewayId,
+            kind: "stop_media", call: previous.call.commandCall, payload: ["session_id": previous.id])
+        let api = self.api
+        // Cleanup must still run when the start/receive task was cancelled.
+        let outcome = await Task.detached {
+            try? await api.stopMedia(command, owner: previous.owner)
+        }.value
+        switch outcome {
+        case .completed?, .leaseAbsent?: break
+        case .terminalFailure?:
+            // A terminal command can never progress on an idempotent retry.
+            // Keep the exact old lease and use a fresh cleanup operation only
+            // after its definitive result, never after an ambiguous timeout.
+            if pendingStop?.id == previous.id, stopOperation == operation {
+                stopOperation = UUID().uuidString.lowercased()
+            }
+            return false
+        case .pending?, nil: return false
+        }
+        if pendingStop?.id == previous.id { pendingStop = nil; stopOperation = nil }
+        return true
+    }
+}

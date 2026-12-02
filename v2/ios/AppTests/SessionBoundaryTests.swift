@@ -1,0 +1,385 @@
+import XCTest
+import Synchronization
+@testable import AirSIMCloudV2
+
+@MainActor final class SessionBoundaryTests: XCTestCase {
+    private let now = 1_800_000_000_000.0
+    private func credential(_ token: String, account: String = "account-a", principal: String = "owner-a") -> SessionCredentials {
+        SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: account,
+            principalId: principal, deviceId: "iphone-a", absoluteExpiresAt: now + 3_600_000),
+            localSessionId: "login-\(token)", verifiedAt: now)
+    }
+    private func configuration(_ run: String, protocolClass: AnyClass) -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [protocolClass]
+        config.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        return config
+    }
+    private func eventually(_ predicate: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if predicate() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return predicate()
+    }
+    func testNewLoginStartsSnapshotWithoutWaitingForOldLogin() async throws {
+        let run = UUID().uuidString, gate = SnapshotGate(holding: ["old"])
+        SnapshotProtocol.install(run) { gate.receive($0) }
+        defer { gate.releaseAll(); SnapshotProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(credential("old"))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+            configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+        let old = Task { await store.refresh() }
+        let began = await eventually { gate.count("old") == 3 }
+        XCTAssertTrue(began)
+        try coordinator.acceptLogin(credential("new"))
+        let current = Task { await store.refresh() }
+        let newBeganBeforeOldCompleted = await eventually { gate.count("new") == 3 }
+        XCTAssertTrue(newBeganBeforeOldCompleted, "New MFA login must not join the old snapshot")
+        gate.release("old")
+        let oldResult = await old.value, newResult = await current.value
+        XCTAssertFalse(oldResult)
+        XCTAssertTrue(newResult)
+        XCTAssertEqual(store.gateways.map(\.gatewayId), ["gateway-new"])
+    }
+    func testLateOldCompletionDoesNotClearNewSnapshotCoalescer() async throws {
+        let run = UUID().uuidString, gate = SnapshotGate(holding: ["old", "new"])
+        SnapshotProtocol.install(run) { gate.receive($0) }
+        defer { gate.releaseAll(); SnapshotProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(credential("old"))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+            configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+        let old = Task { await store.refresh() }
+        let oldBegan = await eventually { gate.count("old") == 3 }
+        XCTAssertTrue(oldBegan)
+        try coordinator.acceptLogin(credential("new"))
+        let current = Task { await store.refresh() }
+        let newBegan = await eventually { gate.count("new") == 3 }
+        XCTAssertTrue(newBegan)
+        gate.release("old")
+        _ = await old.value
+        let duplicate = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(gate.count("new"), 3, "New login callers must share its existing snapshot")
+        gate.release("new")
+        let first = await current.value, second = await duplicate.value
+        XCTAssertTrue(first); XCTAssertTrue(second)
+        XCTAssertEqual(store.gateways.map(\.gatewayId), ["gateway-new"])
+    }
+    func testSameOwnerMFAReplacementClosesOnlyExactOldMediaWithStableOperation() async throws {
+        let run = UUID().uuidString, scenario = MediaBoundaryScenario()
+        SessionStubProtocol.install(run) { scenario.reply($0) }
+        defer { SessionStubProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        let old = credential("old")
+        try coordinator.restore(old)
+        let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
+        let transport = CloudMediaTransport(api: api)
+        let call = CallDTO(gatewayId: "gateway-a", callId: "exact-call", generation: 7, actualLineId: "sim-2",
+                           state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
+        do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) }
+        catch { /* Start fails synthetically; its first stop response is deliberately lost. */ }
+        let initial = try XCTUnwrap(scenario.stops.first)
+        XCTAssertEqual(initial.auth, "Bearer old")
+        try coordinator.acceptLogin(credential("new"))
+        await transport.stop()
+        let final = try XCTUnwrap(scenario.stops.last)
+        XCTAssertEqual(final.auth, "Bearer new")
+        XCTAssertEqual(final.operation, initial.operation)
+        XCTAssertEqual(final.media, initial.media)
+        XCTAssertEqual(final.gateway, "gateway-a")
+        XCTAssertEqual(final.call, "exact-call")
+        XCTAssertEqual(final.generation, 7)
+        XCTAssertEqual(final.line, "sim-2")
+        let count = scenario.stops.count
+        await transport.stop()
+        XCTAssertEqual(scenario.stops.count, count, "Confirmed cleanup must not be repeated")
+        do {
+            _ = try await api.post(CloudAcknowledgement.self, path: "commands", body: ["kind": "synthetic-command"], auth: old)
+            XCTFail("Old normal commands must not inherit a new MFA login")
+        } catch {}
+        XCTAssertEqual(scenario.stops.count, count)
+    }
+    func testUnrelatedLoginNeverReceivesOldMediaCleanupOrBlocksItsOwnMediaStart() async throws {
+        for sameAccount in [false, true] {
+            let run = UUID().uuidString, scenario = MediaBoundaryScenario()
+            SessionStubProtocol.install(run) { scenario.reply($0) }
+            defer { SessionStubProtocol.remove(run) }
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            let old = credential("old")
+            try coordinator.restore(old)
+            let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
+            let transport = CloudMediaTransport(api: api)
+            var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 1, actualLineId: "sim-1",
+                              state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
+            do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+            try coordinator.acceptLogin(credential("new", account: sameAccount ? "account-a" : "account-b", principal: "owner-b"))
+            let current = try XCTUnwrap(coordinator.credentials)
+            call.gatewayId = "gateway-b"; call.callId = "new-call"; call.generation = 2; call.actualLineId = "sim-2"
+            do { try await transport.start(call: call, auth: current, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+            XCTAssertTrue(scenario.starts.contains("gateway-b"), "An unrelated stale lease must not block a new owner")
+            XCTAssertFalse(scenario.stops.contains { $0.auth == "Bearer new" && $0.gateway == "gateway-a" })
+        }
+    }
+    func testMediaCleanupCannotAuthorizeNormalCommandsOrDifferentDevice() async throws {
+        let run = UUID().uuidString, requests = Mutex(0)
+        SessionStubProtocol.install(run) { _ in
+            requests.withLock { $0 += 1 }
+            return .init(status: 200, body: Data(#"{"command_id":"cleanup","state":"completed"}"#.utf8))
+        }
+        defer { SessionStubProtocol.remove(run) }
+        let old = credential("old")
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(old)
+        let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
+        let call = CommandCall(callId: "exact-call", generation: 7, actualLineId: "sim-2")
+        let normal = CommandRequest(commandId: "cleanup", operationId: "cleanup", gatewayId: "gateway-a", kind: "hangup",
+                                    call: call, payload: ["session_id": "old-media"])
+        do { _ = try await api.stopMedia(normal, owner: old.owner); XCTFail("Cleanup cannot execute a normal command") } catch {}
+        let cleanup = CommandRequest(commandId: "cleanup", operationId: "cleanup", gatewayId: "gateway-a", kind: "stop_media",
+                                     call: call, payload: ["session_id": "old-media"])
+        let otherDevice = SessionOwner(accountId: old.session.accountId, principalId: old.session.principalId, deviceId: "another-iphone")
+        do { _ = try await api.stopMedia(cleanup, owner: otherDevice); XCTFail("Different device must be denied") } catch {}
+        XCTAssertEqual(requests.withLock { $0 }, 0)
+    }
+    func testWrongStopResultCannotReleaseLeaseForNextCall() async throws {
+        let run = UUID().uuidString, requests = Mutex(0)
+        SessionStubProtocol.install(run) { _ in
+            requests.withLock { $0 += 1 }
+            return .init(status: 200, body: Data(#"{"command_id":"another-stop","state":"completed"}"#.utf8))
+        }
+        defer { SessionStubProtocol.remove(run) }
+        let old = credential("old")
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(old)
+        let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
+        let cleanup = CommandRequest(commandId: "cleanup", operationId: "cleanup", gatewayId: "gateway-a", kind: "stop_media",
+            call: CommandCall(callId: "exact-call", generation: 7, actualLineId: "sim-2"), payload: ["session_id": "old-media"])
+        var refused = false
+        do { _ = try await api.stopMedia(cleanup, owner: old.owner) } catch CloudError.invalidResponse { refused = true }
+        XCTAssertTrue(refused)
+        XCTAssertEqual(requests.withLock { $0 }, 1)
+    }
+    func testTerminalStopUsesFreshOperationForOnlyTheSameOldLease() async throws {
+        for terminal in ["failed", "expired", "cancelled"] {
+            let run = UUID().uuidString, scenario = MediaRecoveryScenario(terminal: terminal)
+            SessionStubProtocol.install(run) { scenario.reply($0) }
+            defer { SessionStubProtocol.remove(run) }
+            let old = credential("old")
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            try coordinator.restore(old)
+            let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+                configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
+            var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
+                state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
+            do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+            await transport.stop()
+            let stops = scenario.stops
+            XCTAssertEqual(stops.count, 2)
+            XCTAssertNotEqual(stops.first?.operation, stops.last?.operation)
+            XCTAssertEqual(stops.first?.media, stops.last?.media)
+            XCTAssertTrue(stops.allSatisfy { $0.gateway == "gateway-a" && $0.call == "old-call" && $0.generation == 7 && $0.line == "sim-2" })
+            call.callId = "next-call"; call.generation = 8
+            do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+            XCTAssertEqual(scenario.starts, 2, "A definitive failed cleanup must not poison every future media start")
+        }
+    }
+    func testAuthoritativeExactLeaseAbsenceAllowsRecoveryAfterRejectedStart() async throws {
+        try await checkLeaseAbsence(status: 409, code: "media_lease_unavailable", permitsNextStart: true)
+    }
+    func testAmbiguousOrUnrelatedErrorsKeepTheSameCleanupOperation() async throws {
+        try await checkLeaseAbsence(status: 503, code: "media_lease_unavailable", permitsNextStart: false)
+        try await checkLeaseAbsence(status: 409, code: "another_conflict", permitsNextStart: false)
+    }
+    func testLateFailedStartCannotStopAReplacementMediaLease() async throws {
+        let run = UUID().uuidString, gate = MediaStartGate()
+        SnapshotProtocol.install(run) { gate.receive($0) }
+        defer { gate.releaseAll(); SnapshotProtocol.remove(run) }
+        let old = credential("old")
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(old)
+        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+            configuration: configuration(run, protocolClass: SnapshotProtocol.self)))
+        let first = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-1",
+            state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
+        var next = first; next.callId = "new-call"; next.generation = 8; next.actualLineId = "sim-2"
+        let oldStart = Task {
+            do { try await transport.start(call: first, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+        }
+        let oldBegan = await eventually { gate.startCount == 1 }; XCTAssertTrue(oldBegan)
+        await transport.stop()
+        let newStart = Task {
+            do { try await transport.start(call: next, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+        }
+        let newBegan = await eventually { gate.startCount == 2 }; XCTAssertTrue(newBegan)
+        gate.release("old-call"); await oldStart.value
+        XCTAssertEqual(gate.stoppedCalls, ["old-call"], "A late old failure must not close the new lease")
+        gate.release("new-call"); await newStart.value
+        XCTAssertEqual(gate.stoppedCalls, ["old-call", "new-call"])
+    }
+    private func checkLeaseAbsence(status: Int, code: String, permitsNextStart: Bool) async throws {
+        let run = UUID().uuidString, scenario = MediaRecoveryScenario(failureStatus: status, failureCode: code)
+        SessionStubProtocol.install(run) { scenario.reply($0) }
+        defer { SessionStubProtocol.remove(run) }
+        let old = credential("old")
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(old)
+        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+            configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
+        var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
+            state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
+        do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+        call.callId = "next-call"; call.generation = 8
+        do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
+        XCTAssertEqual(scenario.starts, permitsNextStart ? 2 : 1)
+        if !permitsNextStart {
+            XCTAssertEqual(scenario.stops.count, 2)
+            XCTAssertEqual(scenario.stops.first?.operation, scenario.stops.last?.operation)
+            XCTAssertEqual(scenario.stops.first?.media, scenario.stops.last?.media)
+        }
+    }
+}
+
+private final class MediaStartGate: @unchecked Sendable {
+    private struct State { var pending: [String: SnapshotProtocol] = [:]; var starts = 0; var stops: [String] = [] }
+    private let state = Mutex(State())
+    var startCount: Int { state.withLock { $0.starts } }
+    var stoppedCalls: [String] { state.withLock { $0.stops } }
+    func receive(_ value: SnapshotProtocol) {
+        let body = (try? JSONSerialization.jsonObject(with: SessionStubProtocol.body(value.request))) as? [String: Any] ?? [:]
+        let call = (body["call"] as? [String: Any])?["call_id"] as? String ?? ""
+        if body["kind"] as? String == "start_media" {
+            state.withLock { $0.starts += 1; $0.pending[call] = value }
+        } else {
+            state.withLock { $0.stops.append(call) }
+            value.finish(object: ["command_id": body["command_id"] as? String ?? "", "state": "completed"])
+        }
+    }
+    func release(_ call: String) {
+        state.withLock { $0.pending.removeValue(forKey: call) }?.finish(object: ["error": "fixture-late-start"], status: 503)
+    }
+    func releaseAll() { for call in state.withLock({ Array($0.pending.keys) }) { release(call) } }
+}
+
+private final class MediaRecoveryScenario: @unchecked Sendable {
+    private struct State { var stops: [MediaBoundaryScenario.Stop] = []; var starts = 0 }
+    private let state = Mutex(State())
+    private let terminal: String?
+    private let failureStatus: Int?
+    private let failureCode: String
+    init(terminal: String? = nil, failureStatus: Int? = nil, failureCode: String = "") {
+        self.terminal = terminal; self.failureStatus = failureStatus; self.failureCode = failureCode
+    }
+    var stops: [MediaBoundaryScenario.Stop] { state.withLock { $0.stops } }
+    var starts: Int { state.withLock { $0.starts } }
+    func reply(_ request: URLRequest) -> SessionStubProtocol.Reply {
+        let body = (try? JSONSerialization.jsonObject(with: SessionStubProtocol.body(request))) as? [String: Any] ?? [:]
+        let operation = body["command_id"] as? String ?? request.url!.lastPathComponent
+        let kind = body["kind"] as? String
+        if kind == "start_media" { state.withLock { $0.starts += 1 } }
+        if kind == "stop_media" {
+            let call = body["call"] as? [String: Any] ?? [:], payload = body["payload"] as? [String: Any] ?? [:]
+            let isFirstOperation = state.withLock { s in
+                s.stops.append(.init(auth: request.value(forHTTPHeaderField: "Authorization") ?? "", operation: operation,
+                    media: payload["session_id"] as? String ?? "", gateway: body["gateway_id"] as? String ?? "",
+                    call: call["call_id"] as? String ?? "", line: call["actual_line_id"] as? String ?? "", generation: call["generation"] as? Int ?? 0))
+                return s.stops.first?.operation == operation
+            }
+            if let failureStatus { return .init(status: failureStatus, body: try! JSONSerialization.data(withJSONObject: ["error": failureCode])) }
+            return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation,
+                "state": isFirstOperation ? terminal ?? "completed" : "completed"]))
+        }
+        // Synthetic rejection: no socket and no carrier command is executed.
+        return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "failed"]))
+    }
+}
+
+private final class MediaBoundaryScenario: @unchecked Sendable {
+    struct Stop: Sendable {
+        let auth, operation, media, gateway, call, line: String
+        let generation: Int
+    }
+    private struct State { var stops: [Stop] = []; var starts: [String] = [] }
+    private let state = Mutex(State())
+    var stops: [Stop] { state.withLock { $0.stops } }
+    var starts: [String] { state.withLock { $0.starts } }
+    func reply(_ request: URLRequest) -> SessionStubProtocol.Reply {
+        let body = (try? JSONSerialization.jsonObject(with: SessionStubProtocol.body(request))) as? [String: Any] ?? [:]
+        let operation = body["command_id"] as? String ?? "fixture"
+        if request.httpMethod == "POST", body["kind"] as? String == "start_media" {
+            state.withLock { $0.starts.append(body["gateway_id"] as? String ?? "") }
+        }
+        if request.httpMethod == "POST", body["kind"] as? String == "stop_media" {
+            let call = body["call"] as? [String: Any] ?? [:], payload = body["payload"] as? [String: Any] ?? [:]
+            let record = Stop(auth: request.value(forHTTPHeaderField: "Authorization") ?? "", operation: operation,
+                media: payload["session_id"] as? String ?? "", gateway: body["gateway_id"] as? String ?? "",
+                call: call["call_id"] as? String ?? "", line: call["actual_line_id"] as? String ?? "", generation: call["generation"] as? Int ?? 0)
+            state.withLock { $0.stops.append(record) }
+            if record.auth == "Bearer old" { return .init(status: 503, body: Data(#"{"error":"fixture-lost-stop"}"#.utf8)) }
+            return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "completed"]))
+        }
+        return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "failed"]))
+    }
+}
+
+private final class SnapshotGate: @unchecked Sendable {
+    private struct State {
+        var holding: Set<String>
+        var pending: [String: [SnapshotProtocol]] = [:]
+        var counts: [String: Int] = [:]
+    }
+    private let state: Mutex<State>
+    init(holding: Set<String>) { state = Mutex(State(holding: holding)) }
+    func count(_ owner: String) -> Int { state.withLock { $0.counts[owner] ?? 0 } }
+    func receive(_ value: SnapshotProtocol) {
+        let owner = (value.request.value(forHTTPHeaderField: "Authorization") ?? "").replacingOccurrences(of: "Bearer ", with: "")
+        let held = state.withLock { s in
+            s.counts[owner, default: 0] += 1
+            if s.holding.contains(owner) { s.pending[owner, default: []].append(value); return true }
+            return false
+        }
+        if !held { value.finish(owner: owner) }
+    }
+    func release(_ owner: String) {
+        let values = state.withLock { s in s.holding.remove(owner); return s.pending.removeValue(forKey: owner) ?? [] }
+        for value in values { value.finish(owner: owner) }
+    }
+    func releaseAll() {
+        let owners = state.withLock { Array($0.pending.keys) }
+        for owner in owners { release(owner) }
+    }
+}
+
+private final class SnapshotProtocol: URLProtocol, @unchecked Sendable {
+    typealias Handler = @Sendable (SnapshotProtocol) -> Void
+    private static let handlers = Mutex<[String: Handler]>([:])
+    private let terminal = Mutex(false)
+    static func install(_ id: String, handler: @escaping Handler) { handlers.withLock { $0[id] = handler } }
+    static func remove(_ id: String) { handlers.withLock { _ = $0.removeValue(forKey: id) } }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let handler = Self.handlers.withLock({ $0[request.value(forHTTPHeaderField: "x-airsim-unit-test") ?? ""] }) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotLoadFromNetwork)); return
+        }
+        handler(self)
+    }
+    override func stopLoading() { terminal.withLock { $0 = true } }
+    func finish(owner: String) {
+        guard let url = request.url else { return }
+        let object: [String: Any]
+        if url.path.hasSuffix("gateways") {
+            object = ["gateways": [["gateway_id": "gateway-"+owner, "kind": "android", "online": true, "capabilities": [], "lines": []]]]
+        } else if url.path.hasSuffix("recent") { object = ["calls": []] }
+        else { object = ["messages": []] }
+        finish(object: object)
+    }
+    func finish(object: [String: Any], status: Int = 200) {
+        guard terminal.withLock({ ended in if ended { return false }; ended = true; return true }), let url = request.url else { return }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: object))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
