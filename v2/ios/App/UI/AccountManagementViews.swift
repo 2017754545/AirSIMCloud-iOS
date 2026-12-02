@@ -10,11 +10,6 @@ struct AccountSecurityView: View {
     }
     var body: some View {
         CloudPage(title: "账号与安全") {
-            HStack(spacing: 8) {
-                Text("我的账号").font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44).background(p.card, in: RoundedRectangle(cornerRadius: 10))
-                NavigationLink { MembersView(store: store) } label: { Text("成员管理").font(.system(size: 13)).frame(maxWidth: .infinity, minHeight: 44) }
-                    .disabled(model.profile?.role != .owner)
-            }.padding(4).background(p.input, in: RoundedRectangle(cornerRadius: 12))
             CloudCard {
                 HStack(spacing: 14) {
                     Image(systemName: "person").font(.system(size: 22)).foregroundStyle(p.tint).frame(width: 52, height: 52).background(p.tint.opacity(0.12), in: Circle())
@@ -34,6 +29,14 @@ struct AccountSecurityView: View {
                 NavigationLink { SessionDetailView(store: store) } label: { CloudRow(title: "此设备会话", symbol: "iphone") }
                 Divider().overlay(p.separator)
                 NavigationLink { AccountSessionsView(store: store) } label: { CloudRow(title: "登录设备与会话", symbol: "rectangle.stack.person.crop") }
+            }
+            if model.profile?.role == .owner {
+                CloudSectionHeading(title: "管理")
+                CloudCard {
+                    NavigationLink { MembersView(store: store) } label: {
+                        CloudRow(title: "成员管理", symbol: "person.2")
+                    }
+                }
             }
             Button("退出登录", role: .destructive) { confirm = true }.buttonStyle(AccountSecondaryButton(destructive: true)).disabled(store.busy)
         }.navigationBarTitleDisplayMode(.inline)

@@ -9,62 +9,70 @@ struct AccountView: View {
     @Environment(\.palette) private var p
     var body: some View {
         CloudPage(title: "") {
-            CloudPageHeading(title: "我的", subtitle: "设备、服务与个人设置")
-            HStack(spacing: 16) {
-                Image(systemName: "person").font(.system(size: 28, weight: .light)).foregroundStyle(p.tint)
-                    .frame(width: 64, height: 64).background(p.tint.opacity(0.08), in: Circle())
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(store.credentials?.session.principalId ?? "").font(.title2.weight(.semibold)).accessibilityIdentifier("account.name")
-                    Text(store.credentials?.session.accountId ?? "").font(.subheadline).foregroundStyle(p.subtle)
+            Text("我的").font(.largeTitle.weight(.bold))
+            HStack(spacing: 14) {
+                Image(systemName: "person").font(.title2).foregroundStyle(p.tint)
+                    .frame(width: 48, height: 48).background(p.card, in: Circle())
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(store.credentials?.session.principalId ?? "").font(.title3.weight(.semibold))
+                        .lineLimit(1).accessibilityIdentifier("account.name")
+                    Text(store.credentials?.session.accountId ?? "").font(.subheadline)
+                        .foregroundStyle(p.subtle).lineLimit(1)
                 }
-                Spacer()
-                Label("已登录", systemImage: "checkmark.shield").font(.caption).foregroundStyle(p.positive)
-            }.padding(.vertical, 8)
+                Spacer(minLength: 0)
+            }.padding(.vertical, 4)
             CloudCard {
-                HStack(spacing: 0) {
-                    accountStat(String(store.gateways.filter(\.online).count), title: "在线设备")
-                    Rectangle().fill(p.separator).frame(width: 0.5, height: 32)
-                    accountStat(String(store.gateways.flatMap(\.lines).count), title: "SIM 线路")
-                    Rectangle().fill(p.separator).frame(width: 0.5, height: 32)
-                    accountStat(String(store.contacts.count), title: "本机联系人")
-                }.padding(.vertical, 20)
+                NavigationLink { AccountSecurityView(store: store) } label: {
+                    CloudRow(title: "账号安全", symbol: "lock.shield")
+                }.accessibilityIdentifier("account.security")
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
-                NavigationLink { DevicesView(store: store) } label: { quickAction("设备状态", symbol: "iphone") }
-                NavigationLink { ConnectionView(store: store) } label: { quickAction("云端连接", symbol: "cloud") }
-                NavigationLink { ContactsView(store: store) } label: { quickAction("通讯录", symbol: "person.2") }
-                NavigationLink { AccountSecurityView(store: store) } label: { quickAction("账号安全", symbol: "lock.shield") }
-                NavigationLink { HelpView() } label: { quickAction("帮助中心", symbol: "questionmark.circle") }
-                NavigationLink { AboutView() } label: { quickAction("关于", symbol: "info.circle") }
-            }.buttonStyle(.plain)
-            CloudSectionHeading(title: "通话与短信")
+            CloudSectionHeading(title: "设备与线路")
             CloudCard {
-                NavigationLink { NotificationSettingsView() } label: { CloudRow(title: "来电与短信", symbol: "phone.badge.waveform") }
+                NavigationLink { DevicesView(store: store) } label: {
+                    CloudRow(title: "设备状态", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) 台在线")
+                }.accessibilityIdentifier("account.devices")
                 Divider().overlay(p.separator)
-                NavigationLink { RecordingsView(recorder: store.audio.recorder) } label: { CloudRow(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone") }
+                NavigationLink { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } label: {
+                    CloudRow(title: "默认拨号线路", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "未选择")
+                }
                 Divider().overlay(p.separator)
-                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: { CloudRow(title: "短信设备与卡", symbol: "simcard", value: store.selectedSMSLine.map { "SIM \($0.line.slotIndex + 1)" } ?? "未选择") }
+                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: {
+                    CloudRow(title: "默认短信线路", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "未选择")
+                }
             }
-            CloudSectionHeading(title: "偏好")
+            CloudSectionHeading(title: "通话与应用")
             CloudCard {
-                NavigationLink { AppearanceView() } label: { CloudRow(title: "外观", symbol: "paintpalette", value: "六种主题") }
+                NavigationLink { NotificationSettingsView() } label: {
+                    CloudRow(title: "通知与系统权限", symbol: "hand.raised")
+                }.accessibilityIdentifier("account.permissions")
                 Divider().overlay(p.separator)
-                NavigationLink { NotificationSettingsView() } label: { CloudRow(title: "系统权限与后台", symbol: "hand.raised") }
+                NavigationLink { RecordingsView(recorder: store.audio.recorder) } label: {
+                    CloudRow(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone")
+                }
+                Divider().overlay(p.separator)
+                NavigationLink { ContactsView(store: store) } label: {
+                    CloudRow(title: "通讯录", symbol: "person.2")
+                }
+                Divider().overlay(p.separator)
+                NavigationLink { AppearanceView() } label: {
+                    CloudRow(title: "外观", symbol: "paintpalette", value: "六种主题")
+                }.accessibilityIdentifier("account.appearance")
+            }
+            CloudSectionHeading(title: "支持")
+            CloudCard {
+                NavigationLink { ConnectionView(store: store) } label: {
+                    CloudRow(title: "检查云端连接", symbol: "cloud")
+                }.accessibilityIdentifier("account.connection")
+                Divider().overlay(p.separator)
+                NavigationLink { HelpView() } label: {
+                    CloudRow(title: "帮助中心", symbol: "questionmark.circle")
+                }.accessibilityIdentifier("account.help")
+                Divider().overlay(p.separator)
+                NavigationLink { AboutView() } label: {
+                    CloudRow(title: "关于", symbol: "info.circle")
+                }
             }
         }.toolbar(.hidden, for: .navigationBar)
-    }
-    private func accountStat(_ value: String, title: String) -> some View {
-        VStack(spacing: 8) {
-            Text(value).font(.title2.weight(.medium)).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(p.subtle)
-        }.frame(maxWidth: .infinity)
-    }
-    private func quickAction(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .regular)).foregroundStyle(p.tint)
-                .frame(width: 48, height: 48).background(p.card, in: RoundedRectangle(cornerRadius: 16))
-            Text(title).font(.caption).foregroundStyle(p.secondary)
-        }.frame(maxWidth: .infinity, minHeight: 88).contentShape(Rectangle())
     }
 }
 struct AppearanceView: View {
@@ -106,26 +114,31 @@ struct DevicesView: View {
         CloudPage(title: "设备状态") {
             if store.gateways.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "请检查私人服务端的设备授权与网关配对状态", symbol: "iphone") }
             ForEach(store.gateways) { gateway in
-                NavigationLink { GatewayDetailView(gateway: gateway) } label: { CloudCard { CloudRow(title: gateway.name, symbol: "iphone", value: gateway.online ? "在线" : "离线") } }
+                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { CloudCard { CloudRow(title: gateway.name, symbol: "iphone", value: gateway.online ? "在线" : "离线") } }
             }
         }.refreshable { await store.refresh() }
     }
 }
 struct GatewayDetailView: View {
-    let gateway: GatewayDTO
+    @Bindable var store: CloudStore
+    let gatewayID: String
     var body: some View {
         CloudPage(title: "网络与 SIM 信息") {
-            CloudCard {
-                CloudRow(title: "设备", symbol: "iphone", value: gateway.name, disclosure: false)
-                CloudRow(title: "云端状态", symbol: "cloud", value: gateway.online ? "在线" : "离线", disclosure: false)
-            }
-            ForEach(gateway.lines) { line in
+            if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
                 CloudCard {
-                    CloudRow(title: "SIM \(line.slotIndex + 1)", symbol: "simcard", value: line.caption, disclosure: false)
-                    CloudRow(title: "运营商", symbol: "antenna.radiowaves.left.and.right", value: line.carrierLabel, disclosure: false)
-                    CloudRow(title: "电话", symbol: "phone", value: line.callCapable ? "可用" : "不可用", disclosure: false)
-                    CloudRow(title: "短信", symbol: "message", value: line.smsCapable ? "可用" : "不可用", disclosure: false)
+                    CloudRow(title: "设备", symbol: "iphone", value: gateway.name, disclosure: false)
+                    CloudRow(title: "云端状态", symbol: "cloud", value: gateway.online ? "在线" : "离线", disclosure: false)
                 }
+                ForEach(gateway.lines) { line in
+                    CloudCard {
+                        CloudRow(title: "SIM \(line.slotIndex + 1)", symbol: "simcard", value: line.caption, disclosure: false)
+                        CloudRow(title: "运营商", symbol: "antenna.radiowaves.left.and.right", value: line.carrierLabel, disclosure: false)
+                        CloudRow(title: "电话", symbol: "phone", value: line.callCapable ? "可用" : "不可用", disclosure: false)
+                        CloudRow(title: "短信", symbol: "message", value: line.smsCapable ? "可用" : "不可用", disclosure: false)
+                    }
+                }
+            } else {
+                EmptyCloudView(title: "网关已不可用", message: "返回设备列表检查当前授权与连接状态", symbol: "iphone.slash")
             }
         }.navigationBarTitleDisplayMode(.inline)
     }
@@ -192,7 +205,7 @@ struct NotificationSettingsView: View {
     @State private var microphone = "检查中"
     @State private var speech = "检查中"
     var body: some View {
-        CloudPage(title: "系统权限与后台") {
+        CloudPage(title: "通知与系统权限") {
             CloudCard {
                 CloudRow(title: "通知", symbol: "bell", value: notifications, disclosure: false)
                 CloudRow(title: "麦克风", symbol: "mic", value: microphone, disclosure: false)

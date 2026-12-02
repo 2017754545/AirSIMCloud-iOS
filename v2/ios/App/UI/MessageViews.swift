@@ -48,41 +48,110 @@ struct MessagesView: View {
             .refreshable { await store.refresh() }
     }
 }
+private struct ConversationScrollMetrics: Equatable {
+    let contentHeight: CGFloat
+    let visibleBottom: CGFloat
+}
 struct MessageThreadView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
     let message: SMSDTO
     @State private var text = ""
     @State private var expandedMessage: SMSDTO?
+    @State private var atLatest = true
+    @State private var hasNewMessages = false
+    @FocusState private var composerFocused: Bool
+    private var threadMessages: [SMSDTO] {
+        store.messages.filter { $0.threadId == message.threadId }.sorted { $0.occurredAt < $1.occurredAt }
+    }
     var body: some View {
-        CloudPage(title: store.displayName(message.peer)) {
-            Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId)).font(.caption).foregroundStyle(p.subtle)
-            ForEach(store.messages.filter { $0.threadId == message.threadId }.sorted { $0.occurredAt < $1.occurredAt }) { item in
-                HStack {
-                    if item.direction == "outgoing" { Spacer(minLength: 40) }
-                    Button { expandedMessage = item } label: {
-                        Text(item.body).font(.system(size: 16)).foregroundStyle(p.text).padding(16)
-                            .background(item.direction == "outgoing" ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
-                    }.buttonStyle(.plain)
-                    if item.direction == "incoming" { Spacer(minLength: 40) }
-                }
-                Text(Date(timeIntervalSince1970: item.occurredAt / 1000).formatted()).font(.caption2).foregroundStyle(p.subtle).frame(maxWidth: .infinity)
-            }
-        }.navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                HStack(alignment: .bottom, spacing: 12) {
-                    TextField("短信", text: $text, axis: .vertical).lineLimit(1...5).padding(12).background(p.input, in: RoundedRectangle(cornerRadius: 20))
-                    Button {
-                        guard let route = store.smsLines.first(where: { $0.gateway.id == message.gatewayId && $0.line.id == message.actualLineId }) else {
-                            store.errorMessage = "原短信线路已不可用，请在新短信页面选择线路"; return
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(Array(threadMessages.enumerated()), id: \.element.id) { index, item in
+                        if index == 0 || !Calendar.current.isDate(
+                            Date(timeIntervalSince1970: item.occurredAt / 1000),
+                            inSameDayAs: Date(timeIntervalSince1970: threadMessages[index - 1].occurredAt / 1000)) {
+                            Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.year().month().day())
+                                .font(.caption).foregroundStyle(p.subtle).padding(.vertical, 8)
                         }
-                        guard let draft = store.prepareSMS(peer: message.peer, text: text, route: route) else { return }
-                        Task { if await store.sendSMS(draft), text == draft.text { text = "" } }
-                    } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(minWidth: 44, minHeight: 44) }
-                    .disabled(text.isEmpty || store.busy).accessibilityLabel("发送短信")
-                }.padding(.horizontal, 16).padding(.vertical, 12).background(p.background).overlay(alignment: .top) { Rectangle().fill(p.separator).frame(height: 0.5) }
+                        messageBubble(item)
+                    }
+                    Color.clear.frame(height: 1).id("thread.bottom")
+                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(atLatest ? .bottom : nil, for: .sizeChanges)
+            .onScrollGeometryChange(for: ConversationScrollMetrics.self) { geometry in
+                ConversationScrollMetrics(contentHeight: geometry.contentSize.height, visibleBottom: geometry.visibleRect.maxY)
+            } action: { previous, current in
+                // Content growth must retain the reading position observed before the new message.
+                if previous.contentHeight == current.contentHeight {
+                    atLatest = current.visibleBottom >= current.contentHeight - 60
+                    if atLatest { hasNewMessages = false }
+                }
+            }
+            .onChange(of: threadMessages.last?.id) { _, latest in
+                guard latest != nil else { return }
+                if atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
+                else { hasNewMessages = true }
+            }
+            .onChange(of: composerFocused) { _, focused in
+                if focused && atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if hasNewMessages {
+                    Button("新消息", systemImage: "arrow.down") {
+                        atLatest = true; hasNewMessages = false
+                        withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) }
+                    }.font(.subheadline.weight(.medium)).padding(12)
+                        .background(p.card, in: Capsule()).padding(16)
+                        .accessibilityIdentifier("thread.newMessages")
+                }
+            }
+            .background(p.background).foregroundStyle(p.text)
+            .navigationTitle(store.displayName(message.peer)).navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .toolbarBackground(p.background, for: .navigationBar, .tabBar)
+            .toolbarBackground(.visible, for: .navigationBar, .tabBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
+                    .font(.caption).foregroundStyle(p.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.vertical, 10).background(p.background)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .sheet(item: $expandedMessage) { message in MessageBodySheet(text: message.body) }
+        }
+    }
+    private func messageBubble(_ item: SMSDTO) -> some View {
+        VStack(alignment: item.direction == "outgoing" ? .trailing : .leading, spacing: 4) {
+            HStack {
+                if item.direction == "outgoing" { Spacer(minLength: 40) }
+                Text(item.body).font(.body).foregroundStyle(p.text).padding(16)
+                    .background(item.direction == "outgoing" ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
+                    .contextMenu {
+                        Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
+                        Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
+                    }
+                if item.direction == "incoming" { Spacer(minLength: 40) }
+            }
+            Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.hour().minute())
+                .font(.caption2).foregroundStyle(p.subtle).padding(.horizontal, 6)
+        }
+    }
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            TextField("短信", text: $text, axis: .vertical).lineLimit(1...5).focused($composerFocused).padding(12).background(p.input, in: RoundedRectangle(cornerRadius: 20))
+            Button {
+                guard let route = store.smsLines.first(where: { $0.gateway.id == message.gatewayId && $0.line.id == message.actualLineId }) else {
+                    store.errorMessage = "原短信线路已不可用，请在新短信页面选择线路"; return
+                }
+                guard let draft = store.prepareSMS(peer: message.peer, text: text, route: route) else { return }
+                Task { if await store.sendSMS(draft), text == draft.text { text = "" } }
+            } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(minWidth: 44, minHeight: 44) }
+            .disabled(text.isEmpty || store.busy).accessibilityLabel("发送短信")
+        }.padding(.horizontal, 16).padding(.vertical, 12).background(p.background).overlay(alignment: .top) { Rectangle().fill(p.separator).frame(height: 0.5) }
     }
 }
 struct MessageBodySheet: View {

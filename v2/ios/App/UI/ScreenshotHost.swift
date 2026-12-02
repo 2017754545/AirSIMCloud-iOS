@@ -27,6 +27,13 @@ struct ScreenshotHost: View {
             store.calls[0].activeAt = page == "call" ? Date().addingTimeInterval(-156).timeIntervalSince1970 * 1000 : nil
             store.calls[0].endedAt = nil
         }
+        if page == "thread-history" {
+            store.messages = (1...40).map { index in
+                SMSDTO(gatewayId: "xiaomi", deliveryId: "history-\(index)", actualLineId: "sim-1",
+                    direction: index.isMultiple(of: 2) ? "outgoing" : "incoming", peer: "13800000000",
+                    body: "历史消息\(index)", occurredAt: 1796193120000 + Double(index) * 120000)
+            }
+        }
         switch page {
         case "empty-home": store.calls = []
         case "empty-messages": store.messages = []
@@ -51,10 +58,36 @@ struct ScreenshotHost: View {
             else if page == "interpretation" { NavigationStack { InterpretationView(audio: store.audio) } }
             else if page == "quality" { NavigationStack { CallQualityView(audio: store.audio) } }
             else if page == "recordings" { NavigationStack { RecordingsView(recorder: store.audio.recorder) } }
-            else if page == "thread" { NavigationStack { MessageThreadView(store: store, message: store.messages[0]) } }
+            else if page == "thread" || page == "thread-history" {
+                NavigationStack {
+                    MessageThreadView(store: store, message: store.messages[0])
+                        .toolbar {
+                            if page == "thread-history" {
+                                Button("追加短信") {
+                                    let index = store.messages.count + 1
+                                    store.messages.append(SMSDTO(gatewayId: "xiaomi", deliveryId: "history-\(index)",
+                                        actualLineId: "sim-1", direction: "incoming", peer: "13800000000",
+                                        body: "新消息\(index)", occurredAt: (store.messages.last?.occurredAt ?? 0) + 120000))
+                                }
+                            }
+                        }
+                }
+            }
             else if page == "compose" { NavigationStack { ComposeSMSView(store: store) } }
             else if page == "devices" || page == "empty-devices" { NavigationStack { DevicesView(store: store) } }
-            else if page == "gateway" { NavigationStack { GatewayDetailView(gateway: store.gateways[0]) } }
+            else if page == "gateway" || page == "gateway-changing" {
+                NavigationStack {
+                    GatewayDetailView(store: store, gatewayID: "xiaomi")
+                        .toolbar {
+                            if page == "gateway-changing" {
+                                Button("模拟离线") {
+                                    if let index = store.gateways.firstIndex(where: { $0.id == "xiaomi" }) { store.gateways[index].online = false }
+                                }
+                                Button("模拟移除") { store.gateways = [] }
+                            }
+                        }
+                }
+            }
             else if page == "appearance" { NavigationStack { AppearanceView() } }
             else if page == "contacts" || page == "empty-contacts" { NavigationStack { ContactsView(store: store) } }
             else if page == "contact" { NavigationStack { ContactDetailView(store: store, contact: store.contacts[0]) } }

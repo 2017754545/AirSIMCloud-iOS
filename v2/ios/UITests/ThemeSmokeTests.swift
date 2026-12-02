@@ -52,9 +52,10 @@ final class ThemeSmokeTests: XCTestCase {
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread"
             app.launch()
-            let bubble = app.buttons["在忙吗，晚点联系你"]
+            let bubble = app.staticTexts["在忙吗，晚点联系你"]
             XCTAssertTrue(bubble.waitForExistence(timeout: 10))
-            bubble.tap()
+            bubble.press(forDuration: 1)
+            app.buttons["查看全文"].tap()
             XCTAssertTrue(app.staticTexts["sms.fullBody"].waitForExistence(timeout: 5))
             let image = XCTAttachment(screenshot: app.screenshot())
             image.name = "sms-full-\(theme)"; image.lifetime = .keepAlways; add(image)
@@ -83,6 +84,66 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["没有匹配的联系人"].waitForExistence(timeout: 5))
         app.buttons["清除搜索"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "张伟")).firstMatch.exists)
+    }
+    @MainActor func testAccountMenusAcrossSixThemes() throws {
+        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
+            app.launch()
+            XCTAssertTrue(app.staticTexts["account.name"].waitForExistence(timeout: 10))
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = "account-reviewed-\(theme)"; image.lifetime = .keepAlways; add(image)
+            XCTAssertFalse(app.buttons["来电与短信"].exists)
+            for (identifier, title) in [("account.permissions", "通知与系统权限"), ("account.appearance", "外观"), ("account.connection", "检查云端连接")] {
+                let entry = app.buttons[identifier]
+                for _ in 0..<6 { if entry.isHittable { break }; app.swipeUp() }
+                XCTAssertTrue(entry.isHittable)
+                entry.tap()
+                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.navigationBars.buttons.firstMatch.isHittable)
+                app.navigationBars.buttons.firstMatch.tap()
+                XCTAssertTrue(app.tabBars.buttons["我的"].waitForExistence(timeout: 5))
+            }
+            app.terminate()
+        }
+    }
+    @MainActor func testConversationKeepsHistoryPositionAndFollowsLatest() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread-history"
+        app.launch()
+        let latest = app.staticTexts["历史消息40"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 10))
+        let visible = NSPredicate(format: "hittable == true")
+        expectation(for: visible, evaluatedWith: latest)
+        waitForExpectations(timeout: 5)
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<3 { scroll.swipeDown() }
+        XCTAssertFalse(latest.isHittable)
+        app.buttons["追加短信"].tap()
+        let jump = app.buttons["thread.newMessages"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["新消息41"].isHittable)
+        jump.tap()
+        expectation(for: visible, evaluatedWith: app.staticTexts["新消息41"])
+        waitForExpectations(timeout: 5)
+        app.buttons["追加短信"].tap()
+        expectation(for: visible, evaluatedWith: app.staticTexts["新消息42"])
+        waitForExpectations(timeout: 5)
+        XCTAssertFalse(jump.exists)
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "thread-follow-latest"; image.lifetime = .keepAlways; add(image)
+    }
+    @MainActor func testGatewayDetailReflectsSnapshotChanges() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "gateway-changing"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["在线"].waitForExistence(timeout: 10))
+        app.buttons["模拟离线"].tap()
+        XCTAssertTrue(app.staticTexts["离线"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["在线"].exists)
+        app.buttons["模拟移除"].tap()
+        XCTAssertTrue(app.staticTexts["网关已不可用"].waitForExistence(timeout: 5))
     }
     @MainActor func testPrimaryPagesAcrossSixThemes() throws {
         for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
