@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'r=JSON.parse(STDIN.read)["devices"].select{|k,_| v=k[/iOS-(\d+)/,1]; v && v.to_i>=18}; d=r.sort_by{|k,_| k.split("iOS-").last.split("-").map(&:to_i)}.reverse.flat_map{|_,v|v}.find{|x| x["name"].start_with?("iPhone")}; abort "No iOS 18+ iPhone simulator" unless d; puts d["udid"]')
-TEST_SELECTION=()
+TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests)
 case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   all) ;;
   navigation)
