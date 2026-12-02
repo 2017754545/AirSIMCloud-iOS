@@ -51,6 +51,9 @@ workflows:
       - build/test-diagnostics/**
       - build/tests-summary.json
       - build/keyboard-click-preference.txt
+      - build/keyboard-continuous-path-preference.txt
+      - build/keyboard-tutorial-preference.txt
+      - build/host-audio-devices.txt
       - toolchain.log
       - swift-domain.log
       - package-policy.log

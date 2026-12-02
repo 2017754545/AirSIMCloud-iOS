@@ -21,7 +21,8 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAccountMenusAcrossSixThemes
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayDetailReflectsSnapshotChanges
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSSearchOpensOlderMatchAndPreservesQueryAcrossSixThemes) ;;
   keyboard)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSConfirmationKeepsDraftWhenCancelledAcrossSixThemes
@@ -39,12 +40,21 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   *) echo 'Unknown validation scope'; exit 2 ;;
 esac
 mkdir -p build
-# Headless CI CoreAudio stalled while UIKit played keyboard clicks in the retained failed run.
+# Retained native stacks show UIKit system media stalling in AVPlayer/CoreAudio on the CI simulator.
 # This changes only the disposable simulator preference; app media paths and test assertions remain intact.
 xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE_ID" -b
 xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.preferences.sounds keyboard -bool false
 xcrun simctl spawn "$DEVICE_ID" defaults read com.apple.preferences.sounds keyboard | tee build/keyboard-click-preference.txt
+# Suppress the OS QuickPath onboarding movie in the disposable simulator.
+# References: expo/eas-cli#3153 and Chromium ios/build/bots/scripts/iossim_util.py.
+xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.ContinuousPath KeyboardContinuousPathEnabled -bool false
+for KEYBOARD_TUTORIAL in DidShowContinuousPathIntroduction KeyboardDidShowProductivityTutorial DidShowGestureKeyboardIntroduction UIKeyboardDidShowInternationalInfoIntroduction; do
+  xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.preferences "$KEYBOARD_TUTORIAL" -bool true
+done
+xcrun simctl spawn "$DEVICE_ID" defaults read com.apple.keyboard.ContinuousPath KeyboardContinuousPathEnabled > build/keyboard-continuous-path-preference.txt
+xcrun simctl spawn "$DEVICE_ID" defaults read com.apple.keyboard.preferences DidShowContinuousPathIntroduction > build/keyboard-tutorial-preference.txt
+system_profiler SPAudioDataType > build/host-audio-devices.txt
 if [ "${AIRSIM_SIMULATOR_PREFLIGHT_ONLY:-0}" = "1" ]; then exit 0; fi
 python3 - <<'PY'
 import json,os
