@@ -12,6 +12,12 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
+  states)
+    TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testEmptyStatesAndErrorAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSConfirmationKeepsDraftWhenCancelledAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSFullBodySheetReturnsToThreadAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testEmptySMSAndContactSearchShowOneMatchingState) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;

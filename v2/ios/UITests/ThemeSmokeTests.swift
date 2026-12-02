@@ -2,6 +2,88 @@ import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
+    @MainActor func testEmptyStatesAndErrorAcrossSixThemes() throws {
+        let states = [("empty-home", "还没有通话记录"), ("empty-messages", "还没有短信"),
+                      ("empty-contacts", "允许访问后，可在本机匹配来电姓名并选择号码"),
+                      ("empty-devices", "暂无已配置网关"), ("error", "云端连接暂不可用，请检查网络后重试")]
+        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
+            for (page, title) in states {
+                let app = XCUIApplication()
+                app.launchArguments = ["-cloud-v2-theme", theme]
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launch()
+                XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+                XCTAssertEqual(app.alerts.count, page == "error" ? 1 : 0)
+                let image = XCTAttachment(screenshot: app.screenshot())
+                image.name = "\(page)-\(theme)"; image.lifetime = .keepAlways; add(image)
+                app.terminate()
+            }
+        }
+    }
+    @MainActor func testSMSConfirmationKeepsDraftWhenCancelledAcrossSixThemes() throws {
+        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "compose"
+            app.launch()
+            let peer = app.textFields["sms.recipient"]
+            XCTAssertTrue(peer.waitForExistence(timeout: 10))
+            peer.tap(); peer.typeText("10086")
+            let body = app.textViews["sms.body"]
+            body.tap(); body.typeText("fixture message")
+            let send = app.buttons["sms.submit"]
+            XCTAssertTrue(send.isHittable)
+            send.tap()
+            let confirmation = app.alerts["确认发送短信"]
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+            XCTAssertTrue(confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "10086")).firstMatch.exists)
+            XCTAssertTrue(confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "SIM 1")).firstMatch.exists)
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = "sms-confirm-\(theme)"; image.lifetime = .keepAlways; add(image)
+            confirmation.buttons["取消"].tap()
+            XCTAssertEqual(peer.value as? String, "10086")
+            XCTAssertEqual(body.value as? String, "fixture message")
+            app.terminate()
+        }
+    }
+    @MainActor func testSMSFullBodySheetReturnsToThreadAcrossSixThemes() throws {
+        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread"
+            app.launch()
+            let bubble = app.buttons["在忙吗，晚点联系你"]
+            XCTAssertTrue(bubble.waitForExistence(timeout: 10))
+            bubble.tap()
+            XCTAssertTrue(app.staticTexts["sms.fullBody"].waitForExistence(timeout: 5))
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = "sms-full-\(theme)"; image.lifetime = .keepAlways; add(image)
+            app.buttons["完成"].tap()
+            XCTAssertTrue(bubble.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["sms.fullBody"].exists)
+            app.terminate()
+        }
+    }
+    @MainActor func testEmptySMSAndContactSearchShowOneMatchingState() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "empty-messages"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 10))
+        let search = app.textFields["搜索姓名、号码或内容"]
+        search.tap(); search.typeText("missing")
+        XCTAssertTrue(app.staticTexts["没有匹配的短信"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["还没有短信"].exists)
+        app.buttons["清除搜索"].tap()
+        XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 5))
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "contacts"
+        app.launch()
+        let contacts = app.textFields["搜索姓名或号码"]
+        XCTAssertTrue(contacts.waitForExistence(timeout: 10))
+        contacts.tap(); contacts.typeText("missing")
+        XCTAssertTrue(app.staticTexts["没有匹配的联系人"].waitForExistence(timeout: 5))
+        app.buttons["清除搜索"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "张伟")).firstMatch.exists)
+    }
     @MainActor func testPrimaryPagesAcrossSixThemes() throws {
         for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
             for page in ["home", "dial", "messages", "account", "lines"] {

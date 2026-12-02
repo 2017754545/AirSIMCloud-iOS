@@ -27,12 +27,24 @@ struct ScreenshotHost: View {
             store.calls[0].activeAt = page == "call" ? Date().addingTimeInterval(-156).timeIntervalSince1970 * 1000 : nil
             store.calls[0].endedAt = nil
         }
-        store.tab = ["home": 0, "dial": 1, "messages": 2, "account": 3][page] ?? 0
+        switch page {
+        case "empty-home": store.calls = []
+        case "empty-messages": store.messages = []
+        case "empty-contacts": store.contacts = []
+        case "empty-devices":
+            store.gateways = []
+            store.selectedCallLine = nil
+            store.selectedSMSLine = nil
+        case "error": store.errorMessage = "云端连接暂不可用，请检查网络后重试"
+        default: break
+        }
+        store.tab = ["home": 0, "empty-home": 0, "dial": 1, "messages": 2, "empty-messages": 2, "account": 3][page] ?? 0
         return store
     }
     var body: some View {
         Group {
-            if page == "lines" { NavigationStack { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } }
+            if page == "error" { CloudRootView(store: store) }
+            else if page == "lines" { NavigationStack { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } }
             else if page == "call" || page == "early" {
                 ActiveCallView(store: store, initialCall: store.calls[0])
             }
@@ -41,10 +53,10 @@ struct ScreenshotHost: View {
             else if page == "recordings" { NavigationStack { RecordingsView(recorder: store.audio.recorder) } }
             else if page == "thread" { NavigationStack { MessageThreadView(store: store, message: store.messages[0]) } }
             else if page == "compose" { NavigationStack { ComposeSMSView(store: store) } }
-            else if page == "devices" { NavigationStack { DevicesView(store: store) } }
+            else if page == "devices" || page == "empty-devices" { NavigationStack { DevicesView(store: store) } }
             else if page == "gateway" { NavigationStack { GatewayDetailView(gateway: store.gateways[0]) } }
             else if page == "appearance" { NavigationStack { AppearanceView() } }
-            else if page == "contacts" { NavigationStack { ContactsView(store: store) } }
+            else if page == "contacts" || page == "empty-contacts" { NavigationStack { ContactsView(store: store) } }
             else if page == "contact" { NavigationStack { ContactDetailView(store: store, contact: store.contacts[0]) } }
             else if page == "call-detail" { NavigationStack { CallDetailView(store: store, call: store.calls[0]) } }
             else if page == "security" { NavigationStack { AccountSecurityView(store: store) } }

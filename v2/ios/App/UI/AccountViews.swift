@@ -250,9 +250,16 @@ struct ContactsView: View {
                 EmptyCloudView(title: "通讯录", message: "允许访问后，可在本机匹配来电姓名并选择号码", symbol: "person.crop.rectangle.stack")
                 Button("读取通讯录") { Task { await store.loadContacts() } }.buttonStyle(PrimaryCloudButton())
             }
-            CloudCard {
-                ForEach(store.contacts.filter { query.isEmpty || $0.name.contains(query) || $0.numbers.contains(where: { $0.contains(query) }) }) { contact in
-                    NavigationLink { ContactDetailView(store: store, contact: contact) } label: { CloudRow(title: contact.name, symbol: "person", value: contact.numbers.first ?? "") }
+            if !store.contacts.isEmpty {
+                let matches = store.contacts.filter { query.isEmpty || $0.name.contains(query) || $0.numbers.contains(where: { $0.contains(query) }) }
+                if matches.isEmpty {
+                    EmptyCloudView(title: "没有匹配的联系人", message: "试试其他姓名或号码", symbol: "magnifyingglass")
+                } else {
+                    CloudCard {
+                        ForEach(matches) { contact in
+                            NavigationLink { ContactDetailView(store: store, contact: contact) } label: { CloudRow(title: contact.name, symbol: "person", value: contact.numbers.first ?? "") }
+                        }
+                    }
                 }
             }
         }
