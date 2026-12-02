@@ -28,7 +28,15 @@ import SwiftUI
                 .environment(\.palette, theme.palette).tint(theme.palette.tint)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .preferredColorScheme(theme.scheme)
-                .onOpenURL { url in store.open(url) }
+                .onOpenURL { url in
+                    #if DEBUG
+                    print("AirSIM received URL", url.scheme ?? "", url.host ?? "")
+                    #endif
+                    store.open(url)
+                    #if DEBUG
+                    print("AirSIM selected tab", store.tab)
+                    #endif
+                }
                 .task { if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() } }
                 .onChange(of: phase) { _, value in if value == .active { Task { await store.synchronizeEvents() } } }
         }

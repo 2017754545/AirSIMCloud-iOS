@@ -4,7 +4,7 @@
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
-    "v2/ios/App/AirSIMCloudV2App.swift": "2449eb55c82695b89ed4a56e4903c75a2d3a22ce47fddfd001d6e8a4d0587617",
+    "v2/ios/App/AirSIMCloudV2App.swift": "42ccd301e0b6857ca2517f540e1976f2efa7a1b8146b5e752152cfcac4015dc6",
     "v2/ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": "6ad2c5c3bbcf972c7f02d217d6afcac3f24a10e30510c7e2d06c582371ed9d22",
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
     "v2/ios/App/CloudStore.swift": "d10696dfe3f3f1582e56ad32403189fdceb9b0d5386af262e45c0031f4a61538",
@@ -49,5 +49,6 @@
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450"
   },
-  "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material"
+  "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
+  "validation_changes": "DEBUG URL handler trace for native navigation diagnosis"
 }
