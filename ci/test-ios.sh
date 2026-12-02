@@ -33,6 +33,13 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   *) echo 'Unknown validation scope'; exit 2 ;;
 esac
 mkdir -p build
+# Headless CI CoreAudio stalled while UIKit played keyboard clicks in the retained failed run.
+# This changes only the disposable simulator preference; app media paths and test assertions remain intact.
+xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+xcrun simctl bootstatus "$DEVICE_ID" -b
+xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.preferences.sounds keyboard -bool false
+xcrun simctl spawn "$DEVICE_ID" defaults read com.apple.preferences.sounds keyboard | tee build/keyboard-click-preference.txt
+if [ "${AIRSIM_SIMULATOR_PREFLIGHT_ONLY:-0}" = "1" ]; then exit 0; fi
 python3 - <<'PY'
 import json,os
 from pathlib import Path

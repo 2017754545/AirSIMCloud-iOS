@@ -15,6 +15,8 @@ workflows:
           command -v rsvg-convert >/dev/null || brew install librsvg
           xcodebuild -version | tee toolchain.log
           swift --version | tee -a toolchain.log
+      - name: Prepare simulator keyboard audio preference
+        script: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test Swift domain and package policy
         script: |
           set -euo pipefail
@@ -48,6 +50,7 @@ workflows:
       - build/hang-samples/**
       - build/test-diagnostics/**
       - build/tests-summary.json
+      - build/keyboard-click-preference.txt
       - toolchain.log
       - swift-domain.log
       - package-policy.log
