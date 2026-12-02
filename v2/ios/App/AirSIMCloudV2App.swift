@@ -2,15 +2,24 @@ import SwiftUI
 
 @main struct AirSIMCloudV2App: App {
     @UIApplicationDelegateAdaptor(CloudAppDelegate.self) private var appDelegate
-    @State private var store = CloudStore()
+    @State private var store: CloudStore
     @AppStorage("cloud-v2-theme") private var themeName = "system"
     @Environment(\.scenePhase) private var phase
+    init() {
+        #if DEBUG
+        if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] {
+            _store = State(initialValue: ScreenshotHost.makeStore(for: page))
+            return
+        }
+        #endif
+        _store = State(initialValue: CloudStore())
+    }
     var body: some Scene {
         WindowGroup {
             let theme = CloudTheme(rawValue: themeName) ?? .system
             Group {
                 #if DEBUG
-                if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] { ScreenshotHost(page: page) }
+                if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] { ScreenshotHost(page: page, store: store) }
                 else { CloudRootView(store: store) }
                 #else
                 CloudRootView(store: store)

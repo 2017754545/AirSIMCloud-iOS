@@ -4,10 +4,13 @@ import SwiftUI
 // Deterministic, memory-only data for simulator screenshots. Excluded from Release.
 struct ScreenshotHost: View {
     let page: String
-    @State private var store: CloudStore
+    @Bindable var store: CloudStore
     @AppStorage("cloud-v2-theme") private var theme = "system"
-    init(page: String) {
+    init(page: String, store: CloudStore) {
         self.page = page
+        self.store = store
+    }
+    @MainActor static func makeStore(for page: String) -> CloudStore {
         let store = CloudStore(loadSession: false)
         store.previewMode = true
         let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 0000 0000", callCapable: true, smsCapable: true)
@@ -26,7 +29,7 @@ struct ScreenshotHost: View {
             store.calls[0].endedAt = nil
         }
         store.tab = ["home": 0, "dial": 1, "messages": 2, "account": 3][page] ?? 0
-        _store = State(initialValue: store)
+        return store
     }
     var body: some View {
         Group {
@@ -75,7 +78,6 @@ struct ScreenshotHost: View {
             }
             else { CloudTabsView(store: store) }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
-            .onOpenURL { url in if let link = CloudDeepLink(url: url) { store.open(link) } }
     }
 }
 #endif
