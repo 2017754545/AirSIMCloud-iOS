@@ -22,6 +22,11 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayDetailReflectsSnapshotChanges
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
+  keyboard)
+    TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSConfirmationKeepsDraftWhenCancelledAcrossSixThemes
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testEmptySMSAndContactSearchShowOneMatchingState
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;
@@ -37,13 +42,21 @@ Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.
     'validation_scope':os.environ.get('AIRSIM_VALIDATION_SCOPE','navigation'),
     'signed':False,'real_device_acceptance':False},indent=2))
 PY
+python3 ci/sample-native-hangs.py "$DEVICE_ID" &
+SAMPLE_PID=$!
+trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT
 set +e
 xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
   -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
   -resultBundlePath build/ThemeSmoke.xcresult "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-simulator.log
 RESULT=${PIPESTATUS[0]}
+kill "$SAMPLE_PID" 2>/dev/null || true
+wait "$SAMPLE_PID" 2>/dev/null || true
+trap - EXIT
 set -e
 if [ -d build/ThemeSmoke.xcresult ]; then
   xcrun xcresulttool export attachments --path build/ThemeSmoke.xcresult --output-path build/screenshots || echo 'Screenshot export failed; original xcresult is retained'
+  xcrun xcresulttool export diagnostics --path build/ThemeSmoke.xcresult --output-path build/test-diagnostics || echo 'Native diagnostics remain in xcresult'
+  xcrun xcresulttool get test-results summary --path build/ThemeSmoke.xcresult > build/tests-summary.json || true
 fi
 exit "$RESULT"

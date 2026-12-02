@@ -162,3 +162,8 @@ struct CloudPageHeading: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+// Match the Chinese app language even when the system region is English.
+func cloudDate(_ milliseconds: Double) -> String {
+    Date(timeIntervalSince1970: milliseconds / 1000).formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_Hans_CN")))
+}

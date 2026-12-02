@@ -149,10 +149,10 @@ struct SessionDetailView: View {
         CloudPage(title: "此设备会话") {
             CloudCard {
                 CloudRow(title: "设备", symbol: "iphone", value: "iPhone", disclosure: false)
-                CloudRow(title: "到期时间", symbol: "clock", value: Date(timeIntervalSince1970: (store.credentials?.session.absoluteExpiresAt ?? 0) / 1000).formatted(), disclosure: false)
+                CloudRow(title: "到期时间", symbol: "clock", value: store.credentials.map { cloudDate($0.session.absoluteExpiresAt) } ?? "尚未确认", disclosure: false)
                 CloudRow(title: "保持登录", symbol: "key", value: store.credentials?.refreshExpiresAt != nil ? "已开启" : "未开启", disclosure: false)
                 if let expiry = store.credentials?.refreshExpiresAt {
-                    CloudRow(title: "设备授权到期", symbol: "calendar", value: Date(timeIntervalSince1970: expiry / 1000).formatted(), disclosure: false)
+                    CloudRow(title: "设备授权到期", symbol: "calendar", value: cloudDate(expiry), disclosure: false)
                 }
             }
             Text("登录凭据由 iPhone 钥匙串保存，仅限本设备使用").font(.footnote)
@@ -165,7 +165,7 @@ struct ConnectionView: View {
         CloudPage(title: "检查云端连接") {
             CloudCard {
                 CloudRow(title: "安全连接", symbol: "lock.shield", value: "HTTPS", disclosure: false)
-                CloudRow(title: "最近同步", symbol: "clock", value: store.lastSync?.formatted(date: .omitted, time: .standard) ?? "尚未同步", disclosure: false)
+                CloudRow(title: "最近同步", symbol: "clock", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步", disclosure: false)
             }
             Button("检查连接") { Task { await store.refresh() } }.buttonStyle(PrimaryCloudButton())
         }.navigationBarTitleDisplayMode(.inline)

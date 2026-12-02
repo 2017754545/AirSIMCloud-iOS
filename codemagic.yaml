@@ -45,6 +45,9 @@ workflows:
       - build/screenshots/**/*.png
       - build/screenshots/manifest.json
       - build/build-info.json
+      - build/hang-samples/**
+      - build/test-diagnostics/**
+      - build/tests-summary.json
       - toolchain.log
       - swift-domain.log
       - package-policy.log

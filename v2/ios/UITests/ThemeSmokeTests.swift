@@ -70,6 +70,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "empty-messages"
         app.launch()
         XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["capture.empty-messages"].exists)
         let search = app.textFields["搜索姓名、号码或内容"]
         search.tap(); search.typeText("missing")
         XCTAssertTrue(app.staticTexts["没有匹配的短信"].waitForExistence(timeout: 5))
@@ -212,6 +213,8 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["账号与安全"].waitForExistence(timeout: 5))
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "此设备会话")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["此设备会话"].waitForExistence(timeout: 5))
+        let sessionImage = XCTAttachment(screenshot: app.screenshot())
+        sessionImage.name = "session-detail-reviewed"; sessionImage.lifetime = .keepAlways; add(sessionImage)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["账号与安全"].exists)
         app.navigationBars.buttons.firstMatch.tap()

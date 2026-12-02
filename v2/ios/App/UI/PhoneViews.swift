@@ -203,7 +203,7 @@ struct CallDetailView: View {
             CloudCard {
                 CloudRow(title: "号码", symbol: "phone", value: call.peer, disclosure: false)
                 CloudRow(title: "原线路", symbol: "simcard", value: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId), disclosure: false)
-                CloudRow(title: "时间", symbol: "clock", value: Date(timeIntervalSince1970: call.startedAt / 1000).formatted(), disclosure: false)
+                CloudRow(title: "时间", symbol: "clock", value: cloudDate(call.startedAt), disclosure: false)
             }
             Button("使用原线路回拨") {
                 if let original = store.callbackRoute(call) { Task { await store.dial(peer: call.peer, route: original) } }

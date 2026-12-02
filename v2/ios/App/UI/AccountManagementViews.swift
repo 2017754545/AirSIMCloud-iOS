@@ -202,8 +202,8 @@ struct AccountSessionRecordView: View {
                 CloudRow(title: "设备", symbol: "iphone", value: session.name, disclosure: false)
                 CloudRow(title: "成员", symbol: "person", value: session.principalId, disclosure: false)
                 CloudRow(title: "状态", symbol: "lock.shield", value: session.valid(at: Date().timeIntervalSince1970 * 1000) ? "有效" : "已失效", disclosure: false)
-                CloudRow(title: "最近活跃", symbol: "clock", value: accountDate(session.lastSeenAt), disclosure: false)
-                CloudRow(title: "到期时间", symbol: "calendar", value: accountDate(session.absoluteExpiresAt), disclosure: false)
+                CloudRow(title: "最近活跃", symbol: "clock", value: cloudDate(session.lastSeenAt), disclosure: false)
+                CloudRow(title: "到期时间", symbol: "calendar", value: cloudDate(session.absoluteExpiresAt), disclosure: false)
             }
             if session.revokedAt == nil {
                 Button(session.current ? "退出此设备" : "撤销该会话", role: .destructive) { confirm = true }.buttonStyle(AccountSecondaryButton(destructive: true)).disabled(model.busy)
@@ -297,7 +297,4 @@ private struct AccountSecondaryButton: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(p.tint.opacity(0.35), lineWidth: 0.5))
             .opacity(configuration.isPressed ? 0.65 : 1)
     }
-}
-private func accountDate(_ time: Double) -> String {
-    Date(timeIntervalSince1970: time / 1000).formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_Hans_CN")))
 }

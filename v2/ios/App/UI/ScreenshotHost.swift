@@ -101,7 +101,12 @@ struct ScreenshotHost: View {
             else if page == "connection" { NavigationStack { ConnectionView(store: store) } }
             else if page == "about" { NavigationStack { AboutView() } }
             else { CloudTabsView(store: store) }
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
+        }.overlay(alignment: .topLeading) {
+            // Keep the real navigation/text-input accessibility hierarchy intact.
+            Color.clear.frame(width: 1, height: 1).accessibilityElement()
+                .accessibilityLabel("界面预览").accessibilityIdentifier("capture.\(page)")
+                .allowsHitTesting(false)
+        }
     }
 }
 #endif
