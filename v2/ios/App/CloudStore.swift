@@ -112,9 +112,16 @@ private struct SnapshotRequest {
             }
         }
     }
-    var latestMessages: [SMSDTO] {
+    var latestMessages: [SMSDTO] { searchMessages("") }
+    func searchMessages(_ query: String) -> [SMSDTO] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var seen = Set<String>()
-        return messages.sorted { $0.occurredAt > $1.occurredAt }.filter { seen.insert($0.threadId).inserted }
+        return messages.sorted { $0.occurredAt > $1.occurredAt }.filter { message in
+            let matches = term.isEmpty || message.peer.localizedStandardContains(term)
+                || message.body.localizedStandardContains(term) || displayName(message.peer).localizedStandardContains(term)
+            // Deduplicate only after matching, so a newer unrelated message cannot hide an older hit.
+            return matches && seen.insert(message.threadId).inserted
+        }
     }
     func lines(forSMS: Bool) -> [LineSelection] {
         gateways.flatMap { gateway in gateway.lines.filter { forSMS ? $0.smsCapable : $0.callCapable }.map { LineSelection(gateway: gateway, line: $0) } }

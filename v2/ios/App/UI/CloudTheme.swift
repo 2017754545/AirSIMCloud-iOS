@@ -119,11 +119,11 @@ struct CloudSearchField: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(p.subtle)
             TextField(title, text: $text, prompt: Text(title).foregroundColor(p.subtle))
-                .font(.subheadline).foregroundStyle(p.text).autocorrectionDisabled()
+                .font(.subheadline).foregroundStyle(p.text).textInputAutocapitalization(.never).autocorrectionDisabled()
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(p.subtle).frame(minWidth: 28, minHeight: 32) }.accessibilityLabel("清除搜索")
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(p.subtle).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("清除搜索")
             }
-        }.padding(.horizontal, 12).padding(.vertical, 4).frame(minHeight: 44).background(p.input, in: RoundedRectangle(cornerRadius: 12))
+        }.padding(.horizontal, 12).frame(minHeight: 44).background(p.input, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

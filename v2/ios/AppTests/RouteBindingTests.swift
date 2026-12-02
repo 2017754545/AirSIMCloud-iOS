@@ -3,6 +3,34 @@ import Synchronization
 @testable import AirSIMCloudV2
 
 @MainActor final class RouteBindingTests: XCTestCase {
+    func testSMSSearchFindsOlderContentBeforeDeduplicatingConversation() {
+        let store = CloudStore(loadSession: false)
+        let old = SMSDTO(gatewayId: "gateway-a", deliveryId: "old", actualLineId: "sim-1",
+            direction: "incoming", peer: "13800000000", body: "Meeting CODE 4826", occurredAt: 1000)
+        let latest = SMSDTO(gatewayId: "gateway-a", deliveryId: "latest", actualLineId: "sim-1",
+            direction: "incoming", peer: "13800000000", body: "See you tomorrow", occurredAt: 2000)
+        store.messages = [old, latest]
+        XCTAssertEqual(store.latestMessages.map(\.id), [latest.id])
+        XCTAssertEqual(store.searchMessages(" meeting code ").map(\.id), [old.id])
+        XCTAssertEqual(store.searchMessages("\n  ").map(\.id), [latest.id])
+        XCTAssertTrue(store.searchMessages("missing").isEmpty)
+    }
+    func testSMSSearchKeepsGatewayAndSIMThreadsSeparateAndMatchesContactName() {
+        let store = CloudStore(loadSession: false)
+        store.contacts = [LocalContact(id: "contact", name: "Alice", numbers: ["13800000000"])]
+        func message(_ id: String, gateway: String = "gateway-a", line: String = "sim-1", body: String = "Token", at: Double) -> SMSDTO {
+            SMSDTO(gatewayId: gateway, deliveryId: id, actualLineId: line,
+                direction: "incoming", peer: "13800000000", body: body, occurredAt: at)
+        }
+        let old = message("old", at: 1)
+        let latest = message("latest", body: "Unrelated", at: 2)
+        let otherSIM = message("other-sim", line: "sim-2", at: 3)
+        let otherGateway = message("other-gateway", gateway: "gateway-b", at: 4)
+        store.messages = [old, latest, otherSIM, otherGateway]
+        XCTAssertEqual(store.searchMessages("token").map(\.id), [otherGateway.id, otherSIM.id, old.id])
+        XCTAssertEqual(store.searchMessages("ALICE").map(\.id), [otherGateway.id, otherSIM.id, latest.id])
+        XCTAssertEqual(Set(store.searchMessages("token").map(\.threadId)).count, 3)
+    }
     private func line(_ id: String, slot: Int) -> LineDTO {
         .init(lineId: id, slotIndex: slot, displayLabel: id, carrierLabel: "", displayNumber: "",
               callCapable: true, smsCapable: true)

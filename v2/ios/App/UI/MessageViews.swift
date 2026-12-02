@@ -4,11 +4,8 @@ struct MessagesView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
     @State private var query = ""
-    private var filtered: [SMSDTO] {
-        store.latestMessages.filter {
-            query.isEmpty || $0.peer.contains(query) || $0.body.contains(query) || store.displayName($0.peer).contains(query)
-        }
-    }
+    private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var filtered: [SMSDTO] { store.searchMessages(searchTerm) }
     var body: some View {
         CloudPage(title: "") {
             HStack {
@@ -18,7 +15,7 @@ struct MessagesView: View {
             }
             CloudSearchField(title: "搜索姓名、号码或内容", text: $query)
             if filtered.isEmpty {
-                if query.isEmpty {
+                if searchTerm.isEmpty {
                     EmptyCloudView(title: "还没有短信", message: "收到的新短信会通过云端推送提醒", symbol: "bubble.left.and.bubble.right")
                     NavigationLink("写新短信") { ComposeSMSView(store: store) }.buttonStyle(PrimaryCloudButton())
                 } else {
@@ -27,7 +24,7 @@ struct MessagesView: View {
             } else {
                 CloudCard {
                     ForEach(filtered) { message in
-                        NavigationLink { MessageThreadView(store: store, message: message) } label: {
+                        NavigationLink { MessageThreadView(store: store, message: message, initialMessageID: searchTerm.isEmpty ? nil : message.id) } label: {
                             HStack(spacing: 12) {
                                 CloudAvatar(name: store.displayName(message.peer))
                                 VStack(alignment: .leading, spacing: 4) {
@@ -56,6 +53,11 @@ struct MessageThreadView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
     let message: SMSDTO
+    let initialMessageID: String?
+    @State private var positionedInitialMessage = false
+    init(store: CloudStore, message: SMSDTO, initialMessageID: String? = nil) {
+        self.store = store; self.message = message; self.initialMessageID = initialMessageID
+    }
     @State private var text = ""
     @State private var expandedMessage: SMSDTO?
     @State private var atLatest = true
@@ -75,13 +77,13 @@ struct MessageThreadView: View {
                             Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.year().month().day())
                                 .font(.caption).foregroundStyle(p.subtle).padding(.vertical, 8)
                         }
-                        messageBubble(item)
+                        messageBubble(item).id(item.id)
                     }
                     Color.clear.frame(height: 1).id("thread.bottom")
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(initialMessageID == nil ? .bottom : .top, for: .initialOffset)
             .defaultScrollAnchor(atLatest ? .bottom : nil, for: .sizeChanges)
             .onScrollGeometryChange(for: ConversationScrollMetrics.self) { geometry in
                 ConversationScrollMetrics(contentHeight: geometry.contentSize.height, visibleBottom: geometry.visibleRect.maxY)
@@ -91,6 +93,13 @@ struct MessageThreadView: View {
                     atLatest = current.visibleBottom >= current.contentHeight - 60
                     if atLatest { hasNewMessages = false }
                 }
+            }
+            .onAppear {
+                guard !positionedInitialMessage, let initialMessageID,
+                      threadMessages.contains(where: { $0.id == initialMessageID }) else { return }
+                positionedInitialMessage = true
+                atLatest = false
+                proxy.scrollTo(initialMessageID, anchor: .center)
             }
             .onChange(of: threadMessages.last?.id) { _, latest in
                 guard latest != nil else { return }

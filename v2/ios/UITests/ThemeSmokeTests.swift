@@ -146,6 +146,34 @@ final class ThemeSmokeTests: XCTestCase {
         app.buttons["模拟移除"].tap()
         XCTAssertTrue(app.staticTexts["网关已不可用"].waitForExistence(timeout: 5))
     }
+    @MainActor func testSMSSearchOpensOlderMatchAndPreservesQueryAcrossSixThemes() throws {
+        for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages-history"
+            app.launch()
+            let search = app.textFields["搜索姓名、号码或内容"]
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap(); search.typeText("4826")
+            let match = app.staticTexts["会议验证码 4826"]
+            XCTAssertTrue(match.waitForExistence(timeout: 5))
+            let resultsImage = XCTAttachment(screenshot: app.screenshot())
+            resultsImage.name = "sms-search-results-\(theme)"; resultsImage.lifetime = .keepAlways; add(resultsImage)
+            match.tap()
+            XCTAssertTrue(app.navigationBars["张伟"].waitForExistence(timeout: 5))
+            expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: match)
+            waitForExpectations(timeout: 5)
+            XCTAssertFalse(app.staticTexts["历史消息40"].isHittable)
+            let matchImage = XCTAttachment(screenshot: app.screenshot())
+            matchImage.name = "sms-search-match-\(theme)"; matchImage.lifetime = .keepAlways; add(matchImage)
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            XCTAssertEqual(search.value as? String, "4826")
+            app.buttons["清除搜索"].tap()
+            XCTAssertTrue(app.staticTexts["历史消息40"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
     @MainActor func testPrimaryPagesAcrossSixThemes() throws {
         for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
             for page in ["home", "dial", "messages", "account", "lines"] {

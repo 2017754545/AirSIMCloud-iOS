@@ -27,11 +27,11 @@ struct ScreenshotHost: View {
             store.calls[0].activeAt = page == "call" ? Date().addingTimeInterval(-156).timeIntervalSince1970 * 1000 : nil
             store.calls[0].endedAt = nil
         }
-        if page == "thread-history" {
+        if page == "thread-history" || page == "messages-history" {
             store.messages = (1...40).map { index in
                 SMSDTO(gatewayId: "xiaomi", deliveryId: "history-\(index)", actualLineId: "sim-1",
                     direction: index.isMultiple(of: 2) ? "outgoing" : "incoming", peer: "13800000000",
-                    body: "历史消息\(index)", occurredAt: 1796193120000 + Double(index) * 120000)
+                    body: index == 17 ? "会议验证码 4826" : "历史消息\(index)", occurredAt: 1796193120000 + Double(index) * 120000)
             }
         }
         switch page {
@@ -45,7 +45,7 @@ struct ScreenshotHost: View {
         case "error": store.errorMessage = "云端连接暂不可用，请检查网络后重试"
         default: break
         }
-        store.tab = ["home": 0, "empty-home": 0, "dial": 1, "messages": 2, "empty-messages": 2, "account": 3][page] ?? 0
+        store.tab = ["home": 0, "empty-home": 0, "dial": 1, "messages": 2, "messages-history": 2, "empty-messages": 2, "account": 3][page] ?? 0
         return store
     }
     var body: some View {
