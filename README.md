@@ -1,8 +1,8 @@
 # AirSIM Cloud iOS
 
-AirSIM Cloud runs on iOS 18 and later. Build 200106 contains the iPhone app with bundle ID `com.starryxhs.airsim`. System calls use CallKit.
+AirSIM Cloud runs on iOS 18 and later. Build 200107 contains the iPhone app with bundle ID `com.starryxhs.airsim`. System calls use CallKit.
 
-Codemagic workflow `ios-v2-build` compiles Release for iPhone. `AIRSIM_VALIDATION_SCOPE=navigation` runs the client unit tests, the registered dial URL test and secondary navigation. Choose `focused` to include login themes and large text or `all` for the complete simulator UI suite. Additional unit test selections are `unit`, `boundary` and `route`.
+Codemagic workflow `ios-v2-build` compiles Release for iPhone. `AIRSIM_VALIDATION_SCOPE=navigation` runs the client unit tests, secondary navigation. Choose `focused` to include login themes and large text or `all` for the complete simulator UI suite. Additional unit test selections are `unit`, `boundary` and `route`.
 
 The build publishes an unsigned IPA for local signing. `SOURCE.json` records the source commit and file digests. Simulator tests use fixture accounts and intercepted requests. Carrier audio, stereo recording playback and push delivery require verification on an installed device.
 

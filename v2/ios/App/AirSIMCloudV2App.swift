@@ -28,7 +28,6 @@ import SwiftUI
                 .environment(\.palette, theme.palette).tint(theme.palette.tint)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .preferredColorScheme(theme.scheme)
-                .onOpenURL { url in store.open(url) }
                 .task { if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() } }
                 .onChange(of: phase) { _, value in if value == .active { Task { await store.synchronizeEvents() } } }
         }

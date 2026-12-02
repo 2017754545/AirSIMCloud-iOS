@@ -225,12 +225,6 @@ private struct SnapshotRequest {
         if let preferred { return choices.first { $0.id == preferred } }
         return choices.count == 1 ? choices.first : nil
     }
-    func open(_ url: URL) {
-        guard url.scheme?.lowercased() == "airsim-v2", url.host == "dial",
-              url.user == nil, url.password == nil, url.port == nil, url.query == nil,
-              url.fragment == nil, url.path.isEmpty || url.path == "/" else { return }
-        tab = 1
-    }
     func displayName(_ number: String) -> String {
         let normalized = number.filter(\.isNumber)
         return contacts.first { $0.numbers.contains { $0.filter(\.isNumber) == normalized } }?.name ?? number

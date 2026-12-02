@@ -2,25 +2,6 @@ import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
-    @MainActor func testRegisteredURLArrivesAtDialerWithoutPlacingCall() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-cloud-v2-theme", "system"]
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
-        app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["account.name"].waitForExistence(timeout: 10))
-        app.open(URL(string: "airsim-v2://dial")!)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let confirmation = springboard.alerts.firstMatch
-        if confirmation.waitForExistence(timeout: 2) {
-            let open = confirmation.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
-            XCTAssertTrue(open.exists); open.tap()
-        }
-        XCTAssertTrue(app.descendants(matching: .any)["dial.number"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.alerts.count, 0)
-        XCTAssertFalse(app.buttons["挂断"].exists)
-        let image = XCTAttachment(screenshot: app.screenshot())
-        image.name = "registered-url-dialer"; image.lifetime = .keepAlways; add(image)
-    }
     @MainActor func testPrimaryPagesAcrossSixThemes() throws {
         for theme in ["system", "light", "dark", "ocean", "forest", "rose"] {
             for page in ["home", "dial", "messages", "account", "lines"] {
