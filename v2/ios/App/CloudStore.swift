@@ -23,6 +23,13 @@ private struct SnapshotRequest {
     let loginIdentity: String
     let task: Task<Bool, Never>
 }
+struct PendingDial: Identifiable {
+    let id: UUID
+    let peer: String
+    let route: LineSelection
+    var phase = "正在准备呼叫"
+    var cancellationRequested = false
+}
 @Observable @MainActor final class CloudStore {
     let sessionCoordinator: CloudSessionCoordinator
     var credentials: SessionCredentials? { sessionCoordinator.credentials }
@@ -41,6 +48,10 @@ private struct SnapshotRequest {
     var statusMessage: String?
     var lastSync: Date?
     var presentedCall: CallDTO?
+    var pendingDial: PendingDial?
+    @ObservationIgnored var requestMicrophonePermission: @MainActor () async -> Bool = {
+        await AVAudioApplication.requestRecordPermission()
+    }
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     let api: CloudAPI
     let audio: CloudAudioController
@@ -82,6 +93,7 @@ private struct SnapshotRequest {
         callKit.onReset = { [weak self] in
             self?.commandTask?.cancel()
             self?.outgoingID = nil
+            self?.pendingDial = nil; self?.cancelOutgoingID = nil
             self?.callInterfaceMessage = "系统通话服务已重置，请检查当前通话状态"
             self?.audio.endCall()
         }
@@ -91,6 +103,7 @@ private struct SnapshotRequest {
         callKit.onStartFailed = { [weak self] id in
             guard let self, self.outgoingID == id else { return }
             self.outgoingID = nil; self.outgoingGateway = nil; self.outgoingLine = nil
+            self.pendingDial = nil
             self.audio.endCall(); self.errorMessage = "无法启动此次通话，请检查音频权限后重试"
         }
     }
@@ -127,19 +140,22 @@ private struct SnapshotRequest {
         gateways.flatMap { gateway in gateway.lines.filter { forSMS ? $0.smsCapable : $0.callCapable }.map { LineSelection(gateway: gateway, line: $0) } }
     }
     @discardableResult
-    func signIn(account: String, member: String, device: String, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true) async -> Bool {
+    func signIn(account: String? = nil, member: String, device: String? = nil, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true) async -> Bool {
         guard !busy else { return false }
         busy = true
         defer { busy = false }
         do {
             let previous = credentials
             let request = LoginRequest(
-                accountId: account.trimmingCharacters(in: .whitespacesAndNewlines),
-                principalId: member.trimmingCharacters(in: .whitespacesAndNewlines), password: password, totp: totp,
-                device: LoginDevice(deviceId: device.trimmingCharacters(in: .whitespacesAndNewlines), deviceLabel: "iPhone"), rememberDevice: rememberDevice)
+                accountId: account?.trimmingCharacters(in: .whitespacesAndNewlines),
+                principalId: account == nil ? nil : member.trimmingCharacters(in: .whitespacesAndNewlines), password: password, totp: totp,
+                device: LoginDevice(deviceId: device?.trimmingCharacters(in: .whitespacesAndNewlines), deviceLabel: "iPhone"),
+                rememberDevice: rememberDevice, username: account == nil ? member.trimmingCharacters(in: .whitespacesAndNewlines) : nil)
             let response = try await api.post(SessionCredentials.self, path: "session/login", body: request)
-            guard response.session.accountId == request.accountId, response.session.principalId == request.principalId,
-                  response.session.deviceId == request.device.deviceId, !response.accessToken.isEmpty,
+            guard (request.accountId == nil || response.session.accountId == request.accountId),
+                  response.session.principalId == (request.principalId ?? request.username),
+                  (request.device.deviceId == nil || response.session.deviceId == request.device.deviceId),
+                  !response.session.accountId.isEmpty, !response.session.deviceId.isEmpty, !response.accessToken.isEmpty,
                   !response.session.sessionId.isEmpty, response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
                   rememberDevice == (response.refreshToken?.isEmpty == false) else {
                 await api.discardSession(response)
@@ -184,6 +200,8 @@ private struct SnapshotRequest {
         if let outgoingID { callKit.end(outgoingID, reason: .failed) }
         commandTask?.cancel(); commandTask = nil
         outgoingID = nil; outgoingGateway = nil; outgoingLine = nil
+        pendingDial = nil
+        cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
         selectedCallLine = nil; selectedSMSLine = nil; presentedCall = nil
         preferredCallLineID = nil; preferredSMSLineID = nil
@@ -217,6 +235,11 @@ private struct SnapshotRequest {
                 $0.matchesDial(command: outgoingID, gateway: outgoingGateway, line: outgoingLine)
             }) {
                 callKit.bind(call, to: outgoingID)
+                pendingDial = nil
+                if cancelOutgoingID == outgoingID, call.state != "ended" {
+                    cancelOutgoingID = nil
+                    Task { _ = await self.controlCall(call, kind: "hangup") }
+                }
                 if call.state == "ended" { self.outgoingID = nil }
             }
             callKit.synchronize(calls)
@@ -243,21 +266,42 @@ private struct SnapshotRequest {
         }
         guard let route = route ?? selectedCallLine else { errorMessage = "请选择设备与 SIM 卡"; return }
         guard route.gateway.online else { errorMessage = "所选网关已离线"; return }
-        guard outgoingID == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
-        guard await AVAudioApplication.requestRecordPermission() else {
-            errorMessage = "请在系统设置允许麦克风后再拨打电话"; return
+        guard let auth = credentials, !busy else { return }
+        guard outgoingID == nil, pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
+        let id = UUID()
+        pendingDial = PendingDial(id: id, peer: number, route: route)
+        #if DEBUG
+        if previewMode { return }
+        #endif
+        guard await requestMicrophonePermission() else {
+            if pendingDial?.id == id {
+                pendingDial = nil
+                errorMessage = "请在系统设置允许麦克风后再拨打电话"
+            }
+            return
+        }
+        guard credentials?.identity == auth.identity, pendingDial?.id == id,
+              pendingDial?.cancellationRequested == false else {
+            if pendingDial?.id == id { pendingDial = nil }; return
         }
         do { try audio.prepare() }
-        catch { errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
-        let id = UUID()
+        catch { pendingDial = nil; errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
         let operation = id.uuidString.lowercased()
         outgoingID = id; outgoingGateway = route.gateway.id; outgoingLine = route.line.id
+        pendingDial?.phase = "正在提交拨号请求"
         callInterfaceMessage = nil
         let perform: @MainActor () async -> Bool = { [weak self] in
-            guard let self else { return false }
+            guard let self, self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
+            if self.cancelOutgoingID == id {
+                self.outgoingID = nil; self.pendingDial = nil; self.cancelOutgoingID = nil
+                self.audio.endCall(); return false
+            }
             let accepted = await self.submit(kind: "dial", route: route, payload: ["peer": number], operationId: operation)
-            if !accepted { self.outgoingID = nil; self.audio.endCall() }
-            else { self.observeDialCommand(id: id) }
+            if !accepted { self.outgoingID = nil; self.pendingDial = nil; self.audio.endCall() }
+            else {
+                self.pendingDial?.phase = "等待网关确认"
+                self.observeDialCommand(id: id)
+            }
             return accepted
         }
         do { try await callKit.start(id: id, peer: number, perform: perform) }
@@ -265,9 +309,19 @@ private struct SnapshotRequest {
             // Reuse the exact operation if the system UI cannot accept the transaction.
             callInterfaceMessage = "系统通话界面暂不可用，请保持应用在前台"
             do { try audio.enableForegroundAudio() }
-            catch { outgoingID = nil; errorMessage = "无法启用应用内通话音频"; return }
+            catch { outgoingID = nil; pendingDial = nil; errorMessage = "无法启用应用内通话音频"; return }
             if !(await perform()) { outgoingID = nil }
         }
+    }
+    private var cancelOutgoingID: UUID?
+    func cancelPendingDial() {
+        guard let pending = pendingDial else { return }
+        if outgoingID == nil { pendingDial = nil; return }
+        cancelOutgoingID = pending.id
+        pendingDial?.cancellationRequested = true
+        pendingDial?.phase = "正在取消，等待网关确认"
+        // The exact authoritative call is required before submitting hangup.
+        // Never invent a generation/SIM identity for a call that has not arrived.
     }
     private func observeDialCommand(id: UUID) {
         commandTask?.cancel()
@@ -284,6 +338,7 @@ private struct SnapshotRequest {
                         self.callKit.end(id, reason: .failed)
                         self.audio.endCall()
                         self.outgoingID = nil
+                        self.pendingDial = nil; self.cancelOutgoingID = nil
                         self.statusMessage = "拨号未完成"
                         self.errorMessage = "网关未能完成拨号，请检查设备和 SIM 卡状态（\(result.resultCode ?? result.state)）"
                         _ = await self.refresh()

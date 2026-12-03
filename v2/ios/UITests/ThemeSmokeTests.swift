@@ -2,6 +2,42 @@ import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
+    @MainActor func testDialShowsPreparationWithoutWaitingForGateway() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launch()
+        let button = app.buttons["dial.call"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); XCTAssertTrue(button.isHittable)
+        button.tap()
+        XCTAssertTrue(app.staticTexts["dial.pending"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.descendants(matching: .any)["call.state"].exists, "No authoritative call exists yet")
+        XCTAssertTrue(app.buttons["dial.cancelPending"].isHittable)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "dial-immediate-pending"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["dial.cancelPending"].tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5)); XCTAssertTrue(button.isHittable)
+    }
+    @MainActor func testProMaxLayoutsKeepControlsInsideSafeArea() throws {
+        for page in ["dial", "account", "thread", "call", "early"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launch()
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            XCTAssertEqual(window.frame.width, 440, accuracy: 1)
+            XCTAssertEqual(window.frame.height, 956, accuracy: 1)
+            if page == "dial" {
+                for key in ["1", "7", "0", "#"] { XCTAssertTrue(app.descendants(matching: .any)["key.\(key)"].isHittable) }
+                XCTAssertTrue(app.buttons["dial.call"].isHittable)
+                XCTAssertTrue(window.frame.contains(app.buttons["dial.call"].frame))
+            }
+            if page == "call" || page == "early" {
+                XCTAssertTrue(app.buttons["call.hangup"].isHittable)
+                XCTAssertTrue(window.frame.contains(app.buttons["call.hangup"].frame))
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "promax-\(page)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testEmptyStatesAndErrorAcrossSixThemes() throws {
         let states = [("empty-home", "还没有通话记录"), ("empty-messages", "还没有短信"),
                       ("empty-contacts", "允许访问后，可在本机匹配来电姓名并选择号码"),
@@ -254,7 +290,11 @@ final class ThemeSmokeTests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
-            XCTAssertTrue(app.textFields["login.account"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.textFields["login.account"].exists)
+            XCTAssertFalse(app.textFields["login.device"].exists)
+            XCTAssertTrue(app.secureTextFields["login.password"].exists)
+            XCTAssertTrue(app.textFields["login.totp"].exists)
             XCTAssertEqual(app.alerts.count, 0, "Startup errors must fail the theme check")
             XCTAssertTrue(app.buttons["login.submit"].exists)
             XCTAssertTrue(app.buttons["login.submit"].isHittable)

@@ -3,6 +3,45 @@ import AVFAudio
 @testable import AirSIMCloudV2
 
 final class CallToolsTests: XCTestCase {
+    func testHardwareRateMicrophoneBuffersProduceNonzeroWireFrames() async throws {
+        for rate in [44_100.0, 48_000.0] {
+            let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false))
+            let count = AVAudioFrameCount(rate / 10)
+            let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count))
+            input.frameLength = count
+            let channel = try XCTUnwrap(input.floatChannelData?[0])
+            for i in 0..<Int(count) { channel[i] = 0.25 * sin(Float(i) * 2 * .pi * 440 / Float(rate)) }
+            let (stream, continuation) = AsyncStream<Data>.makeStream()
+            let collector = try PCMCollector(input: format, continuation: continuation)
+            collector.consume(input); collector.close()
+            var frames: [Data] = []
+            for await frame in stream { frames.append(frame) }
+            XCTAssertGreaterThanOrEqual(frames.count, 3, "A 100ms hardware buffer must yield 20ms wire frames")
+            XCTAssertTrue(frames.allSatisfy { $0.count == 320 })
+            XCTAssertTrue(frames.joined().contains { $0 != 0 }, "Do not substitute silence for microphone samples")
+        }
+    }
+    @MainActor func testPendingCallAppearsBeforePermissionAndCanBeCancelledWithoutDialing() async throws {
+        let store = CloudStore(loadSession: false)
+        let now = Date().timeIntervalSince1970 * 1000
+        store.sessionCoordinator.usePreview(.init(accessToken: "fixture", session: .init(sessionId: "s", accountId: "a", principalId: "p", deviceId: "d", absoluteExpiresAt: now + 60_000)))
+        let line = LineDTO(lineId: "sim-2", slotIndex: 1, displayLabel: "SIM2", carrierLabel: "", displayNumber: "", callCapable: true, smsCapable: false)
+        let gateway = GatewayDTO(gatewayId: "gateway", kind: "android", online: true, capabilities: ["call"], lines: [line])
+        store.selectedCallLine = .init(gateway: gateway, line: line)
+        let (permission, continuation) = AsyncStream<Bool>.makeStream()
+        store.requestMicrophonePermission = { await permission.first(where: { _ in true }) ?? false }
+        let task = Task { await store.dial(peer: "12345") }
+        for _ in 0..<20 { if store.pendingDial != nil { break }; await Task.yield() }
+        let pending = try XCTUnwrap(store.pendingDial)
+        XCTAssertEqual(pending.peer, "12345"); XCTAssertEqual(pending.route.line.id, "sim-2")
+        XCTAssertNil(store.presentedCall); XCTAssertTrue(store.calls.isEmpty)
+        await store.dial(peer: "54321")
+        XCTAssertEqual(store.pendingDial?.id, pending.id)
+        store.cancelPendingDial()
+        continuation.yield(true); continuation.finish(); await task.value
+        XCTAssertNil(store.pendingDial); XCTAssertTrue(store.calls.isEmpty)
+        XCTAssertFalse(store.audio.running)
+    }
     func testPreAnswerAudioNeverCapturesMicrophone() throws {
         for state in ["dialing", "connecting"] {
             let phase = try XCTUnwrap(CallAudioPhase(callState: state))

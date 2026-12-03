@@ -48,7 +48,11 @@ struct CloudRootView: View {
         .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil)") {
             if phase == .active || store.presentedCall != nil { await store.observeEvents() }
         }
-        .fullScreenCover(item: $store.presentedCall) { call in ActiveCallView(store: store, initialCall: call) }
+        .fullScreenCover(isPresented: Binding(get: { store.pendingDial != nil || store.presentedCall != nil },
+            set: { if !$0 { store.presentedCall = nil } })) {
+            if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call) }
+            else if let pending = store.pendingDial { PendingDialView(store: store, pending: pending) }
+        }
         .alert("AirSIM Cloud", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
@@ -86,9 +90,7 @@ struct CloudPage<Content: View>: View {
 struct LoginView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
-    @AppStorage("cloud-v2-account") private var account = ""
     @AppStorage("cloud-v2-member") private var member = ""
-    @AppStorage("cloud-v2-device") private var device = ""
     @State private var password = ""
     @State private var totp = ""
     @State private var rememberDevice = false
@@ -104,11 +106,7 @@ struct LoginView: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
             CloudSectionHeading(title: "登录账号", detail: "由私人服务端提供")
             CloudCard {
-                loginField("账号", text: $account).textContentType(.none).accessibilityIdentifier("login.account")
-                Divider().overlay(p.separator)
-                loginField("成员 ID", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
-                Divider().overlay(p.separator)
-                loginField("设备 ID", text: $device).textContentType(.none).accessibilityIdentifier("login.device")
+                loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
                 Divider().overlay(p.separator)
                 SecureField("密码", text: $password, prompt: Text("密码").foregroundColor(p.subtle)).textContentType(.password).frame(minHeight: 52).accessibilityIdentifier("login.password")
                 Divider().overlay(p.separator)
@@ -121,8 +119,8 @@ struct LoginView: View {
             NavigationLink("连接与账号帮助") { HelpView() }.font(.subheadline).frame(maxWidth: .infinity)
         }.safeAreaInset(edge: .bottom, spacing: 0) {
             Button("登录") {
-                Task { await store.signIn(account: account, member: member, device: device, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
-            }.buttonStyle(PrimaryCloudButton()).disabled(store.busy || account.isEmpty || member.isEmpty || device.isEmpty || password.isEmpty || totp.count != 6)
+                Task { await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
+            }.buttonStyle(PrimaryCloudButton()).disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
                 .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(p.background)
         }
     }

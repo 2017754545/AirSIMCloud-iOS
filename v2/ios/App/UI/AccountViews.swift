@@ -9,7 +9,7 @@ struct AccountView: View {
     @Environment(\.palette) private var p
     var body: some View {
         CloudPage(title: "") {
-            Text("我的").font(.largeTitle.weight(.bold))
+            CloudPageHeading(title: "我的")
             HStack(spacing: 14) {
                 Image(systemName: "person").font(.title2).foregroundStyle(p.tint)
                     .frame(width: 48, height: 48).background(p.card, in: Circle())

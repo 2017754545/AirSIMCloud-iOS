@@ -74,6 +74,8 @@ struct CallQualityView: View {
                     CloudCard {
                         CloudRow(title: "已接收", symbol: "arrow.down", value: "\(audio.quality.receivedFrames) 帧", disclosure: false)
                         CloudRow(title: "已发送", symbol: "arrow.up", value: "\(audio.quality.sentFrames) 帧", disclosure: false)
+                        CloudRow(title: "麦克风采集", symbol: "mic", value: "\(audio.microphoneFrames) 帧", disclosure: false)
+                        CloudRow(title: "已播放", symbol: "speaker.wave.2", value: "\(audio.renderedFrames) 帧", disclosure: false)
                         CloudRow(title: "音频输出", symbol: "speaker.wave.2", value: audio.outputName, disclosure: false)
                         CloudRow(title: "格式", symbol: "waveform", value: "PCM · 8 kHz · 20 ms", disclosure: false)
                     }

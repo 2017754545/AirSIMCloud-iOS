@@ -7,6 +7,32 @@ private enum CallSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+struct PendingDialView: View {
+    @Bindable var store: CloudStore
+    let pending: PendingDial
+    @Environment(\.palette) private var p
+    var body: some View {
+        VStack(spacing: 24) {
+            Label("AirSIM 通话", systemImage: "waveform").font(.subheadline).foregroundStyle(p.secondary)
+            Spacer()
+            Image(systemName: "person").font(.system(size: 36, weight: .light))
+                .frame(width: 112, height: 112).background(p.card, in: Circle())
+            Text(store.displayName(pending.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
+            if store.displayName(pending.peer) != pending.peer { Text(pending.peer).font(.title3).foregroundStyle(p.subtle) }
+            ProgressView().tint(p.tint)
+            Text(pending.phase).font(.subheadline).foregroundStyle(p.tint).accessibilityIdentifier("dial.pending")
+            Text("\(pending.route.gateway.name) · SIM \(pending.route.line.slotIndex + 1) · \(pending.route.line.caption)")
+                .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
+            Spacer()
+            Button { store.cancelPendingDial() } label: {
+                Label("取消呼叫", systemImage: "phone.down.fill").font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 60).foregroundStyle(.white).background(p.negative, in: Capsule())
+            }.disabled(pending.cancellationRequested).accessibilityIdentifier("dial.cancelPending")
+        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(p.background).foregroundStyle(p.text).interactiveDismissDisabled()
+    }
+}
+
 struct ActiveCallView: View {
     @Bindable var store: CloudStore
     let initialCall: CallDTO
@@ -32,6 +58,7 @@ struct ActiveCallView: View {
     }
     var body: some View {
         GeometryReader { geometry in
+            let avatarSize = min(112.0, max(88.0, geometry.size.width * 0.26))
             ScrollView {
                 VStack(spacing: 24) {
                     HStack {
@@ -45,7 +72,7 @@ struct ActiveCallView: View {
                     Spacer(minLength: 8)
                     VStack(spacing: 16) {
                         Image(systemName: "person").font(.system(size: 36, weight: .light)).foregroundStyle(p.secondary)
-                            .frame(width: 104, height: 104).background(p.card, in: Circle()).accessibilityHidden(true)
+                            .frame(width: avatarSize, height: avatarSize).background(p.card, in: Circle()).accessibilityHidden(true)
                         VStack(spacing: 8) {
                             Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center).textSelection(.enabled)
                             if store.displayName(call.peer) != call.peer { Text(call.peer).font(.title3).foregroundStyle(p.subtle) }

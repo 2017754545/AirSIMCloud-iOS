@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'r=JSON.parse(STDIN.read)["devices"].select{|k,_| v=k[/iOS-(\d+)/,1]; v && v.to_i>=18}; d=r.sort_by{|k,_| k.split("iOS-").last.split("-").map(&:to_i)}.reverse.flat_map{|_,v|v}.find{|x| x["name"].start_with?("iPhone")}; abort "No iOS 18+ iPhone simulator" unless d; puts d["udid"]')
+export AIRSIM_SIMULATOR_MODEL="${AIRSIM_SIMULATOR_MODEL:-iPhone 16 Pro Max}"
+DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'r=JSON.parse(STDIN.read)["devices"].select{|k,_| v=k[/iOS-(\d+)/,1]; v && v.to_i>=18}; d=r.sort_by{|k,_| k.split("iOS-").last.split("-").map(&:to_i)}.reverse.flat_map{|_,v|v}.find{|x| x["name"]==ENV.fetch("AIRSIM_SIMULATOR_MODEL")}; abort "Requested iOS 18+ iPhone simulator is unavailable" unless d; puts d["udid"]')
 TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests)
 case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   all) ;;
@@ -12,7 +13,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
-  states)
+  phone|states)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testEmptyStatesAndErrorAcrossSixThemes
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSConfirmationKeepsDraftWhenCancelledAcrossSixThemes
@@ -39,6 +40,12 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;
   *) echo 'Unknown validation scope'; exit 2 ;;
 esac
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "phone" ]; then
+  TEST_SELECTION+=(-only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable)
+fi
 mkdir -p build
 # Retained native stacks show UIKit system media stalling in AVPlayer/CoreAudio on the CI simulator.
 # This changes only the disposable simulator preference; app media paths and test assertions remain intact.
@@ -63,6 +70,7 @@ source=json.loads(Path('SOURCE.json').read_text())
 Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.get('CM_COMMIT'),
     'source_revision':source['source_revision'],'build':source['build'],
     'validation_scope':os.environ.get('AIRSIM_VALIDATION_SCOPE','navigation'),
+    'simulator_model':os.environ['AIRSIM_SIMULATOR_MODEL'],
     'signed':False,'real_device_acceptance':False},indent=2))
 PY
 python3 ci/sample-native-hangs.py "$DEVICE_ID" &

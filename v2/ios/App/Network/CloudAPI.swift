@@ -24,18 +24,19 @@ struct LoginSession: Codable, Sendable {
     let absoluteExpiresAt: Double
 }
 struct LoginRequest: Encodable, Sendable {
-    let accountId: String
-    let principalId: String
+    let accountId: String?
+    let principalId: String?
     let password: String
     let totp: String
     let device: LoginDevice
     var rememberDevice = false
+    var username: String? = nil
 }
 private struct RefreshRequest: Encodable, Sendable {
     let accountId, principalId, refreshToken: String
 }
 struct LoginDevice: Encodable, Sendable {
-    let deviceId: String
+    let deviceId: String?
     let deviceLabel: String
     let platform = "ios"
 }
