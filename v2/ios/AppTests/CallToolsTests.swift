@@ -3,6 +3,20 @@ import AVFAudio
 @testable import AirSIMCloudV2
 
 final class CallToolsTests: XCTestCase {
+    func testProximityOnlyUsesActiveCallReceiverAndReleasesForOtherRoutes() {
+        for state in ["incoming", "dialing", "connecting", "active"] {
+            XCTAssertTrue(CallProximityPolicy.shouldMonitor(callState: state, audioActive: true, ports: [.builtInReceiver]))
+            XCTAssertFalse(CallProximityPolicy.shouldMonitor(callState: state, audioActive: false, ports: [.builtInReceiver]))
+            for port in [AVAudioSession.Port.builtInSpeaker, .bluetoothHFP, .bluetoothA2DP, .headphones, .airPlay] {
+                XCTAssertFalse(CallProximityPolicy.shouldMonitor(callState: state, audioActive: true, ports: [port]))
+            }
+        }
+        for state in ["ended", "ending", "held", "preparing"] {
+            XCTAssertFalse(CallProximityPolicy.shouldMonitor(callState: state, audioActive: true, ports: [.builtInReceiver]))
+        }
+        XCTAssertFalse(CallProximityPolicy.shouldMonitor(callState: nil, audioActive: true, ports: [.builtInReceiver]))
+        XCTAssertFalse(CallProximityPolicy.shouldMonitor(callState: "active", audioActive: true, ports: []))
+    }
     func testHardwareRateMicrophoneBuffersProduceNonzeroWireFrames() async throws {
         for rate in [44_100.0, 48_000.0] {
             let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false))
@@ -31,7 +45,7 @@ final class CallToolsTests: XCTestCase {
         var permissionReply: CheckedContinuation<Bool, Never>?
         store.requestMicrophonePermission = { await withCheckedContinuation { permissionReply = $0 } }
         let task = Task { await store.dial(peer: "12345") }
-        for _ in 0..<20 { if store.pendingDial != nil { break }; await Task.yield() }
+        for _ in 0..<50 { if store.pendingDial != nil { break }; try await Task.sleep(for: .milliseconds(10)) }
         let pending = try XCTUnwrap(store.pendingDial)
         XCTAssertEqual(pending.peer, "12345"); XCTAssertEqual(pending.route.line.id, "sim-2")
         XCTAssertNil(store.presentedCall); XCTAssertTrue(store.calls.isEmpty)

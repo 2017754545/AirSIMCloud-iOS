@@ -266,6 +266,17 @@ final class ThemeSmokeTests: XCTestCase {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "call-largest-text"; screenshot.lifetime = .keepAlways; add(screenshot)
         XCTAssertTrue(app.buttons["挂断"].isHittable)
+        app.terminate()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launch()
+        let dial = app.buttons["dial.call"]
+        for _ in 0..<4 { if dial.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(dial.isHittable); dial.tap()
+        let cancel = app.buttons["dial.cancelPending"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 2)); XCTAssertTrue(cancel.isHittable)
+        let pending = XCTAttachment(screenshot: app.screenshot())
+        pending.name = "pending-largest-text"; pending.lifetime = .keepAlways; add(pending)
+        cancel.tap()
     }
     @MainActor func testSecondaryAndTertiaryNavigationKeepsBackControls() throws {
         let app = XCUIApplication()

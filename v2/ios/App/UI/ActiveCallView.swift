@@ -12,6 +12,8 @@ struct PendingDialView: View {
     let pending: PendingDial
     @Environment(\.palette) private var p
     var body: some View {
+      GeometryReader { geometry in
+       ScrollView {
         VStack(spacing: 24) {
             Label("AirSIM 通话", systemImage: "waveform").font(.subheadline).foregroundStyle(p.secondary)
             Spacer()
@@ -24,11 +26,15 @@ struct PendingDialView: View {
             Text("\(pending.route.gateway.name) · SIM \(pending.route.line.slotIndex + 1) · \(pending.route.line.caption)")
                 .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
             Spacer()
+        }.padding(24).frame(minHeight: geometry.size.height).frame(maxWidth: .infinity)
+       }.scrollBounceBehavior(.basedOnSize)
+      }.safeAreaInset(edge: .bottom, spacing: 0) {
             Button { store.cancelPendingDial() } label: {
                 Label("取消呼叫", systemImage: "phone.down.fill").font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 60).foregroundStyle(.white).background(p.negative, in: Capsule())
             }.disabled(pending.cancellationRequested).accessibilityIdentifier("dial.cancelPending")
-        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 24).padding(.vertical, 12).background(p.background)
+      }
             .background(p.background).foregroundStyle(p.text).interactiveDismissDisabled()
     }
 }

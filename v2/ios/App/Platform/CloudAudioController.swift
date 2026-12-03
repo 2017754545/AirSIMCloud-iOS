@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 @preconcurrency import AVFAudio
 
 enum CallAudioPhase: Equatable {
@@ -13,6 +14,13 @@ enum CallAudioPhase: Equatable {
     }
     var capturesMicrophone: Bool { self == .active }
     func usesSyntheticUplinkClock(microphoneAvailable: Bool) -> Bool { self == .active && !microphoneAvailable }
+}
+
+enum CallProximityPolicy {
+    static func shouldMonitor(callState: String?, audioActive: Bool, ports: [AVAudioSession.Port]) -> Bool {
+        audioActive && ["incoming", "dialing", "connecting", "active"].contains(callState ?? "")
+            && !ports.isEmpty && ports.allSatisfy { $0 == .builtInReceiver }
+    }
 }
 
 /// Only the input tap accesses its converter. The lock also serializes teardown.
@@ -186,7 +194,10 @@ private final class SpeechPCMWriter: @unchecked Sendable {
         device.onPlayed = { [weak self] in self?.renderedFrames += 1 }
         interpreter.onSpeak = { [weak self] text, toRemote in self?.speak(text, toRemote: toRemote) }
         routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { @Sendable [weak self] _ in
-            Task { @MainActor in self?.speaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker } }
+            Task { @MainActor in
+                self?.speaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+                self?.refreshProximity()
+            }
         }
         configurationObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { @Sendable [weak self] _ in
             Task { @MainActor in
@@ -201,10 +212,17 @@ private final class SpeechPCMWriter: @unchecked Sendable {
         try AVAudioSession.sharedInstance().setPreferredSampleRate(48_000)
         try AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.02)
     }
-    func setSystemAudio(_ active: Bool) { systemAudio = active; reconcile() }
+    private func refreshProximity() {
+        // Let iOS blank and restore the physical display. Do not imitate this
+        // with brightness changes or a black overlay that still accepts taps.
+        UIDevice.current.isProximityMonitoringEnabled = CallProximityPolicy.shouldMonitor(
+            callState: desiredCall?.state, audioActive: systemAudio || foregroundAudio,
+            ports: AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType))
+    }
+    func setSystemAudio(_ active: Bool) { systemAudio = active; refreshProximity(); reconcile() }
     func enableForegroundAudio() throws {
         try prepare(); try AVAudioSession.sharedInstance().setActive(true)
-        foregroundAudio = true; reconcile()
+        foregroundAudio = true; refreshProximity(); reconcile()
     }
     func update(call: CallDTO?, auth: SessionCredentials?, gateway: GatewayDTO?) {
         if toolsCallID != call?.id {
@@ -212,11 +230,13 @@ private final class SpeechPCMWriter: @unchecked Sendable {
         }
         if call?.state != "active" { stopTools() }
         desiredCall = call; desiredAuth = auth; desiredGateway = gateway
+        refreshProximity()
         reconcile()
     }
     func endCall() {
         stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = nil
         desiredCall = nil; desiredAuth = nil; desiredGateway = nil
+        refreshProximity()
         current = "reset"; reconcile()
     }
     func reconnect() { current = "retry"; reconcile() }
@@ -229,6 +249,7 @@ private final class SpeechPCMWriter: @unchecked Sendable {
         do {
             try AVAudioSession.sharedInstance().overrideOutputAudioPort(speaker ? .none : .speaker)
             speaker.toggle()
+            refreshProximity()
         } catch { status = "无法切换音频输出，请检查蓝牙或耳机连接" }
     }
     func startRecording() { if canUseTools { recorder.start() } }
