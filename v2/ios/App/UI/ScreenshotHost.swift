@@ -58,7 +58,7 @@ struct ScreenshotHost: View {
             }
             else if page == "interpretation" { NavigationStack { InterpretationView(audio: store.audio) } }
             else if page == "quality" { NavigationStack { CallQualityView(audio: store.audio) } }
-            else if page == "recordings" { NavigationStack { RecordingsView(recorder: store.audio.recorder) } }
+            else if page == "recordings" { NavigationStack { RecordingsView(store: store) } }
             else if page == "thread" || page == "thread-history" {
                 NavigationStack {
                     MessageThreadView(store: store, message: store.messages[0])

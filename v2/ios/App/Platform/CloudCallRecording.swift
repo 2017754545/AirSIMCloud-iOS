@@ -158,6 +158,33 @@ private final class CallRecordingWriter: @unchecked Sendable {
     }
 }
 
+/// Recordings use ordinary playback after the call, never the VoIP capture session.
+@Observable @MainActor final class CloudRecordingPlayer {
+    private var player: AVAudioPlayer?
+    private(set) var playing: String?
+    private(set) var message: String?
+    var isPlaying: Bool { player?.isPlaying == true }
+    private let preparePlayback: @MainActor () throws -> Void
+    init(preparePlayback: @escaping @MainActor () throws -> Void = {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+    }) { self.preparePlayback = preparePlayback }
+    func toggle(_ item: CallRecording, isInCall: Bool) {
+        guard !isInCall else { stop(); message = "通话结束后可播放录音"; return }
+        if playing == item.id && isPlaying { player?.pause(); return }
+        do {
+            try preparePlayback()
+            if playing != item.id || player == nil {
+                player?.stop(); player = try AVAudioPlayer(contentsOf: item.url)
+            }
+            guard player?.play() == true else { throw CocoaError(.fileReadUnknown) }
+            playing = item.id; message = nil
+        } catch { stop(); message = "无法播放这段录音，请稍后重试" }
+    }
+    func stop() { player?.stop(); player = nil; playing = nil }
+}
+
 struct CallQualityMetrics: Sendable {
     private(set) var receivedFrames = 0
     private(set) var sentFrames = 0

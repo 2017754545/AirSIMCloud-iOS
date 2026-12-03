@@ -43,7 +43,7 @@ struct AccountView: View {
                 NavigationLink { NotificationSettingsView() } label: {
                     CloudRow(title: "通知与系统权限", symbol: "hand.raised", disclosure: false)
                 }.accessibilityIdentifier("account.permissions")
-                NavigationLink { RecordingsView(recorder: store.audio.recorder) } label: {
+                NavigationLink { RecordingsView(store: store) } label: {
                     CloudRow(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone", disclosure: false)
                 }
                 NavigationLink { ContactsView(store: store) } label: {

@@ -151,7 +151,7 @@ struct DialView: View {
                         Color.clear.frame(width: keySize, height: keySize)
                         Button(action: placeCall) {
                             Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white)
-                                .frame(width: keySize, height: keySize).background(p.positive, in: Circle())
+                                .frame(width: keySize, height: keySize).background(Color(uiColor: .systemGreen), in: Circle())
                         }.disabled(store.busy || store.pendingDial != nil || store.dialedNumber.isEmpty)
                             .accessibilityLabel("拨打电话").accessibilityIdentifier("dial.call")
                         Button {
@@ -209,7 +209,7 @@ struct PhoneKeypad: View {
                         Text(key).font(.system(size: 34, weight: .regular))
                         Text(labels[index]).font(.system(size: 10, weight: .medium)).frame(height: 12).foregroundStyle(p.subtle)
                     }.foregroundStyle(p.text).frame(width: keySize, height: keySize).background(p.input, in: Circle())
-    
+
                     .contentShape(Circle())
                     .gesture(LongPressGesture(minimumDuration: 0.5).exclusively(before: TapGesture()).onEnded { result in
                         switch result {

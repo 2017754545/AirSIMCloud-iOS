@@ -78,6 +78,25 @@ final class ThemeSmokeTests: XCTestCase {
             entry.tap(); app.navigationBars.buttons.firstMatch.tap()
         }
     }
+    @MainActor func testAudioToolsAcrossSupportedPalettes() {
+        for theme in ["light", "dark"] {
+            for page in ["quality", "recordings", "call"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-cloud-v2-theme", theme]
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launch()
+                XCTAssertTrue(app.descendants(matching: .any)["capture.\(page)"].waitForExistence(timeout: 10))
+                if page == "quality" {
+                    for _ in 0..<5 { if app.staticTexts["发送缓冲丢弃"].isHittable { break }; app.swipeUp() }
+                    XCTAssertTrue(app.staticTexts["采集缓冲丢弃"].exists)
+                    XCTAssertTrue(app.staticTexts["发送缓冲丢弃"].isHittable)
+                    XCTAssertTrue(app.staticTexts["播放缺帧"].exists)
+                }
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "audio-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+                app.terminate()
+            }
+        }
+    }
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {
         let app = XCUIApplication()

@@ -155,6 +155,18 @@ final class CallToolsTests: XCTestCase {
         }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1, "No raw PCM remains after a successful save")
     }
+    @MainActor func testRecordingPlaybackCannotChangeTheSessionDuringCalls() {
+        var prepared = 0
+        let player = CloudRecordingPlayer(preparePlayback: { prepared += 1; throw CocoaError(.fileReadUnknown) })
+        let item = CallRecording(url: URL(fileURLWithPath: "/unused-recording.caf"), created: Date(), duration: 1, channels: 2)
+        player.toggle(item, isInCall: true)
+        XCTAssertEqual(prepared, 0); XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(player.message, "通话结束后可播放录音")
+        player.toggle(item, isInCall: false)
+        XCTAssertEqual(prepared, 1); XCTAssertFalse(player.isPlaying)
+        player.toggle(item, isInCall: true)
+        XCTAssertEqual(prepared, 1)
+    }
     @MainActor func testCallToolsStayOffUntilActiveAudioExists() {
         let audio = CloudAudioController(api: CloudAPI())
         XCTAssertFalse(audio.canUseTools)

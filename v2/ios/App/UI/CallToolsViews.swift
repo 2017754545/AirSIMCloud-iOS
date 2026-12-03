@@ -99,10 +99,13 @@ struct CallQualityView: View {
 }
 
 struct RecordingsView: View {
-    @Bindable var recorder: CloudCallRecorder
+    @Bindable var store: CloudStore
+    private var recorder: CloudCallRecorder { store.audio.recorder }
+    private var isInCall: Bool {
+        store.pendingDial != nil || store.calls.contains { ["incoming", "dialing", "connecting", "active", "held", "ending"].contains($0.state) }
+    }
     @Environment(\.palette) private var p
-    @State private var player: AVAudioPlayer?
-    @State private var playing: String?
+    @State private var playback = CloudRecordingPlayer()
     @State private var deleting: CallRecording?
     var body: some View {
         NativeSettingsPage(title: "通话录音") {
@@ -121,17 +124,11 @@ struct RecordingsView: View {
                             Spacer()
                             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                                 Button {
-                                    if playing == recording.id && player?.isPlaying == true { player?.pause() }
-                                    else {
-                                        do {
-                                            player?.stop(); player = try AVAudioPlayer(contentsOf: recording.url)
-                                            player?.play(); playing = recording.id
-                                        } catch { recorder.message = "无法播放这段录音" }
-                                    }
+                                    playback.toggle(recording, isInCall: isInCall)
                                 } label: {
-                                    Image(systemName: playing == recording.id && player?.isPlaying == true ? "pause.circle" : "play.circle")
+                                    Image(systemName: playback.playing == recording.id && playback.isPlaying ? "pause.circle" : "play.circle")
                                         .font(.system(size: 32)).frame(width: 48, height: 48)
-                                }.accessibilityLabel("播放或暂停录音")
+                                }.accessibilityLabel("播放或暂停录音").disabled(isInCall)
                             }
                         }
                         HStack {
@@ -142,11 +139,14 @@ struct RecordingsView: View {
                     }.padding(.vertical, 16)
                 }
             }
+            if isInCall { Text("通话结束后可播放录音").font(.footnote).foregroundStyle(p.subtle) }
+            if let message = playback.message { Text(message).font(.footnote).foregroundStyle(p.subtle) }
             if let message = recorder.message { Text(message).font(.footnote).foregroundStyle(p.subtle) }
-        }.navigationBarTitleDisplayMode(.inline).task { recorder.reload() }.onDisappear { player?.stop() }
+        }.navigationBarTitleDisplayMode(.inline).task { recorder.reload() }.onDisappear { playback.stop() }
+            .onChange(of: isInCall) { _, active in if active { playback.stop() } }
             .confirmationDialog("删除这段录音？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("删除录音", role: .destructive) {
-                    if let deleting { if playing == deleting.id { player?.stop(); playing = nil }; recorder.delete(deleting) }
+                    if let deleting { if playback.playing == deleting.id { playback.stop() }; recorder.delete(deleting) }
                     deleting = nil
                 }
                 Button("取消", role: .cancel) { deleting = nil }

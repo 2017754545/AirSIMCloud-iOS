@@ -149,7 +149,7 @@ struct ActiveCallView: View {
                         switch choice {
                         case .interpretation: InterpretationView(audio: store.audio)
                         case .quality: CallQualityView(audio: store.audio)
-                        case .recordings: RecordingsView(recorder: store.audio.recorder)
+                        case .recordings: RecordingsView(store: store)
                         case .keypad:
                             CallKeypadView(input: dtmfInput, status: dtmfStatus, onKey: sendDigit)
                         }
