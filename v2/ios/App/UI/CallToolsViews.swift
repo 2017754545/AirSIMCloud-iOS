@@ -84,6 +84,9 @@ struct CallQualityView: View {
                         CloudRow(title: "采集 / 输出峰值", symbol: "waveform", value: "\(level(audio.inputPeak)) / \(level(audio.outputPeak))", disclosure: false)
                         CloudRow(title: "本机音频模式", symbol: "hifispeaker", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次", disclosure: false)
                         CloudRow(title: "音频输出", symbol: "speaker.wave.2", value: audio.outputName, disclosure: false)
+                        CloudRow(title: "采集缓冲丢弃", symbol: "mic.slash", value: "\(audio.capturedSampleDrops) 采样", disclosure: false)
+                        CloudRow(title: "发送缓冲丢弃", symbol: "arrow.up", value: "\(audio.uplinkQueueDrops) 帧", disclosure: false)
+                        CloudRow(title: "播放缺帧", symbol: "speaker.slash", value: "\(audio.outputMissingSamples) 采样", disclosure: false)
                         CloudRow(title: "格式", symbol: "waveform", value: "PCM · 8 kHz · 20 ms", disclosure: false)
                     }
                     Text("计数覆盖当前通话阶段。延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。播放缓冲丢弃反映本机播放情况。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
@@ -113,7 +116,7 @@ struct RecordingsView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(recording.created, format: .dateTime.month().day().hour().minute()).font(.headline)
-                                Text(Duration.seconds(recording.duration).formatted(.time(pattern: .minuteSecond))).font(.subheadline).monospacedDigit().foregroundStyle(p.subtle)
+                                Text("\(Duration.seconds(recording.duration).formatted(.time(pattern: .minuteSecond))) · \(recording.channels == 2 ? "双声道 · 本机 / 对方" : "单声道")").font(.subheadline).monospacedDigit().foregroundStyle(p.subtle)
                             }
                             Spacer()
                             TimelineView(.periodic(from: .now, by: 0.5)) { _ in

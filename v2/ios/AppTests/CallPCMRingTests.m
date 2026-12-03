@@ -25,6 +25,27 @@
     XCTAssertEqual(CallPCMRender(&ring, rendered, 257), 0u);
 }
 
+- (void)testPlayoutPrimesThreeFramesAndRebuffersAfterStarvation {
+    CallPCMRing ring = {0}; bool primed = false;
+    int16_t frame[160], output[160];
+    for (int i = 0; i < 160; i++) frame[i] = 1234;
+    for (int packet = 0; packet < 2; packet++) {
+        XCTAssertTrue(CallPCMPut(&ring, frame, 160));
+        XCTAssertEqual(CallPCMRenderBuffered(&ring, output, 160, &primed), 0u);
+        XCTAssertFalse(primed); XCTAssertEqual(output[0], 0);
+    }
+    XCTAssertEqual(CallPCMReady(&ring), 320u);
+    XCTAssertTrue(CallPCMPut(&ring, frame, 160));
+    for (int packet = 0; packet < 3; packet++) {
+        XCTAssertEqual(CallPCMRenderBuffered(&ring, output, 160, &primed), 160u);
+        XCTAssertTrue(primed); XCTAssertEqual(output[0], 1234); XCTAssertEqual(output[159], 1234);
+    }
+    XCTAssertEqual(CallPCMRenderBuffered(&ring, output, 160, &primed), 0u); XCTAssertFalse(primed);
+    XCTAssertTrue(CallPCMPut(&ring, frame, 160));
+    XCTAssertEqual(CallPCMRenderBuffered(&ring, output, 160, &primed), 0u);
+    XCTAssertEqual(CallPCMReady(&ring), 160u);
+}
+
 - (void)testMicrophoneRingPreservesPartialFramesAndRejectsOverflow {
     CallPCMRing ring = {0};
     atomic_store(&ring.written, UINT32_MAX - 100u);

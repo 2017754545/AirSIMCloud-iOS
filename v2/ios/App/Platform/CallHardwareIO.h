@@ -14,3 +14,6 @@ uint32_t CallIORenderedSamples(CallHardwareIO *io);
 int32_t CallIOLastInputError(CallHardwareIO *io);
 int32_t CallIOTakeInputPeak(CallHardwareIO *io);
 int32_t CallIOTakeOutputPeak(CallHardwareIO *io);
+
+uint32_t CallIODroppedInputSamples(CallHardwareIO *io);
+uint32_t CallIOOutputMissingSamples(CallHardwareIO *io);

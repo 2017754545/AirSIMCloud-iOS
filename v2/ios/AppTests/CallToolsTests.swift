@@ -104,13 +104,15 @@ final class CallToolsTests: XCTestCase {
     @MainActor func testRecordingSavesBothChannelsAndCanBeDeleted() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let recorder = CloudCallRecorder(directory: folder)
+        let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
         recorder.start(); XCTAssertTrue(recorder.recording)
         let up = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(64)] })
         let down = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(192)] })
         recorder.append(up, remote: false); recorder.append(down, remote: true)
         try await Task.sleep(for: .milliseconds(100))
         recorder.stop()
+        for _ in 0..<500 { if !recorder.saving { break }; try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(recorder.saving)
         XCTAssertFalse(recorder.recording)
         let recording = try XCTUnwrap(recorder.recordings.first)
         let file = try AVAudioFile(forReading: recording.url)
@@ -124,6 +126,34 @@ final class CallToolsTests: XCTestCase {
         recorder.delete(recording)
         XCTAssertTrue(recorder.recordings.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: recording.url.path))
+    }
+    @MainActor func testRecordingRetainsBothDirectionsOfBurstsAndFlushesTailImmediately() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.start()
+        // Two seconds delivered in separate directional bursts, then stop without a timer tick.
+        for remote in [true, false] {
+            for index in 0..<100 {
+                let value = UInt16(bitPattern: Int16(remote ? -4096 - index : 4096 + index))
+                let frame = Data((0..<160).flatMap { _ in [UInt8(value & 255), UInt8(value >> 8)] })
+                recorder.append(frame, remote: remote)
+            }
+        }
+        recorder.stop()
+        for _ in 0..<500 { if !recorder.saving { break }; try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(recorder.saving)
+        let item = try XCTUnwrap(recorder.recordings.first)
+        XCTAssertEqual(item.channels, 2); XCTAssertEqual(item.duration, 2, accuracy: 0.0001)
+        let file = try AVAudioFile(forReading: item.url)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 16_000))
+        try file.read(into: buffer); XCTAssertEqual(buffer.frameLength, 16_000)
+        let channels = try XCTUnwrap(buffer.floatChannelData)
+        for index in 0..<100 {
+            XCTAssertEqual(channels[0][index * 160], Float(4096 + index) / 32768, accuracy: 0.0001)
+            XCTAssertEqual(channels[1][index * 160], Float(-4096 - index) / 32768, accuracy: 0.0001)
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1, "No raw PCM remains after a successful save")
     }
     @MainActor func testCallToolsStayOffUntilActiveAudioExists() {
         let audio = CloudAudioController(api: CloudAPI())

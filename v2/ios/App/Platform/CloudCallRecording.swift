@@ -6,78 +6,149 @@ struct CallRecording: Identifiable {
     let url: URL
     let created: Date
     let duration: TimeInterval
+    let channels: Int
     var id: String { url.lastPathComponent }
 }
 
-/// Stereo CAF: left is this iPhone, right is the remote caller. No cloud upload.
+// Only this serial queue touches PCM files. Directional sample clocks are independent;
+// network bursts never compete for eight slots or a UI timer's next 20ms tick.
+private final class CallRecordingWriter: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "airsim.recording.writer", qos: .utility)
+    private let lock = NSLock()
+    private var queued = 0
+    private var accepting = true
+    private var partial = false
+    private let url: URL
+    private let raw: [URL]
+    private var handles: [FileHandle]
+    private let created = Date()
+    private let began: TimeInterval
+    private var segments: [String?] = [nil, nil]
+    private var positions: [UInt64] = [0, 0]
+    init(url: URL, began: TimeInterval) throws {
+        self.url = url; self.began = began
+        let paths = ["local", "remote"].map { url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\($0).pcm") }
+        raw = paths
+        var opened: [FileHandle] = []
+        do {
+            for path in paths {
+                guard FileManager.default.createFile(atPath: path.path, contents: nil,
+                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else { throw CocoaError(.fileWriteUnknown) }
+                opened.append(try FileHandle(forWritingTo: path))
+            }
+        } catch { for file in opened { try? file.close() }; for path in paths { try? FileManager.default.removeItem(at: path) }; throw error }
+        handles = opened
+    }
+    func append(_ data: Data, remote: Bool, segment: String, at arrival: TimeInterval) {
+        lock.lock()
+        guard accepting else { lock.unlock(); return }
+        guard queued < 1_500 else { partial = true; accepting = false; lock.unlock(); return }
+        queued += 1; lock.unlock()
+        queue.async { [self] in
+            defer { lock.lock(); queued -= 1; lock.unlock() }
+            let channel = remote ? 1 : 0
+            if segments[channel] != segment {
+                segments[channel] = segment
+                let offset = UInt64(max(0, floor((arrival - began) * 50))) * 320
+                positions[channel] = max(positions[channel], offset)
+            }
+            do {
+                try handles[channel].seek(toOffset: positions[channel])
+                try handles[channel].write(contentsOf: data)
+                positions[channel] += UInt64(data.count)
+            } catch { lock.lock(); partial = true; accepting = false; lock.unlock() }
+        }
+    }
+    func finish(_ completion: @escaping @Sendable (Bool, Bool) -> Void) {
+        lock.lock(); accepting = false; lock.unlock()
+        queue.async { [self] in
+            let temporary = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent)")
+            do {
+                for handle in handles { try handle.close() }; handles = []
+                let input = try raw.map { try FileHandle(forReadingFrom: $0) }
+                defer { for handle in input { try? handle.close() } }
+                let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8_000,
+                    AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
+                var output: AVAudioFile? = try AVAudioFile(forWriting: temporary, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+                guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8_000, channels: 2, interleaved: false),
+                      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_096), let samples = buffer.floatChannelData else { throw CocoaError(.fileWriteUnknown) }
+                var remaining = max(positions[0], positions[1]) / 2
+                while remaining > 0 {
+                    let count = Int(min(4_096, remaining))
+                    for channel in 0..<2 {
+                        let bytes = [UInt8](try input[channel].read(upToCount: count * 2) ?? Data())
+                        for i in 0..<count {
+                            samples[channel][i] = i * 2 + 1 < bytes.count
+                                ? Float(Int16(bitPattern: UInt16(bytes[2*i]) | UInt16(bytes[2*i+1]) << 8)) / 32768 : 0
+                        }
+                    }
+                    buffer.frameLength = AVAudioFrameCount(count)
+                    try output?.write(from: buffer); remaining -= UInt64(count)
+                }
+                output = nil
+                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .creationDate: created], ofItemAtPath: temporary.path)
+                try FileManager.default.moveItem(at: temporary, to: url)
+                for path in raw { try? FileManager.default.removeItem(at: path) }
+                lock.lock(); let incomplete = partial; lock.unlock()
+                completion(true, incomplete)
+            } catch {
+                try? FileManager.default.removeItem(at: temporary)
+                completion(false, true) // Keep the private raw parts for recovery, never upload them.
+            }
+        }
+    }
+}
+
+/// True stereo CAF: left is this iPhone, right is the remote caller. No cloud upload.
 @Observable @MainActor final class CloudCallRecorder {
     private(set) var recording = false
+    private(set) var saving = false
     private(set) var startedAt: Date?
     private(set) var recordings: [CallRecording] = []
     var message: String?
-    private var file: AVAudioFile?
-    private var timer: Task<Void, Never>?
-    private var uplink: [Data] = []
-    private var downlink: [Data] = []
+    private var writer: CallRecordingWriter?
     private var activeURL: URL?
     private let directory: URL
-    init(directory: URL? = nil) {
+    private let clock: @Sendable () -> TimeInterval
+    init(directory: URL? = nil, clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.directory = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
+        self.clock = clock
     }
     func start() {
-        guard !recording else { return }
+        guard !recording, !saving else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
             var folder = directory
-            var values = URLResourceValues(); values.isExcludedFromBackup = true
-            try folder.setResourceValues(values)
+            var values = URLResourceValues(); values.isExcludedFromBackup = true; try folder.setResourceValues(values)
             let url = directory.appendingPathComponent(UUID().uuidString + ".caf")
-            let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8_000,
-                AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
-                AVLinearPCMIsBigEndianKey: false]
-            file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
-            activeURL = url; uplink = []; downlink = []; startedAt = Date(); recording = true; message = nil
-            timer = Task { [weak self] in
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
-                    guard let self, self.recording else { return }
-                    self.writeFrame()
-                }
-            }
-        } catch { file = nil; message = "无法开始录音，请检查本机存储空间" }
+            writer = try CallRecordingWriter(url: url, began: clock())
+            activeURL = url; startedAt = Date(); recording = true; message = nil
+        } catch { writer = nil; message = "无法开始录音，请检查本机存储空间" }
     }
-    func append(_ data: Data, remote: Bool) {
+    func append(_ data: Data, remote: Bool, segment: String = "continuous") {
         guard recording, data.count == 320 else { return }
-        if remote { if downlink.count < 8 { downlink.append(data) } }
-        else { if uplink.count < 8 { uplink.append(data) } }
-    }
-    private func writeFrame() {
-        guard !uplink.isEmpty || !downlink.isEmpty else { return }
-        guard let file, let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8_000, channels: 2, interleaved: false),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160), let channels = buffer.floatChannelData else { return }
-        for channel in 0..<2 {
-            let data = channel == 0 ? (uplink.isEmpty ? Data(repeating: 0, count: 320) : uplink.removeFirst()) : (downlink.isEmpty ? Data(repeating: 0, count: 320) : downlink.removeFirst())
-            let bytes = [UInt8](data)
-            for i in 0..<160 { channels[channel][i] = Float(Int16(bitPattern: UInt16(bytes[2 * i]) | UInt16(bytes[2 * i + 1]) << 8)) / 32768 }
-        }
-        buffer.frameLength = 160
-        do { try file.write(from: buffer) }
-        catch { stop(); message = "录音因存储错误停止，已保留可用部分" }
+        writer?.append(data, remote: remote, segment: segment, at: clock())
     }
     func stop() {
-        guard recording else { return }
-        recording = false; timer?.cancel(); timer = nil; file = nil
-        uplink = []; downlink = []; activeURL = nil; startedAt = nil
-        message = "录音已保存到此 iPhone"; reload()
+        guard recording, let writer else { return }
+        recording = false; saving = true; self.writer = nil; startedAt = nil
+        message = "正在保存双方录音…"
+        writer.finish { [weak self] success, partial in
+            Task { @MainActor in
+                guard let self else { return }
+                self.saving = false; self.activeURL = nil
+                self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，本机音频片段已保留"
+                self.reload()
+            }
+        }
     }
     func reload() {
-        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles)) ?? []
         recordings = urls.filter { $0.pathExtension == "caf" && $0 != activeURL }.compactMap { url in
             guard let file = try? AVAudioFile(forReading: url) else { return nil }
             let date = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            return CallRecording(url: url, created: date, duration: Double(file.length) / file.fileFormat.sampleRate)
+            return CallRecording(url: url, created: date, duration: Double(file.length) / file.fileFormat.sampleRate, channels: Int(file.fileFormat.channelCount))
         }.sorted { $0.created > $1.created }
     }
     func delete(_ item: CallRecording) {

@@ -110,6 +110,8 @@ struct CallIOProgress {
     private(set) var startError: Int32 = 0
     var captured: UInt32 { io.map(CallIOCapturedSamples) ?? 0 }
     var rendered: UInt32 { io.map(CallIORenderedSamples) ?? 0 }
+    var captureDrops: UInt32 { io.map(CallIODroppedInputSamples) ?? 0 }
+    var outputMissing: UInt32 { io.map(CallIOOutputMissingSamples) ?? 0 }
     var inputError: Int32 { io.map(CallIOLastInputError) ?? 0 }
     var inputPeak: Int32 { io.map(CallIOTakeInputPeak) ?? 0 }
     var outputPeak: Int32 { io.map(CallIOTakeOutputPeak) ?? 0 }
@@ -184,6 +186,10 @@ struct CallIOProgress {
     private var revision = UUID()
     private var transition: Task<Void, Never>?
     private var sender: Task<Void, Never>?
+    private var capturePump: Task<Void, Never>?
+    private(set) var uplinkQueueDrops = 0
+    private(set) var capturedSampleDrops: UInt64 = 0
+    private(set) var outputMissingSamples: UInt64 = 0
     private var routeObserver: NSObjectProtocol?
     private var interruptionObserver: NSObjectProtocol?
     init(api: CloudAPI) {
@@ -278,7 +284,7 @@ struct CallIOProgress {
     func stopRecording() { recordingPending = false; recorder.stop() }
     private func record(_ pcm: Data, remote: Bool) {
         if recordingPending { recordingPending = false; recorder.start() }
-        recorder.append(pcm, remote: remote)
+        recorder.append(pcm, remote: remote, segment: revision.uuidString)
     }
     func startInterpretation() async {
         guard canUseTools else { return }
@@ -315,14 +321,18 @@ struct CallIOProgress {
     private func stopTools() {
         stopRecording(); stopInterpretation(); probing?.cancel(); probing = nil
     }
-    private func transmit(_ pcm: Data, version: UUID, microphone: Bool) async -> Bool {
-        guard !Task.isCancelled, revision == version else { return false }
+    private func prepareOutgoing(_ pcm: Data, microphone: Bool) -> Data {
         let outgoing = muted ? Data(repeating: 0, count: 320) : (speechFrames.isEmpty ? pcm : speechFrames.removeFirst())
+        if microphone && !muted && localSpeech?.isSpeaking != true { interpreter.append(pcm, remote: false) }
+        // Preserve locally captured audio even if the live network queue must discard stale frames.
+        record(outgoing, remote: false)
+        return outgoing
+    }
+    private func transmit(_ outgoing: Data, version: UUID) async -> Bool {
+        guard !Task.isCancelled, revision == version else { return false }
         do {
             try await transport.send(outgoing)
             guard revision == version else { return false }
-            if microphone && !muted && localSpeech?.isSpeaking != true { interpreter.append(pcm, remote: false) }
-            if microphone || !speechFrames.isEmpty || outgoing.contains(where: { $0 != 0 }) { record(outgoing, remote: false) }
             quality.sent(); return true
         } catch {
             guard revision == version else { return false }
@@ -333,7 +343,7 @@ struct CallIOProgress {
         guard revision == version, !current.isEmpty else { return }
         revision = UUID()
         let epoch = revision
-        sender?.cancel(); monitoring?.cancel(); probing?.cancel(); cancelSpeech()
+        sender?.cancel(); capturePump?.cancel(); capturePump = nil; monitoring?.cancel(); probing?.cancel(); cancelSpeech()
         device.stop(); running = false
         let previous = transition
         previous?.cancel()
@@ -359,6 +369,7 @@ struct CallIOProgress {
         monitoring = Task { [weak self] in
             var progress = CallIOProgress(now: ProcessInfo.processInfo.systemUptime)
             var inputBase: UInt64 = 0, outputBase: UInt64 = 0
+            var droppedBase: UInt64 = 0, missingBase: UInt64 = 0
             var lastReceived = 0
             var lastPacket = ProcessInfo.processInfo.systemUptime
             let connectedAt = lastPacket
@@ -369,6 +380,8 @@ struct CallIOProgress {
                 let captured = self.device.captured, rendered = self.device.rendered
                 self.microphoneFrames = (inputBase + UInt64(captured)) / 160
                 self.renderedFrames = (outputBase + UInt64(rendered)) / 160
+                self.capturedSampleDrops = droppedBase + UInt64(self.device.captureDrops)
+                self.outputMissingSamples = missingBase + UInt64(self.device.outputMissing)
                 self.inputPeak = self.device.inputPeak; self.outputPeak = self.device.outputPeak
                 let received = self.quality.receivedFrames
                 if received != lastReceived {
@@ -387,6 +400,7 @@ struct CallIOProgress {
                     if self.hardwareRestarts < 2 {
                         self.hardwareRestarts += 1
                         inputBase += UInt64(captured); outputBase += UInt64(rendered)
+                        droppedBase += UInt64(self.device.captureDrops); missingBase += UInt64(self.device.outputMissing)
                         self.device.start(capture: capture, voice: false)
                         self.hardwareMode = self.device.mode
                         progress = CallIOProgress(now: now)
@@ -413,9 +427,10 @@ struct CallIOProgress {
         current = key; revision = UUID()
         let version = revision
         monitoring?.cancel(); monitoring = nil
-        device.stop(); running = false; sender?.cancel(); sender = nil
+        capturePump?.cancel(); capturePump = nil; device.stop(); running = false; sender?.cancel(); sender = nil
         localIssue = nil; hardwareMode = "待启用"; hardwareRestarts = 0
         inputPeak = 0; outputPeak = 0
+        uplinkQueueDrops = 0; capturedSampleDrops = 0; outputMissingSamples = 0
         quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0
         probing?.cancel(); probing = nil; cancelSpeech()
         if !canUseTools { stopTools() }
@@ -463,27 +478,36 @@ struct CallIOProgress {
                         do { try await Task.sleep(for: .seconds(3)) } catch { return }
                     }
                 }
+                let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingNewest(8))
                 self.sender = Task { [weak self] in
-                    if phase?.usesSyntheticUplinkClock(microphoneAvailable: capture) == true {
-                        while !Task.isCancelled {
-                            guard let self, await self.transmit(Data(repeating: 0, count: 320), version: version, microphone: false) else { return }
-                            do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
-                        }
-                        return
+                    for await frame in stream {
+                        guard let self, await self.transmit(frame, version: version) else { return }
                     }
-                    guard capture else { return }
+                }
+                self.capturePump = Task { [weak self] in
+                    defer { continuation.finish() }
+                    let synthetic = phase?.usesSyntheticUplinkClock(microphoneAvailable: capture) == true
+                    guard capture || synthetic else { return }
                     let clock = ContinuousClock()
+                    var next = clock.now
                     while !Task.isCancelled {
                         guard let self, self.revision == version else { return }
-                        if let pcm = self.device.nextInput() {
-                            let next = clock.now.advanced(by: .milliseconds(20))
-                            guard await self.transmit(pcm, version: version, microphone: true) else { return }
-                            do { try await clock.sleep(until: next) } catch { return }
+                        if capture {
+                            // Drain every available hardware frame; never await a network write here.
+                            for _ in 0..<16 {
+                                guard let pcm = self.device.nextInput() else { break }
+                                if case .dropped = continuation.yield(self.prepareOutgoing(pcm, microphone: true)) { self.uplinkQueueDrops += 1 }
+                            }
+                            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
                         } else {
-                            do { try await Task.sleep(for: .milliseconds(10)) } catch { return }
+                            if case .dropped = continuation.yield(self.prepareOutgoing(Data(repeating: 0, count: 320), microphone: false)) { self.uplinkQueueDrops += 1 }
+                            next = next.advanced(by: .milliseconds(20))
+                            if next < clock.now { next = clock.now.advanced(by: .milliseconds(20)) }
+                            do { try await clock.sleep(until: next) } catch { return }
                         }
                     }
                 }
+
             } catch {
                 guard self.revision == version else { return }
                 self.device.stop(); self.running = false

@@ -2,7 +2,7 @@
 
 此目录是全新 iOS 18+ 实现，不引用根目录旧 `ios/` 原型，也不包含 Watch target。固定主 App Bundle ID 为 `com.starryxhs.airsim`。
 
-当前 200123 候选使用系统电话风格：通话、联系人、拨号键盘、消息、我的五个主导航。底栏最右侧“我的”保留原有账号、设备、线路、录音、权限、外观与支持二三级菜单，并使用原生 Form/Section。浅色、深色与跟随系统替代旧六套主题；旧版记录保留在下文。包含 XcodeGen 工程、V2 HTTPS 网络层、Keychain 会话、双卡选择、原线路回拨、短信会话与发送确认。UI 工艺采用 unslop（Damir Sokolovsky，CC BY 4.0），页面参考清单见 `docs/CLOUD_V2_UI_REFERENCE.md`。
+当前 200124 候选使用系统电话风格：通话、联系人、拨号键盘、消息、我的五个主导航。底栏最右侧“我的”保留原有账号、设备、线路、录音、权限、外观与支持二三级菜单，并使用原生 Form/Section。浅色、深色与跟随系统替代旧六套主题；旧版记录保留在下文。包含 XcodeGen 工程、V2 HTTPS 网络层、Keychain 会话、双卡选择、原线路回拨、短信会话与发送确认。UI 工艺采用 unslop（Damir Sokolovsky，CC BY 4.0），页面参考清单见 `docs/CLOUD_V2_UI_REFERENCE.md`。
 
 Mac 上先安装 XcodeGen 与 librsvg，在仓库根目录运行 `rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png`，再运行 `cd v2/ios && xcodegen generate` 后打开工程。图标沿用已有 AirSIM 品牌矢量资产，不沿用旧客户端业务代码。首选 GitHub Actions 的 `Cloud V2 iOS App` 工作流执行领域测试、客户端协议回归、真机 SDK 无签名构建及六主题登录/主页面模拟器截图检查；仓库根目录 `codemagic.yaml` 为备用。BUILD-ONLY IPA 仅用于编译验证，安装前需要主 App 与每个内嵌扩展各自有效的描述文件及匹配签名。
 

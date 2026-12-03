@@ -1,6 +1,7 @@
 #pragma once
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <string.h>
 
 // One producer and one consumer per ring. Positions wrap as unsigned
@@ -43,5 +44,17 @@ static inline uint32_t CallPCMGet(CallPCMRing *r, int16_t *dst, uint32_t n) {
 static inline uint32_t CallPCMRender(CallPCMRing *r, int16_t *dst, uint32_t n) {
     uint32_t actual = CallPCMGet(r, dst, n);
     memset(dst + actual, 0, (n - actual) * sizeof(*dst));
+    return actual;
+}
+
+// Three wire frames absorb ordinary packet arrival jitter before the hardware consumes PCM.
+// A completely starved output re-primes rather than alternating tiny fragments with silence.
+static inline uint32_t CallPCMRenderBuffered(CallPCMRing *r, int16_t *dst, uint32_t n, bool *primed) {
+    if (!*primed) {
+        if (CallPCMReady(r) < 3 * CallPCMFrame) { memset(dst, 0, n * sizeof(*dst)); return 0; }
+        *primed = true;
+    }
+    uint32_t actual = CallPCMRender(r, dst, n);
+    if (!actual) *primed = false;
     return actual;
 }

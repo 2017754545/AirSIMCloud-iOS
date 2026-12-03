@@ -8,8 +8,8 @@ struct CallHardwareIO {
     CallPCMRing downlink, microphone;
     int16_t *scratch;
     UInt32 capacity;
-    bool initialized, started;
-    _Atomic uint32_t captured, rendered;
+    bool initialized, started, primed;
+    _Atomic uint32_t captured, rendered, inputDrops, outputMissing;
     _Atomic int32_t inputError;
     _Atomic int32_t inputPeak, outputPeak;
 };
@@ -30,7 +30,9 @@ static OSStatus renderOutput(void *context, AudioUnitRenderActionFlags *flags,
     CallHardwareIO *io = context;
     if (!out || out->mNumberBuffers != 1 || !out->mBuffers[0].mData ||
         out->mBuffers[0].mDataByteSize / sizeof(int16_t) < count) return kAudio_ParamError;
-    uint32_t actual = CallPCMRender(&io->downlink, out->mBuffers[0].mData, count);
+    bool wasPrimed = io->primed;
+    uint32_t actual = CallPCMRenderBuffered(&io->downlink, out->mBuffers[0].mData, count, &io->primed);
+    if (wasPrimed && actual < count) atomic_fetch_add_explicit(&io->outputMissing, count - actual, memory_order_relaxed);
     atomic_fetch_add_explicit(&io->rendered, actual, memory_order_relaxed);
     measurePeak(&io->outputPeak, out->mBuffers[0].mData, actual);
     if (!actual) *flags |= kAudioUnitRenderAction_OutputIsSilence;
@@ -55,7 +57,8 @@ static OSStatus captureInput(void *context, AudioUnitRenderActionFlags *flags,
         const int16_t *samples = input.mBuffers[0].mData;
         measurePeak(&io->inputPeak, samples, actual);
         UInt32 keep = actual > CallPCMCapacity ? CallPCMCapacity : actual;
-        CallPCMPut(&io->microphone, samples + actual - keep, keep);
+        if (!CallPCMPut(&io->microphone, samples + actual - keep, keep)) atomic_fetch_add_explicit(&io->inputDrops, actual, memory_order_relaxed);
+        else if (actual > keep) atomic_fetch_add_explicit(&io->inputDrops, actual - keep, memory_order_relaxed);
     }
     return status;
 }
@@ -128,3 +131,6 @@ uint32_t CallIORenderedSamples(CallHardwareIO *io) { return atomic_load_explicit
 int32_t CallIOLastInputError(CallHardwareIO *io) { return atomic_load_explicit(&io->inputError, memory_order_relaxed); }
 int32_t CallIOTakeInputPeak(CallHardwareIO *io) { return atomic_exchange(&io->inputPeak, 0); }
 int32_t CallIOTakeOutputPeak(CallHardwareIO *io) { return atomic_exchange(&io->outputPeak, 0); }
+
+uint32_t CallIODroppedInputSamples(CallHardwareIO *io) { return atomic_load_explicit(&io->inputDrops, memory_order_relaxed); }
+uint32_t CallIOOutputMissingSamples(CallHardwareIO *io) { return atomic_load_explicit(&io->outputMissing, memory_order_relaxed); }
