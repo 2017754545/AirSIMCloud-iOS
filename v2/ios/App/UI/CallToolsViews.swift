@@ -47,49 +47,57 @@ struct InterpretationView: View {
 
 struct CallQualityView: View {
     @Bindable var audio: CloudAudioController
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            CallQualityDetails(audio: audio, now: context.date)
+        }
+    }
+}
+private struct CallQualityDetails: View {
+    @Bindable var audio: CloudAudioController
+    let now: Date
     @Environment(\.palette) private var p
+    private var healthy: Bool {
+        audio.running && !audio.quality.stale(at: now.timeIntervalSince1970) && audio.localIssue == nil && audio.renderedFrames > 0
+    }
     private func level(_ peak: Int32) -> String {
         peak > 0 ? String(format: "%.0f dBFS", 20 * log10(Double(peak) / 32768)) : "静音"
     }
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let stale = audio.quality.stale(at: context.date.timeIntervalSince1970)
-            let healthy = audio.running && !stale && audio.localIssue == nil && audio.renderedFrames > 0
-            NativeSettingsPage(title: "通话质量") {
-                Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(audio.localIssue != nil ? "本机音频异常" : (healthy ? "音频正在传输" : "等待音频数据"))
-                                .font(.headline).foregroundStyle(p.text)
-                            Text(audio.localIssue ?? audio.status).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "waveform.path.ecg").foregroundStyle(healthy ? p.positive : p.subtle)
-                    }.padding(.vertical, 6)
-                }
-                Section("网络") {
-                    NativeValueRow(title: "云端往返延迟", value: audio.quality.rttMilliseconds.map { String(format: "%.0f ms", $0) } ?? "待测")
-                    NativeValueRow(title: "接收间隔抖动", value: audio.quality.receivedFrames > 1 ? String(format: "%.1f ms", audio.quality.jitterMilliseconds) : "待测")
-                    NativeValueRow(title: "播放缓冲丢弃", value: "\(audio.quality.playbackDrops) 帧")
-                }
-                Section("音频通道") {
-                    NativeValueRow(title: "已接收", value: "\(audio.quality.receivedFrames) 帧")
-                    NativeValueRow(title: "已发送", value: "\(audio.quality.sentFrames) 帧")
-                    NativeValueRow(title: "麦克风采集", value: "\(audio.microphoneFrames) 帧")
-                    NativeValueRow(title: "已送至输出", value: "\(audio.renderedFrames) 帧")
-                    NativeValueRow(title: "采集 / 输出峰值", value: "\(level(audio.inputPeak)) / \(level(audio.outputPeak))")
-                    NativeValueRow(title: "本机音频模式", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次")
-                    NativeValueRow(title: "音频输出", value: audio.outputName)
-                }
-                Section("缓冲") {
-                    NativeValueRow(title: "采集缓冲丢弃", value: "\(audio.capturedSampleDrops) 采样")
-                    NativeValueRow(title: "发送缓冲丢弃", value: "\(audio.uplinkQueueDrops) 帧")
-                    NativeValueRow(title: "播放缺帧", value: "\(audio.outputMissingSamples) 采样")
-                } footer: {
-                    Text("计数覆盖当前通话阶段。延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
-                }
-                Section { Button("重新连接音频") { audio.reconnect() }.buttonStyle(.borderless) }
+        NativeSettingsPage(title: "通话质量") {
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(audio.localIssue != nil ? "本机音频异常" : (healthy ? "音频正在传输" : "等待音频数据"))
+                            .font(.headline).foregroundStyle(p.text)
+                        Text(audio.localIssue ?? audio.status).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "waveform.path.ecg").foregroundStyle(healthy ? p.positive : p.subtle)
+                }.padding(.vertical, 6)
             }
+            Section("网络") {
+                NativeValueRow(title: "云端往返延迟", value: audio.quality.rttMilliseconds.map { String(format: "%.0f ms", $0) } ?? "待测")
+                NativeValueRow(title: "接收间隔抖动", value: audio.quality.receivedFrames > 1 ? String(format: "%.1f ms", audio.quality.jitterMilliseconds) : "待测")
+                NativeValueRow(title: "播放缓冲丢弃", value: "\(audio.quality.playbackDrops) 帧")
+            }
+            Section("音频通道") {
+                NativeValueRow(title: "已接收", value: "\(audio.quality.receivedFrames) 帧")
+                NativeValueRow(title: "已发送", value: "\(audio.quality.sentFrames) 帧")
+                NativeValueRow(title: "麦克风采集", value: "\(audio.microphoneFrames) 帧")
+                NativeValueRow(title: "已送至输出", value: "\(audio.renderedFrames) 帧")
+                NativeValueRow(title: "采集 / 输出峰值", value: "\(level(audio.inputPeak)) / \(level(audio.outputPeak))")
+                NativeValueRow(title: "本机音频模式", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次")
+                NativeValueRow(title: "音频输出", value: audio.outputName)
+            }
+            Section("缓冲") {
+                NativeValueRow(title: "采集缓冲丢弃", value: "\(audio.capturedSampleDrops) 采样")
+                NativeValueRow(title: "发送缓冲丢弃", value: "\(audio.uplinkQueueDrops) 帧")
+                NativeValueRow(title: "播放缺帧", value: "\(audio.outputMissingSamples) 采样")
+            } footer: {
+                Text("计数覆盖当前通话阶段。延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
+            }
+            Section { Button("重新连接音频") { audio.reconnect() }.buttonStyle(.borderless) }
         }
     }
 }

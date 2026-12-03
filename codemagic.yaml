@@ -4,7 +4,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
-      xcode: '27.2'
+      xcode: '27.0'
       vars:
         AIRSIM_VALIDATION_SCOPE: navigation
     scripts:
@@ -65,7 +65,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 15
     environment:
-      xcode: '27.2'
+      xcode: '27.0'
     scripts:
       - name: Verify archive digest, Apple signature, profile and entitlements
         script: |
@@ -95,7 +95,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 15
     environment:
-      xcode: '27.2'
+      xcode: '27.0'
     scripts:
       - name: Verify and extract retained native result
         script: python3 ci/inspect-native-result.py

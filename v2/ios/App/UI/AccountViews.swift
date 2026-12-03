@@ -84,7 +84,7 @@ struct AppearanceView: View {
         }.navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
     }
     private func appearanceChoice(_ theme: CloudTheme) -> some View {
-        let selected = CloudTheme.restored(themeName) == theme
+        let selected = CloudTheme.restored(themeName).resolved(for: colorScheme) == theme
         let palette = theme.palette
         return Button { themeName = theme.rawValue } label: {
             VStack(spacing: 12) {

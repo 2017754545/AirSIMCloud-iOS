@@ -1,4 +1,4 @@
-# iOS 27 原生界面校准（200126）
+# iOS 27 原生界面校准（200127）
 
 ## 对照结论
 
@@ -19,7 +19,7 @@ prominent 的最低系统为 iOS 27；玻璃和字母索引从 iOS 26 起使用�
 
 ## 构建与验收
 
-Codemagic 使用稳定 Xcode 27.2。若预创建列表没有 iPhone 16 Pro Max，按设备类型在 27+ 的可用运行时创建；不存在合格运行时则失败，不回退到 18.x 冒充新版截图。构建保留 simulator-identity.json、build-info.json、原生 xcresult 和系统截图。
+Codemagic 使用 Xcode 27；当前验证镜像为 27.0，保留 27+ 运行时要求。若预创建列表没有 iPhone 16 Pro Max，按设备类型在 27+ 的可用运行时创建；不存在合格运行时则失败，不回退到 18.x 冒充新版截图。构建保留 simulator-identity.json、build-info.json、原生 xcresult 和系统截图。
 
 ## 官方资料
 
@@ -39,7 +39,7 @@ Codemagic 使用稳定 Xcode 27.2。若预创建列表没有 iPhone 16 Pro Max�
 
 以上为设计和实现依据；是否达到视觉目标仍需核对新运行时截图，不以编译成功代替视觉验收。
 
-## 扩展至全部页面（200126）
+## 扩展至全部页面（200127）
 
 独立查阅 Apple iOS 27 用户指南与官方图片，不仅以用户拨号截图作为参照。
 

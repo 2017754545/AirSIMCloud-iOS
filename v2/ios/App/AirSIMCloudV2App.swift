@@ -65,7 +65,7 @@ struct CloudRootView: View {
         }
         .fullScreenCover(isPresented: Binding(get: { store.pendingDial != nil || store.presentedCall != nil },
             set: { if !$0 { store.presentedCall = nil } })) {
-            if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call) }
+            if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call).id(call.id) }
             else if let pending = store.pendingDial { PendingDialView(store: store, pending: pending) }
         }
         .alert("AirSIM", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
