@@ -12,16 +12,16 @@ struct ScreenshotHost: View {
     @MainActor static func makeStore(for page: String) -> CloudStore {
         let store = CloudStore(loadSession: false)
         store.previewMode = true
-        let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 0000 0000", callCapable: true, smsCapable: true)
+        let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 **** 0000", callCapable: true, smsCapable: true)
         let gateway = GatewayDTO(gatewayId: "xiaomi", kind: "android", online: true, capabilities: ["call", "sms"], lines: [line])
         store.gateways = [gateway]
         store.selectedCallLine = LineSelection(gateway: gateway, line: line)
         store.selectedSMSLine = store.selectedCallLine
-        store.dialedNumber = "13800000000"
-        store.contacts = [LocalContact(id: "contact", name: "张伟", numbers: ["13800000000"])]
-        store.calls = [CallDTO(gatewayId: "xiaomi", callId: "call", generation: 1, actualLineId: "sim-1", state: "ended", peer: "13800000000", startedAt: 1796193120000, activeAt: nil, endedAt: 1796193180000, terminalReason: nil)]
-        store.messages = [SMSDTO(gatewayId: "xiaomi", deliveryId: "sms", actualLineId: "sim-1", direction: "incoming", peer: "13800000000", body: "在忙吗，晚点联系你", occurredAt: 1796193120000)]
-        store.sessionCoordinator.usePreview(SessionCredentials(accessToken: "ui-preview-no-network", session: LoginSession(sessionId: "preview", accountId: "私人账号", principalId: "starryxhs", deviceId: "preview", absoluteExpiresAt: 1796236320000), localSessionId: UUID().uuidString))
+        store.dialedNumber = "138****0000"
+        store.contacts = [LocalContact(id: "contact", name: "示例联系人", numbers: ["138****0000"])]
+        store.calls = [CallDTO(gatewayId: "xiaomi", callId: "call", generation: 1, actualLineId: "sim-1", state: "ended", peer: "138****0000", startedAt: 1796193120000, activeAt: nil, endedAt: 1796193180000, terminalReason: nil)]
+        store.messages = [SMSDTO(gatewayId: "xiaomi", deliveryId: "sms", actualLineId: "sim-1", direction: "incoming", peer: "138****0000", body: "在忙吗，晚点联系你", occurredAt: 1796193120000)]
+        store.sessionCoordinator.usePreview(SessionCredentials(accessToken: "ui-preview-no-network", session: LoginSession(sessionId: "preview", accountId: "展示账号", principalId: "展示用户", deviceId: "preview", absoluteExpiresAt: 1796236320000), localSessionId: UUID().uuidString))
         if page == "call" || page == "early" {
             store.calls[0].state = page == "early" ? "dialing" : "active"
             store.calls[0].activeAt = page == "call" ? Date().addingTimeInterval(-156).timeIntervalSince1970 * 1000 : nil
@@ -30,7 +30,7 @@ struct ScreenshotHost: View {
         if page == "thread-history" || page == "messages-history" {
             store.messages = (1...40).map { index in
                 SMSDTO(gatewayId: "xiaomi", deliveryId: "history-\(index)", actualLineId: "sim-1",
-                    direction: index.isMultiple(of: 2) ? "outgoing" : "incoming", peer: "13800000000",
+                    direction: index.isMultiple(of: 2) ? "outgoing" : "incoming", peer: "138****0000",
                     body: index == 17 ? "会议验证码 4826" : "历史消息\(index)", occurredAt: 1796193120000 + Double(index) * 120000)
             }
         }
@@ -66,7 +66,7 @@ struct ScreenshotHost: View {
                                 Button("追加短信") {
                                     let index = store.messages.count + 1
                                     store.messages.append(SMSDTO(gatewayId: "xiaomi", deliveryId: "history-\(index)",
-                                        actualLineId: "sim-1", direction: "incoming", peer: "13800000000",
+                                        actualLineId: "sim-1", direction: "incoming", peer: "138****0000",
                                         body: "新消息\(index)", occurredAt: (store.messages.last?.occurredAt ?? 0) + 120000))
                                 }
                             }

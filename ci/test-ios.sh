@@ -4,6 +4,7 @@ export AIRSIM_SIMULATOR_MODEL="${AIRSIM_SIMULATOR_MODEL:-iPhone 16 Pro Max}"
 DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'r=JSON.parse(STDIN.read)["devices"].select{|k,_| v=k[/iOS-(\d+)/,1]; v && v.to_i>=18}; d=r.sort_by{|k,_| k.split("iOS-").last.split("-").map(&:to_i)}.reverse.flat_map{|_,v|v}.find{|x| x["name"]==ENV.fetch("AIRSIM_SIMULATOR_MODEL")}; abort "Requested iOS 18+ iPhone simulator is unavailable" unless d; puts d["udid"]')
 TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests)
 case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
+  showcase) TEST_SELECTION=(-only-testing:AirSIMCloudV2UITests/ShowcaseCaptureTests) ;;
   all) ;;
   navigation)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
