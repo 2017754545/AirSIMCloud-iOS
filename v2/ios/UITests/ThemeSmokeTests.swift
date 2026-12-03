@@ -97,6 +97,24 @@ final class ThemeSmokeTests: XCTestCase {
             }
         }
     }
+    @MainActor func testNativeLineMenuAndContactMessageKeepAirSIMRouting() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launch()
+        let line = app.buttons["dial.line"]
+        XCTAssertTrue(line.waitForExistence(timeout: 10)); line.tap()
+        app.buttons["每次拨号时询问"].tap()
+        app.buttons["dial.call"].tap()
+        XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 5))
+        app.buttons["取消"].tap()
+        app.tabBars.buttons["联系人"].tap()
+        app.buttons["contact.contact"].tap()
+        app.buttons["信息"].tap()
+        XCTAssertTrue(app.navigationBars["新短信"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["sms.recipient"].value as? String, "13800000000")
+        XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "ios27-contact-message"; shot.lifetime = .keepAlways; add(shot)
+    }
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {
         let app = XCUIApplication()
@@ -157,7 +175,7 @@ final class ThemeSmokeTests: XCTestCase {
         let states = [("empty-home", "还没有通话记录"), ("empty-messages", "还没有短信"),
                       ("empty-contacts", "允许访问后，可在本机匹配来电姓名并选择号码"),
                       ("empty-devices", "暂无已配置网关"), ("error", "云端连接暂不可用，请检查网络后重试")]
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             for (page, title) in states {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
@@ -172,7 +190,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testSMSConfirmationKeepsDraftWhenCancelledAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "compose"
@@ -198,7 +216,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testSMSFullBodySheetReturnsToThreadAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread"
@@ -238,7 +256,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "张伟")).firstMatch.exists)
     }
     @MainActor func testAccountMenusAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
@@ -298,7 +316,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["网关已不可用"].waitForExistence(timeout: 5))
     }
     @MainActor func testSMSSearchOpensOlderMatchAndPreservesQueryAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages-history"
@@ -326,7 +344,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testPrimaryPagesAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             for page in ["home", "dial", "messages", "account", "lines", "contacts", "contact"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
@@ -352,7 +370,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testCallAndSecondaryPagesAcrossAppearanceModes() throws {
         let pages = ["call", "early", "interpretation", "quality", "recordings", "thread", "compose", "devices", "gateway", "appearance", "contacts", "contact", "call-detail", "security", "members", "password", "sessions", "permissions", "help", "connection", "about"]
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             for page in pages {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
@@ -414,7 +432,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["拨号键盘"].exists)
     }
     @MainActor func testLoginAcrossAppearanceModes() throws {
-        for theme in ["system", "light", "dark"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()

@@ -174,3 +174,55 @@ struct CloudPageHeading: View {
 func cloudDate(_ milliseconds: Double) -> String {
     Date(timeIntervalSince1970: milliseconds / 1000).formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_Hans_CN")))
 }
+
+// System materials, with compatibility fallbacks for pre-Liquid Glass devices.
+private struct NativeCallSurface: ViewModifier {
+    @Environment(\.palette) private var p
+    var tint: Color?
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.tint(tint).interactive(), in: Circle())
+        } else { content.background(tint ?? p.input, in: Circle()) }
+        #else
+        content.background(tint ?? p.input, in: Circle())
+        #endif
+    }
+}
+private struct NativeCallGroup: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 8) { content } }
+        else { content }
+        #else
+        content
+        #endif
+    }
+}
+private struct NativeTabBehavior: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(.onScrollDown) }
+        else { content }
+        #else
+        content
+        #endif
+    }
+}
+private struct NativeSectionIndex: ViewModifier {
+    let label: String
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { content.sectionIndexLabel(Text(label)) }
+        else { content }
+        #else
+        content
+        #endif
+    }
+}
+extension View {
+    func nativeCallSurface(tint: Color? = nil) -> some View { modifier(NativeCallSurface(tint: tint)) }
+    func nativeCallGroup() -> some View { modifier(NativeCallGroup()) }
+    func nativeTabBehavior() -> some View { modifier(NativeTabBehavior()) }
+    func nativeSectionIndex(_ label: String) -> some View { modifier(NativeSectionIndex(label: label)) }
+}

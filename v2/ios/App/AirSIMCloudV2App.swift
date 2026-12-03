@@ -81,12 +81,23 @@ struct CloudTabsView: View {
     @Environment(\.palette) private var p
     var body: some View {
         TabView(selection: $store.tab) {
-            NavigationStack { HomeView(store: store) }.tabItem { Label("通话", systemImage: "clock.fill") }.tag(0)
-            NavigationStack { ContactsView(store: store) }.tabItem { Label("联系人", systemImage: "person.crop.circle.fill") }.tag(4)
-            NavigationStack { DialView(store: store) }.tabItem { Label("拨号键盘", systemImage: "circle.grid.3x3.fill") }.tag(1)
-            NavigationStack { MessagesView(store: store) }.tabItem { Label("消息", systemImage: "bubble.left.and.bubble.right") }.tag(2)
-            NavigationStack { AccountView(store: store) }.tabItem { Label("我的", systemImage: "person") }.tag(3)
-        }.toolbarBackground(p.background, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
+            Tab("通话", systemImage: "clock.fill", value: 0) { NavigationStack { HomeView(store: store) } }
+            Tab("联系人", systemImage: "person.crop.circle.fill", value: 4) { NavigationStack { ContactsView(store: store) } }
+            Tab("拨号键盘", systemImage: "circle.grid.3x3.fill", value: 1) { NavigationStack { DialView(store: store) } }
+            Tab("消息", systemImage: "message.fill", value: 2) { NavigationStack { MessagesView(store: store) } }
+            #if compiler(>=6.4)
+            if #available(iOS 27.0, *) {
+                Tab(value: 3, role: .prominent) { NavigationStack { AccountView(store: store) } } label: {
+                    Label("我的", systemImage: "person.crop.circle")
+                }
+            } else {
+                Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
+            }
+            #else
+            Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
+            #endif
+        }.nativeTabBehavior()
+
     }
 }
 struct CloudPage<Content: View>: View {
@@ -99,8 +110,6 @@ struct CloudPage<Content: View>: View {
             .font(.body)
             .background(p.background).navigationTitle(title)
             .toolbar(.visible, for: .navigationBar)
-            .toolbarBackground(p.background, for: .navigationBar, .tabBar)
-            .toolbarBackground(.visible, for: .navigationBar, .tabBar)
     }
 }
 // Shared native settings container for the secondary and tertiary account pages.

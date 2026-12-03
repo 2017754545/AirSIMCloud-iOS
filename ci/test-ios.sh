@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export AIRSIM_SIMULATOR_MODEL="${AIRSIM_SIMULATOR_MODEL:-iPhone 16 Pro Max}"
-DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'r=JSON.parse(STDIN.read)["devices"].select{|k,_| v=k[/iOS-(\d+)/,1]; v && v.to_i>=18}; d=r.sort_by{|k,_| k.split("iOS-").last.split("-").map(&:to_i)}.reverse.flat_map{|_,v|v}.find{|x| x["name"]==ENV.fetch("AIRSIM_SIMULATOR_MODEL")}; abort "Requested iOS 18+ iPhone simulator is unavailable" unless d; puts d["udid"]')
+DEVICE_ID=$(python3 ci/ensure-simulator.py)
 TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests)
 case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   all) ;;
@@ -48,7 +48,8 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testMyTabKeepsPreviousSecondaryAndTertiaryMenus
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testCallAndSecondaryPagesAcrossAppearanceModes) ;;
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testCallAndSecondaryPagesAcrossAppearanceModes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeLineMenuAndContactMessageKeepAirSIMRouting) ;;
   audio) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAudioToolsAcrossSupportedPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened
@@ -86,10 +87,11 @@ python3 - <<'PY'
 import json,os
 from pathlib import Path
 source=json.loads(Path('SOURCE.json').read_text())
+simulator=json.loads(Path('build/simulator-identity.json').read_text())
 Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.get('CM_COMMIT'),
     'source_revision':source['source_revision'],'build':source['build'],
     'validation_scope':os.environ.get('AIRSIM_VALIDATION_SCOPE','navigation'),
-    'simulator_model':os.environ['AIRSIM_SIMULATOR_MODEL'],
+    'simulator_model':os.environ['AIRSIM_SIMULATOR_MODEL'],'simulator_os':simulator['os_version'],
     'signed':False,'real_device_acceptance':False},indent=2))
 PY
 python3 ci/sample-native-hangs.py "$DEVICE_ID" &

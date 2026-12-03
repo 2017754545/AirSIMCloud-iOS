@@ -127,7 +127,7 @@ struct ActiveCallView: View {
                             callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted, enabled: call.state == "active") { store.audio.toggleMute() }
                             callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { sheet = .keypad }
                             callAction(store.audio.speaker ? "扬声器已开" : "扬声器", symbol: "speaker.wave.2", selected: store.audio.speaker, enabled: early || call.state == "active") { store.audio.toggleSpeaker() }
-                        }
+                        }.nativeCallGroup()
                         if !store.audio.running && (early || call.state == "active") {
                             Button("重新连接音频") { store.audio.reconnect() }.font(.subheadline).frame(minHeight: 44)
                         }
@@ -192,7 +192,7 @@ struct ActiveCallView: View {
                 } else {
                     VStack(spacing: 10) {
                         Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 72, height: 72)
-                            .background(selected ? p.text : p.input, in: Circle())
+                            .nativeCallSurface(tint: selected ? p.text : nil)
                             .foregroundStyle(selected ? p.background : p.text)
                         Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }
@@ -220,7 +220,7 @@ struct ActiveCallView: View {
         } label: {
             VStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(.white)
-                    .frame(width: 76, height: 76).background(color, in: Circle())
+                    .frame(width: 76, height: 76).nativeCallSurface(tint: color)
                 Text(title).font(.subheadline).foregroundStyle(p.text)
             }.frame(maxWidth: .infinity)
         }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")

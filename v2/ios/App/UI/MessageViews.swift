@@ -118,8 +118,6 @@ struct MessageThreadView: View {
             .background(p.background).foregroundStyle(p.text)
             .navigationTitle(store.displayName(message.peer)).navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
-            .toolbarBackground(p.background, for: .navigationBar, .tabBar)
-            .toolbarBackground(.visible, for: .navigationBar, .tabBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
                     .font(.caption).foregroundStyle(p.subtle).frame(maxWidth: .infinity, alignment: .leading)
@@ -184,13 +182,24 @@ struct ComposeSMSView: View {
     @State private var confirm = false
     @State private var pendingDraft: SMSDraft?
     @Environment(\.dismiss) private var dismiss
+    init(store: CloudStore, initialPeer: String = "") {
+        self.store = store; _peer = State(initialValue: initialPeer)
+    }
     var body: some View {
-        CloudPage(title: "新短信") {
-            TextField("收件人号码", text: $peer).accessibilityIdentifier("sms.recipient").keyboardType(.phonePad).padding(16).background(p.input, in: RoundedRectangle(cornerRadius: 12))
-            NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: { SelectedLineView(selection: store.selectedSMSLine) }.buttonStyle(.plain)
-            TextEditor(text: $text).scrollContentBackground(.hidden).frame(minHeight: 200).padding(12).background(p.input, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel("短信内容").accessibilityIdentifier("sms.body")
-            Text("\(text.count) 字 · 系统接受发送后，不代表对方已经收到").font(.caption).foregroundStyle(p.subtle)
+        NativeSettingsPage(title: "新短信") {
+            Section {
+                HStack {
+                    Text("收件人").foregroundStyle(p.subtle)
+                    TextField("收件人号码", text: $peer).accessibilityIdentifier("sms.recipient").keyboardType(.phonePad)
+                }
+                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: {
+                    LabeledContent("发送号码", value: store.selectedSMSLine?.line.caption ?? "选择号码")
+                }
+            }
+            Section {
+                TextEditor(text: $text).scrollContentBackground(.hidden).frame(minHeight: 200)
+                    .accessibilityLabel("短信内容").accessibilityIdentifier("sms.body")
+            } footer: { Text("\(text.count) 字 · 系统接受发送后，不代表对方已经收到") }
         }.navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

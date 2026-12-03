@@ -307,7 +307,7 @@ struct ContactsView: View {
                             Text(contact.name).font(.body.weight(.medium)).padding(.vertical, 4)
                         }.accessibilityIdentifier("contact.\(contact.id)")
                     }
-                }
+                }.nativeSectionIndex(group.key)
             }
             if !matches.isEmpty { Text("\(store.contacts.count) 位联系人").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity) }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
@@ -318,34 +318,64 @@ struct ContactsView: View {
             .contactAccessPicker(isPresented: $manageAccess) { _ in Task { await store.loadContacts() } }
     }
 }
+private struct ContactMessageDraft: Identifiable {
+    let peer: String
+    var id: String { peer }
+}
+private enum ContactAction: Equatable { case phone, message }
 struct ContactDetailView: View {
     @Bindable var store: CloudStore
     let contact: LocalContact
     @Environment(\.palette) private var p
     @Environment(\.dismiss) private var dismiss
+    @State private var choosingAction: ContactAction?
+    @State private var messageDraft: ContactMessageDraft?
+    private func perform(_ action: ContactAction, number: String) {
+        let peer = number.filter { "+0123456789*#".contains($0) }
+        if action == .phone { store.dialedNumber = peer; store.tab = 1; dismiss() }
+        else { messageDraft = ContactMessageDraft(peer: peer) }
+    }
+    private func choose(_ action: ContactAction) {
+        if contact.numbers.count == 1, let number = contact.numbers.first { perform(action, number: number) }
+        else { choosingAction = action }
+    }
     var body: some View {
         List {
             Section {
-                VStack(spacing: 16) {
-                    CloudAvatar(name: contact.name, size: 88)
+                VStack(spacing: 20) {
+                    CloudAvatar(name: contact.name, size: 96)
                     Text(contact.name).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
+                    HStack(spacing: 16) {
+                        Button { choose(.phone) } label: { Label("呼叫", systemImage: "phone.fill").frame(maxWidth: .infinity, minHeight: 44) }
+                        Button { choose(.message) } label: { Label("信息", systemImage: "message.fill").frame(maxWidth: .infinity, minHeight: 44) }
+                    }.buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(contact.numbers.isEmpty)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             Section {
                 ForEach(contact.numbers, id: \.self) { number in
-                    Button {
-                        store.dialedNumber = number.filter { "+0123456789*#".contains($0) }
-                        store.tab = 1; dismiss()
-                    } label: {
+                    Button { perform(.phone, number: number) } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("电话").font(.caption).foregroundStyle(p.text)
-                            Text(number).font(.title3).foregroundStyle(p.tint).textSelection(.enabled)
+                            Text(number).font(.title3).foregroundStyle(p.tint)
                         }.padding(.vertical, 4)
-                    }
+                    }.contextMenu { Button("复制号码", systemImage: "doc.on.doc") { UIPasteboard.general.string = number } }
                 }
                 if contact.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
             } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
+                let selectedAction = choosingAction
+                ForEach(contact.numbers, id: \.self) { number in
+                    Button(number) { if let action = selectedAction { choosingAction = nil; perform(action, number: number) } }
+                }
+                Button("取消", role: .cancel) { choosingAction = nil }
+            }
+            .sheet(item: $messageDraft) { draft in
+                NavigationStack {
+                    ComposeSMSView(store: store, initialPeer: draft.peer)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { messageDraft = nil } } }
+                }
+            }
     }
 }

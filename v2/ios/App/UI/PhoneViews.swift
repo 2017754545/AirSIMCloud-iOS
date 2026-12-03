@@ -13,11 +13,6 @@ struct HomeView: View {
     }
     var body: some View {
         List {
-            Section {
-                Picker("通话筛选", selection: $filter) {
-                    Text("全部").tag("全部"); Text("未接来电").tag("未接来电")
-                }.pickerStyle(.segmented)
-            }.listRowSeparator(.hidden)
             if filtered.isEmpty {
                 EmptyCloudView(title: store.calls.isEmpty ? "还没有通话记录" : "没有匹配的通话", message: "使用拨号键盘开始通话", symbol: "phone")
                     .listRowSeparator(.hidden)
@@ -44,6 +39,15 @@ struct HomeView: View {
             .navigationTitle("通话").accessibilityIdentifier("home.title")
             .searchable(text: $query, prompt: "搜索联系人或号码")
             .refreshable { await store.refresh() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("通话筛选", selection: $filter) {
+                            Text("全部").tag("全部"); Text("未接来电").tag("未接来电")
+                        }
+                    } label: { Image(systemName: "line.3.horizontal.decrease") }.accessibilityLabel("通话筛选")
+                }
+            }
     }
 }
 @MainActor func lineCaption(_ store: CloudStore, gateway: String, line: String) -> String {
@@ -116,28 +120,26 @@ struct DialView: View {
     @State private var selectedDial: (number: String, route: LineSelection)?
     var body: some View {
         GeometryReader { geometry in
-            let keySize = min(84.0, max(64.0, geometry.size.width / 5.2))
+            let keySize = min(88.0, max(64.0, geometry.size.width / 5.0))
             ScrollView {
                 VStack(spacing: 24) {
                     Menu {
-                        Text("选择现在要使用的号码")
-                        ForEach(store.callLines) { route in
-                            Button {
-                                store.selectedCallLine = route
-                            } label: {
-                                if store.selectedCallLine?.id == route.id {
-                                    Label(routeLabel(route), systemImage: "checkmark")
-                                } else { Text(routeLabel(route)) }
-                            }.disabled(!route.gateway.online)
+                        Picker("选择现在要使用的号码", selection: Binding<String?>(
+                            get: { store.selectedCallLine?.id },
+                            set: { id in store.chooseCallLine(store.callLines.first { $0.id == id }) })) {
+                            Text("每次拨号时询问").tag(nil as String?)
+                            ForEach(store.callLines) { route in
+                                Text(routeLabel(route)).tag(route.id as String?).disabled(!route.gateway.online)
+                            }
                         }
-                        if store.callLines.isEmpty { Text("暂无可用线路") }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(store.selectedCallLine.map { "\($0.gateway.name) · SIM \($0.line.slotIndex + 1)" } ?? "选择号码")
-                                .font(.subheadline.weight(.medium)).lineLimit(1)
-                            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
-                        }.padding(.vertical, 8).frame(minHeight: 44)
-                    }.accessibilityIdentifier("dial.line").frame(maxWidth: .infinity, alignment: .leading)
+                            Text(store.selectedCallLine.map { $0.line.displayLabel.isEmpty ? "SIM \($0.line.slotIndex + 1)" : $0.line.displayLabel } ?? "选择号码")
+                                .font(.title3.weight(.medium)).lineLimit(1)
+                            Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                        }.frame(minHeight: 44)
+                    }.accessibilityIdentifier("dial.line").accessibilityValue(store.selectedCallLine.map(routeLabel) ?? "每次拨号时询问")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 0)
                     VStack(spacing: 6) {
                         Text(store.dialedNumber.isEmpty ? " " : store.dialedNumber)
@@ -151,7 +153,7 @@ struct DialView: View {
                         Color.clear.frame(width: keySize, height: keySize)
                         Button(action: placeCall) {
                             Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white)
-                                .frame(width: keySize, height: keySize).background(Color(uiColor: .systemGreen), in: Circle())
+                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(uiColor: .systemGreen))
                         }.disabled(store.busy || store.pendingDial != nil || store.dialedNumber.isEmpty)
                             .accessibilityLabel("拨打电话").accessibilityIdentifier("dial.call")
                         Button {
@@ -203,12 +205,12 @@ struct PhoneKeypad: View {
     private let labels = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", ""]
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(keySize), spacing: 24), count: 3), spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(keySize), spacing: 24), count: 3), spacing: 20) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 VStack(spacing: 2) {
-                        Text(key).font(.system(size: 34, weight: .regular))
-                        Text(labels[index]).font(.system(size: 10, weight: .medium)).frame(height: 12).foregroundStyle(p.subtle)
-                    }.foregroundStyle(p.text).frame(width: keySize, height: keySize).background(p.input, in: Circle())
+                        Text(key).font(.system(size: 40, weight: .regular))
+                        Text(labels[index]).font(.system(size: 10, weight: .semibold)).tracking(2).frame(height: 12).foregroundStyle(p.text)
+                    }.foregroundStyle(p.text).frame(width: keySize, height: keySize).nativeCallSurface()
 
                     .contentShape(Circle())
                     .gesture(LongPressGesture(minimumDuration: 0.5).exclusively(before: TapGesture()).onEnded { result in
@@ -221,7 +223,7 @@ struct PhoneKeypad: View {
                     .accessibilityAddTraits(.isButton).accessibilityLabel(key).accessibilityIdentifier("key.\(key)")
                     .accessibilityAction { onKey(key) }
             }
-        }.frame(maxWidth: .infinity)
+        }.frame(maxWidth: .infinity).nativeCallGroup()
     }
 }
 struct CallDetailView: View {

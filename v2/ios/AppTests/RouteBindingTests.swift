@@ -86,6 +86,17 @@ import Synchronization
         XCTAssertEqual(store.selectedSMSLine?.line.id, "sim-2")
         XCTAssertTrue(scenario.commands.isEmpty)
     }
+    func testAskEveryTimeClearsThePreferredCallLineAcrossRefresh() async throws {
+        let scenario = RoutingScenario(lines: ["sim-2"]), (run, store, _) = try setup(scenario)
+        defer { SessionStubProtocol.remove(run) }
+        var refreshed = await store.refresh(); XCTAssertTrue(refreshed)
+        store.chooseCallLine(try XCTUnwrap(store.callLines.first))
+        refreshed = await store.refresh(); XCTAssertTrue(refreshed)
+        XCTAssertEqual(store.selectedCallLine?.line.id, "sim-2")
+        store.chooseCallLine(nil)
+        refreshed = await store.refresh(); XCTAssertTrue(refreshed)
+        XCTAssertNil(store.selectedCallLine); XCTAssertTrue(scenario.commands.isEmpty)
+    }
     func testDTMFUsesExactActiveCallAndRejectsStaleOrInvalidRequests() async throws {
         let scenario = RoutingScenario(), (run, store, _) = try setup(scenario)
         defer { SessionStubProtocol.remove(run) }

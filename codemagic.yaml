@@ -1,10 +1,10 @@
 workflows:
   ios-v2-build:
-    name: AirSIM Cloud iOS Release compile and native checks
+    name: AirSIM iOS 27 release and native UI checks
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
-      xcode: '16.4'
+      xcode: '27.2'
       vars:
         AIRSIM_VALIDATION_SCOPE: navigation
     scripts:
@@ -46,6 +46,7 @@ workflows:
       - build/ThemeSmoke.xcresult
       - build/screenshots/**/*.png
       - build/screenshots/manifest.json
+      - build/simulator-identity.json
       - build/build-info.json
       - build/hang-samples/**
       - build/test-diagnostics/**
@@ -64,7 +65,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 15
     environment:
-      xcode: '16.4'
+      xcode: '27.2'
     scripts:
       - name: Verify archive digest, Apple signature, profile and entitlements
         script: |
@@ -94,7 +95,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 15
     environment:
-      xcode: '16.4'
+      xcode: '27.2'
     scripts:
       - name: Verify and extract retained native result
         script: python3 ci/inspect-native-result.py

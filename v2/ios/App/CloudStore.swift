@@ -257,6 +257,10 @@ struct PendingDial: Identifiable {
         if let preferred { return choices.first { $0.id == preferred } }
         return automaticSingleLine && choices.count == 1 ? choices.first : nil
     }
+    func chooseCallLine(_ route: LineSelection?) {
+        preferredCallLineID = route?.id
+        selectedCallLine = route
+    }
     func displayName(_ number: String) -> String {
         let normalized = number.filter(\.isNumber)
         return contacts.first { $0.numbers.contains { $0.filter(\.isNumber) == normalized } }?.name ?? number

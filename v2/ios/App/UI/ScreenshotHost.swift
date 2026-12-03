@@ -18,7 +18,9 @@ struct ScreenshotHost: View {
         store.selectedCallLine = LineSelection(gateway: gateway, line: line)
         store.selectedSMSLine = store.selectedCallLine
         store.dialedNumber = "13800000000"
-        store.contacts = [LocalContact(id: "contact", name: "张伟", numbers: ["13800000000"])]
+        store.contacts = [LocalContact(id: "contact", name: "张伟", numbers: ["13800000000"]),
+            LocalContact(id: "contact-li", name: "李娜", numbers: ["13900000000"]),
+            LocalContact(id: "contact-ai", name: "艾琳", numbers: ["13700000000"])]
         store.calls = [CallDTO(gatewayId: "xiaomi", callId: "call", generation: 1, actualLineId: "sim-1", state: "ended", peer: "13800000000", startedAt: 1796193120000, activeAt: nil, endedAt: 1796193180000, terminalReason: nil)]
         store.messages = [SMSDTO(gatewayId: "xiaomi", deliveryId: "sms", actualLineId: "sim-1", direction: "incoming", peer: "13800000000", body: "在忙吗，晚点联系你", occurredAt: 1796193120000)]
         store.sessionCoordinator.usePreview(SessionCredentials(accessToken: "ui-preview-no-network", session: LoginSession(sessionId: "preview", accountId: "私人账号", principalId: "starryxhs", deviceId: "preview", absoluteExpiresAt: 1796236320000), localSessionId: UUID().uuidString))
