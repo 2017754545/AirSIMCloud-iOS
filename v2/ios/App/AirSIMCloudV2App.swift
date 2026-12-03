@@ -68,7 +68,7 @@ struct CloudRootView: View {
             if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call) }
             else if let pending = store.pendingDial { PendingDialView(store: store, pending: pending) }
         }
-        .alert("AirSIM Cloud", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+        .alert("AirSIM", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
         .overlay(alignment: .top) {
@@ -110,7 +110,7 @@ struct LoginView: View {
     @State private var totp = ""
     @State private var rememberDevice = false
     var body: some View {
-        CloudPage(title: "AirSIM Cloud") {
+        CloudPage(title: "AirSIM") {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     Image(systemName: "phone.connection.fill").font(.system(size: 23, weight: .regular)).foregroundStyle(p.tint)
