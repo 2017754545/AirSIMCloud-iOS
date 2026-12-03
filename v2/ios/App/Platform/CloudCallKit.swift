@@ -8,6 +8,7 @@ import Foundation
     private var starters: [UUID: @MainActor () async -> Bool] = [:]
     private var calls: [UUID: CallDTO] = [:]
     private var incomingIDs = Set<UUID>()
+    private var muteRegistry = CallMuteRegistry()
     var onDiagnosticControl: (@MainActor (UUID, String) async -> Bool?)?
     var onDiagnosticAudio: (@MainActor (Bool) -> Void)?
     var onDiagnosticReset: (@MainActor () -> Void)?
@@ -15,7 +16,7 @@ import Foundation
     var onAudioActivation: (@MainActor (Bool) -> Void)?
     var onReset: (@MainActor () -> Void)?
     var onPrepareAudio: (@MainActor () throws -> Void)?
-    var onMute: (@MainActor (Bool) -> Void)?
+    var onMute: (@MainActor (CallDTO, Bool) -> Void)?
     var onStartFailed: (@MainActor (UUID) -> Void)?
     override init() {
         let config = CXProviderConfiguration()
@@ -29,13 +30,16 @@ import Foundation
         provider.setDelegate(self, queue: .main)
     }
     func start(id: UUID, peer: String, perform: @escaping @MainActor () async -> Bool) async throws {
+        muteRegistry.register(id)
         starters[id] = perform
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .phoneNumber, value: peer))
         do { try await controller.request(CXTransaction(action: action)) }
-        catch { starters.removeValue(forKey: id); throw error }
+        catch { starters.removeValue(forKey: id); muteRegistry.remove(id); throw error }
     }
     func bind(_ call: CallDTO, to id: UUID) {
+        guard muteRegistry.contains(id) else { return }
         let previous = calls.updateValue(call, forKey: id)
+        if let muted = muteRegistry.bind(id) { onMute?(call, muted) }
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
         update.hasVideo = false
@@ -45,7 +49,9 @@ import Foundation
         if call.state == "ended" { end(id, reason: .remoteEnded) }
     }
     func bindIncoming(_ call: CallDTO, to id: UUID) {
+        guard muteRegistry.contains(id) else { return }
         calls[id] = call
+        if let muted = muteRegistry.bind(id) { onMute?(call, muted) }
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
         update.hasVideo = false
@@ -60,6 +66,7 @@ import Foundation
         }
     }
     func reportIncoming(id: UUID, name: String, completion: @escaping (Error?) -> Void) {
+        muteRegistry.register(id)
         incomingIDs.insert(id)
         let update = CXCallUpdate()
         update.localizedCallerName = name
@@ -77,14 +84,15 @@ import Foundation
         calls.removeValue(forKey: id)
         starters.removeValue(forKey: id)
         incomingIDs.remove(id)
+        muteRegistry.remove(id)
     }
     func endAll() {
         onDiagnosticReset?()
-        for id in Set(calls.keys).union(starters.keys).union(incomingIDs) { end(id, reason: .failed) }
+        for id in Set(calls.keys).union(starters.keys).union(incomingIDs).union(muteRegistry.ids) { end(id, reason: .failed) }
         onAudioActivation?(false)
     }
     func providerDidReset(_ provider: CXProvider) {
-        onDiagnosticReset?(); incomingIDs.removeAll()
+        onDiagnosticReset?(); incomingIDs.removeAll(); muteRegistry = CallMuteRegistry()
         calls.removeAll(); starters.removeAll(); onAudioActivation?(false); onReset?()
     }
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
@@ -107,7 +115,14 @@ import Foundation
     }
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
         guard let onMute else { action.fail(); return }
-        onMute(action.isMuted); action.fulfill()
+        let call = calls[action.callUUID]
+        switch muteRegistry.receive(action.callUUID, muted: action.isMuted, bound: call != nil) {
+        case .unknown: action.fail()
+        case .pending: action.fulfill()
+        case .apply:
+            guard let call else { action.fail(); return }
+            onMute(call, action.isMuted); action.fulfill()
+        }
     }
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         control(action.callUUID, kind: "hangup", action: action)

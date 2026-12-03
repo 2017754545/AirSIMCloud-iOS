@@ -34,7 +34,7 @@ struct AccountView: View {
                 NavigationLink { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } label: {
                     NativeSettingsLabel(title: "默认拨号线路", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "未选择", color: .green)
                 }
-                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: {
+                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine, purpose: .sms) } label: {
                     NativeSettingsLabel(title: "默认短信线路", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "未选择", color: .green)
                 }
             }
@@ -296,7 +296,7 @@ struct ContactsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     private var matches: [LocalContact] {
-        store.contacts.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.numbers.contains(where: { $0.contains(query) }) }
+        store.contacts.filter { $0.matches(query) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     private var groups: [(key: String, contacts: [LocalContact])] {
@@ -357,8 +357,9 @@ struct ContactDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var choosingAction: ContactAction?
     @State private var messageDraft: ContactMessageDraft?
+    @State private var invalidNumber = false
     private func perform(_ action: ContactAction, number: String) {
-        let peer = number.filter { "+0123456789*#".contains($0) }
+        guard let peer = PhoneNumberText.dialable(number) else { invalidNumber = true; return }
         if action == .phone { store.dialedNumber = peer; store.tab = 1; dismiss() }
         else { messageDraft = ContactMessageDraft(peer: peer) }
     }
@@ -398,6 +399,9 @@ struct ContactDetailView: View {
                 }
                 Button("取消", role: .cancel) { choosingAction = nil }
             }
+            .alert("请确认电话号码", isPresented: $invalidNumber) {
+                Button("好", role: .cancel) {}
+            } message: { Text("此号码包含暂不支持的暂停、分机或字符。请在拨号键盘手动确认号码，避免拨打到其他号码。") }
             .sheet(item: $messageDraft) { draft in
                 NavigationStack {
                     ComposeSMSView(store: store, initialPeer: draft.peer)

@@ -61,6 +61,11 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testMyTabKeepsPreviousSecondaryAndTertiaryMenus) ;;
+  audit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeLineMenuAndContactMessageKeepAirSIMRouting
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testMyTabKeepsPreviousSecondaryAndTertiaryMenus
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;
@@ -100,6 +105,9 @@ Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.
     'simulator_model':os.environ['AIRSIM_SIMULATOR_MODEL'],'simulator_os':simulator['os_version'],
     'signed':False,'real_device_acceptance':False},indent=2))
 PY
+if [ "${AIRSIM_AUDIT_BASELINE:-0}" = "1" ]; then
+  python3 ci/verify-ios-audit-baseline.py "$DEVICE_ID"
+fi
 python3 ci/sample-native-hangs.py "$DEVICE_ID" &
 SAMPLE_PID=$!
 trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT

@@ -10,6 +10,7 @@ import CryptoKit
     var notificationToken: String?
     var voipToken: String?
     private var registering = false
+    private var registrationPending = false
     private var registrationRetry: Task<Void, Never>?
     private var retryAttempt = 0
     private(set) var registrationMessage: String?
@@ -20,15 +21,30 @@ import CryptoKit
         callKit.onDiagnosticReset = { [weak self] in self?.diagnosticCalls.cancelAll() }
     }
     func cancelDiagnostics() { diagnosticCalls.cancelAll(result: "real_call_started") }
+    #if DEBUG
+    static func makeForTesting() -> CloudRuntime { CloudRuntime() }
+    #endif
     func registerTokens() async {
-        guard !registering, let store, !store.previewMode, let auth = store.credentials else { return }
+        registrationPending = true
+        guard !registering else { return }
         registering = true
         defer { registering = false }
+        // Token callbacks and a new login may arrive while an older request is
+        // awaiting the network. Always drain the latest registration intent.
+        while registrationPending {
+            registrationPending = false
+            await registerCurrentTokens()
+        }
+    }
+    private func registerCurrentTokens() async {
+        guard let store, !store.previewMode, let auth = store.credentials else { return }
         do {
             for (kind, token) in [("background", notificationToken), ("voip", voipToken)] {
                 guard let token else { continue }
+                guard self.store === store, store.credentials?.identity == auth.identity else { return }
                 let response = try await store.api.post(PushRegistration.self, path: "devices/push",
                     body: PushRegistrationRequest(tokenKind: kind, environment: "sandbox", token: token), auth: auth)
+                guard self.store === store, store.credentials?.identity == auth.identity else { return }
                 guard response.deviceId == auth.session.deviceId else { throw CloudError.invalidResponse }
             }
             registrationRetry?.cancel(); registrationRetry = nil; retryAttempt = 0; registrationMessage = nil
@@ -42,6 +58,7 @@ import CryptoKit
                 registrationRetry = Task { [weak self] in
                     do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                     guard let self, self.store?.credentials?.identity == auth.identity else { return }
+                    self.registrationRetry = nil
                     await self.registerTokens()
                 }
             }

@@ -16,7 +16,7 @@ struct AccountSecurityView: View {
                         .symbolRenderingMode(.hierarchical).foregroundStyle(.gray).accessibilityHidden(true)
                     Text(model.profile?.name ?? store.credentials?.session.principalId ?? "")
                         .font(.title).multilineTextAlignment(.center)
-                    Text(store.credentials?.session.accountId ?? "").font(.subheadline).foregroundStyle(.secondary)
+                    Text("AirSIM 账号").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
             }.listRowBackground(Color.clear)
             Section("安全") {

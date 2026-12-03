@@ -243,7 +243,8 @@ struct CallIOProgress {
         interrupted = false; foregroundAudio = true; refreshProximity(); reconcile()
     }
     func update(call: CallDTO?, auth: SessionCredentials?, gateway: GatewayDTO?) {
-        if toolsCallID != call?.id || desiredAuth?.owner != auth?.owner || desiredAuth?.session.sessionId != auth?.session.sessionId {
+        if toolsCallID != call?.id || desiredAuth?.owner != auth?.owner || desiredAuth?.identity != auth?.identity {
+            setMuted(false)
             stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = call?.id
         }
         if call?.state != "active" || auth == nil || gateway?.capabilities.contains("media") != true { stopTools() }
@@ -252,6 +253,7 @@ struct CallIOProgress {
         reconcile()
     }
     func endCall() {
+        setMuted(false)
         stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = nil
         desiredCall = nil; desiredAuth = nil; desiredGateway = nil
         refreshProximity()

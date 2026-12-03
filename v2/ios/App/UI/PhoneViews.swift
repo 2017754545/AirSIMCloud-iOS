@@ -54,17 +54,19 @@ struct HomeView: View {
     guard let g = store.gateways.first(where: { $0.id == gateway }), let l = g.lines.first(where: { $0.id == line }) else { return "原线路暂不可用" }
     return "\(g.name) · SIM \(l.slotIndex + 1) · \(l.caption)"
 }
+enum LinePurpose { case call, sms }
 struct LinePickerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
     let choices: [LineSelection]
     @Binding var selection: LineSelection?
+    var purpose: LinePurpose = .call
     var onSelect: ((LineSelection) -> Void)? = nil
     var body: some View {
         List {
             Section {
                 if choices.isEmpty {
-                    ContentUnavailableView("没有可用线路", systemImage: "simcard", description: Text("请检查网关的 SIM 卡与通话权限"))
+                    ContentUnavailableView("没有可用线路", systemImage: "simcard", description: Text(purpose == .sms ? "请检查网关的 SIM 卡与短信权限" : "请检查网关的 SIM 卡与通话权限"))
                 }
                 ForEach(choices) { route in
                     Button {
@@ -83,7 +85,7 @@ struct LinePickerView: View {
                     }.disabled(!route.gateway.online).accessibilityIdentifier("line.\(route.id)")
                 }
             } header: { Text("选择现在要使用的号码") }
-              footer: { Text("仅通过所选设备与 SIM 卡拨打") }
+              footer: { Text(purpose == .sms ? "仅通过所选设备与 SIM 卡发送短信" : "仅通过所选设备与 SIM 卡拨打") }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
             .navigationTitle("设备与号码选择").navigationBarTitleDisplayMode(.inline)
     }

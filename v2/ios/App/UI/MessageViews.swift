@@ -212,7 +212,7 @@ struct ComposeSMSView: View {
                     Text("收件人").foregroundStyle(p.subtle)
                     TextField("收件人号码", text: $peer).accessibilityIdentifier("sms.recipient").keyboardType(.phonePad)
                 }
-                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: {
+                NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine, purpose: .sms) } label: {
                     LabeledContent("发送号码", value: store.selectedSMSLine?.line.caption ?? "选择号码")
                 }
             }

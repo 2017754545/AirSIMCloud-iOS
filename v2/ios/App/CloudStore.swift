@@ -13,10 +13,33 @@ struct SMSDraft: Identifiable, Sendable {
     let peer, text, gatewayId, lineId, routeLabel, loginId: String
     let owner: SessionOwner
 }
+enum PhoneNumberText {
+    private static let formatting: Set<Character> = [" ", "(", ")", "-", ".", "\u{00a0}", "\u{202f}"]
+    private static let dialCharacters = Set("+0123456789*#")
+    static func dialable(_ value: String) -> String? {
+        guard value.allSatisfy({ formatting.contains($0) || dialCharacters.contains($0) }) else { return nil }
+        let number = value.filter { !formatting.contains($0) }
+        guard !number.isEmpty, number.count <= 32, number != "+",
+              number.filter({ $0 == "+" }).count <= 1,
+              !number.contains("+") || number.first == "+" else { return nil }
+        return number
+    }
+    static func digits(_ value: String) -> String { value.filter { "0123456789".contains($0) } }
+    static func searchDigits(_ value: String) -> String {
+        value.allSatisfy { formatting.contains($0) || dialCharacters.contains($0) } ? digits(value) : ""
+    }
+}
 struct LocalContact: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let numbers: [String]
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = PhoneNumberText.searchDigits(term)
+        return term.isEmpty || name.localizedStandardContains(term) || numbers.contains {
+            $0.localizedStandardContains(term) || (!digits.isEmpty && PhoneNumberText.digits($0).contains(digits))
+        }
+    }
 }
 private struct SnapshotRequest {
     let id: UUID
@@ -78,7 +101,7 @@ struct PendingDial: Identifiable {
             guard let self else { return }
             if next == nil { self.clearRuntimeState() }
             else if let next {
-                if let old, old.owner != next.owner { self.clearRuntimeState() }
+                if let old, old.owner != next.owner || old.identity != next.identity { self.clearRuntimeState() }
                 if old?.accessToken == next.accessToken { return }
                 self.audio.update(call: self.presentedCall, auth: next,
                     gateway: self.gateways.first { $0.id == self.presentedCall?.gatewayId })
@@ -101,7 +124,10 @@ struct PendingDial: Identifiable {
         }
         callKit.onAudioActivation = { [weak self] active in self?.audio.setSystemAudio(active) }
         callKit.onPrepareAudio = { [weak self] in try self?.audio.prepare() }
-        callKit.onMute = { [weak self] muted in self?.audio.setMuted(muted) }
+        callKit.onMute = { [weak self] call, muted in
+            guard let self, self.credentials != nil, self.presentedCall?.id == call.id else { return }
+            self.audio.setMuted(muted)
+        }
         callKit.onStartFailed = { [weak self] id in
             guard let self, self.outgoingID == id else { return }
             self.outgoingID = nil; self.outgoingGateway = nil; self.outgoingLine = nil
@@ -232,6 +258,8 @@ struct PendingDial: Identifiable {
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
             presentedCall = calls.first { $0.state != "ended" }
+            // Establish the logical audio call before applying any mute queued by CallKit.
+            audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
             if let outgoingID, let call = calls.first(where: {
                 // Both gateway implementations use the dial command ID as the call ID.
                 $0.matchesDial(command: outgoingID, gateway: outgoingGateway, line: outgoingLine)
@@ -245,7 +273,6 @@ struct PendingDial: Identifiable {
                 if call.state == "ended" { self.outgoingID = nil }
             }
             callKit.synchronize(calls)
-            audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
             lastSync = Date()
             return true
         } catch {
@@ -267,8 +294,7 @@ struct PendingDial: Identifiable {
     }
     func dial(peer: String? = nil, route: LineSelection? = nil) async {
         if !previewMode { CloudRuntime.shared.cancelDiagnostics() }
-        let number = peer ?? dialedNumber
-        guard !number.isEmpty, number.count <= 32, number.allSatisfy({ "+0123456789*#".contains($0) }) else {
+        guard let number = PhoneNumberText.dialable(peer ?? dialedNumber) else {
             errorMessage = "请输入有效号码"; return
         }
         guard let route = route ?? selectedCallLine else { errorMessage = "请选择设备与 SIM 卡"; return }
@@ -368,7 +394,7 @@ struct PendingDial: Identifiable {
         callLines.first { $0.gateway.id == call.gatewayId && $0.line.id == call.actualLineId }
     }
     func prepareSMS(peer: String, text: String, route: LineSelection) -> SMSDraft? {
-        guard !peer.isEmpty, peer.count <= 32, peer.allSatisfy({ "+0123456789*#".contains($0) }),
+        guard let normalizedPeer = PhoneNumberText.dialable(peer),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             errorMessage = "请输入有效的收件人号码与短信内容"; return nil
         }
@@ -379,7 +405,7 @@ struct PendingDial: Identifiable {
               current.gateway.online else {
             errorMessage = "所选短信线路已不可用，请重新选择"; return nil
         }
-        return SMSDraft(peer: peer, text: text, gatewayId: current.gateway.id, lineId: current.line.id,
+        return SMSDraft(peer: normalizedPeer, text: text, gatewayId: current.gateway.id, lineId: current.line.id,
             routeLabel: "\(current.gateway.name) · SIM \(current.line.slotIndex + 1) · \(current.line.caption)",
             loginId: loginId, owner: auth.owner)
     }

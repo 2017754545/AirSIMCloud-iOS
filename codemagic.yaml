@@ -51,6 +51,7 @@ workflows:
       - build/hang-samples/**
       - build/test-diagnostics/**
       - build/tests-summary.json
+      - build/audit-baseline*
       - build/keyboard-click-preference.txt
       - build/keyboard-continuous-path-preference.txt
       - build/keyboard-tutorial-preference.txt
