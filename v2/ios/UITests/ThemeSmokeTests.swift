@@ -38,7 +38,7 @@ final class ThemeSmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
         app.launch()
-        app.buttons["键盘"].tap()
+        XCTAssertTrue(app.buttons["键盘"].waitForExistence(timeout: 10)); app.buttons["键盘"].tap()
         for digit in ["1", "0", "#", "*"] { app.buttons["key.\(digit)"].tap() }
         XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-dtmf-input"; shot.lifetime = .keepAlways; add(shot)

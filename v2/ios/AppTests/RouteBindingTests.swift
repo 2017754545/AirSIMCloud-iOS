@@ -77,12 +77,12 @@ import Synchronization
         XCTAssertEqual(store.selectedSMSLine?.line.id, "sim-2")
         XCTAssertTrue(scenario.commands.isEmpty)
     }
-    func testInitialSelectionCanUseOneAvailableSIMWhenUserHasNotChosenAnother() async throws {
+    func testInitialCallSelectionRequiresChoiceEvenWithOneAvailableSIM() async throws {
         let scenario = RoutingScenario(lines: ["sim-2"]), (run, store, _) = try setup(scenario)
         defer { SessionStubProtocol.remove(run) }
         let refreshed = await store.refresh()
         XCTAssertTrue(refreshed)
-        XCTAssertEqual(store.selectedCallLine?.line.id, "sim-2")
+        XCTAssertNil(store.selectedCallLine)
         XCTAssertEqual(store.selectedSMSLine?.line.id, "sim-2")
         XCTAssertTrue(scenario.commands.isEmpty)
     }

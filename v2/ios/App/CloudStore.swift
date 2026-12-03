@@ -229,7 +229,7 @@ struct PendingDial: Identifiable {
             let result = try await (directory, history, sms)
             guard credentials?.identity == auth.identity else { return false }
             gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
-            selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines)
+            selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
             presentedCall = calls.first { $0.state != "ended" }
             if let outgoingID, let call = calls.first(where: {
@@ -253,9 +253,9 @@ struct PendingDial: Identifiable {
             return false
         }
     }
-    private func restoreSelection(preferred: String?, choices: [LineSelection]) -> LineSelection? {
+    private func restoreSelection(preferred: String?, choices: [LineSelection], automaticSingleLine: Bool = true) -> LineSelection? {
         if let preferred { return choices.first { $0.id == preferred } }
-        return nil
+        return automaticSingleLine && choices.count == 1 ? choices.first : nil
     }
     func displayName(_ number: String) -> String {
         let normalized = number.filter(\.isNumber)
