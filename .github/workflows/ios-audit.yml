@@ -1,0 +1,75 @@
+name: AirSIM iOS 27 audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-27-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
+      AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
+      AIRSIM_VALIDATION_SCOPE: audit
+      AIRSIM_AUDIT_BASELINE: '1'
+      CM_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare build tools
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rsvg-convert >/dev/null || brew install librsvg
+          xcodebuild -version | tee toolchain.log
+          swift --version | tee -a toolchain.log
+      - name: Prepare simulator
+        run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
+      - name: Test domain and package policy
+        run: |
+          set -euo pipefail
+          swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
+          python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+      - name: Generate project
+        run: |
+          set -euo pipefail
+          rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cd v2/ios && xcodegen generate
+      - name: Build iPhone Release
+        run: |
+          set -euo pipefail
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios-device \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-device.log
+          mkdir -p build/package/Payload
+          cp -R build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app build/package/Payload/
+          cd build/package && zip -qry ../AirSIMCloudV2-BUILD-ONLY-unsigned.ipa Payload
+      - name: Verify native regressions and navigation
+        run: bash ci/test-ios.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: AirSIM-iOS-27-audit
+          path: |
+            build/*.ipa
+            build/ThemeSmoke.xcresult
+            build/screenshots
+            build/simulator-identity.json
+            build/build-info.json
+            build/tests-summary.json
+            build/audit-baseline*
+            build/hang-samples
+            build/test-diagnostics
+            build/*preference.txt
+            toolchain.log
+            swift-domain.log
+            package-policy.log
+            ios-device.log
+            ios-simulator.log
+          retention-days: 7
+          if-no-files-found: error
