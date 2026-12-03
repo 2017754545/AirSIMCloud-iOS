@@ -26,7 +26,13 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertEqual(window.frame.width, 440, accuracy: 1)
             XCTAssertEqual(window.frame.height, 956, accuracy: 1)
             if page == "dial" {
-                for key in ["1", "7", "0", "#"] { XCTAssertTrue(app.descendants(matching: .any)["key.\(key)"].isHittable) }
+                let before = XCTAttachment(screenshot: app.screenshot()); before.name = "promax-dial-before-input"; before.lifetime = .keepAlways; add(before)
+                for key in ["1", "7", "0", "#"] {
+                    let button = app.buttons["key.\(key)"]
+                    XCTAssertTrue(button.isHittable, "Key \(key) must be reachable")
+                    button.tap()
+                }
+                XCTAssertTrue(app.staticTexts["dial.number"].label.hasSuffix("170#"))
                 XCTAssertTrue(app.buttons["dial.call"].isHittable)
                 XCTAssertTrue(window.frame.contains(app.buttons["dial.call"].frame))
             }

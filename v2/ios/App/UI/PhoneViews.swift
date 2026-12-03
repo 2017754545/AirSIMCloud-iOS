@@ -196,6 +196,7 @@ struct PhoneKeypad: View {
                         case .second: onKey(key)
                         }
                     })
+                    .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton).accessibilityLabel(key).accessibilityIdentifier("key.\(key)")
                     .accessibilityAction { onKey(key) }
             }

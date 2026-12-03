@@ -1,6 +1,6 @@
 {
-  "source_revision": "10b193f3d8548254582cf763104b8f7a27a489bd",
-  "build": "200113",
+  "source_revision": "3b7cfdcc87de4508c4d70dada67d47a6a8b86ccf",
+  "build": "200114",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
@@ -25,7 +25,7 @@
     "v2/ios/App/UI/CallToolsViews.swift": "33de3490e9084ca5cc371869dcebcbfa35dcf382e44e137478a9e16ad1419568",
     "v2/ios/App/UI/CloudTheme.swift": "66d9c61e5aa455cd41765c1a0ff42e8158bc4eeec846309b2241bc7b7c162771",
     "v2/ios/App/UI/MessageViews.swift": "8dfa7b9a7f56e3806051c9e1d94e7ad87cd290d4582416537697ebe17184c31a",
-    "v2/ios/App/UI/PhoneViews.swift": "8468534af30214a138b4bd88a41500b759fa6026d86f8f9125f4ec4c1a935a3c",
+    "v2/ios/App/UI/PhoneViews.swift": "dae2dd627cca3cff863573b1199e15821b99cf90b408c7f46f4183e80d1fa286",
     "v2/ios/App/UI/ScreenshotHost.swift": "59a3e0f941a9282accf718fbfb853c2d355737310f49548f637da1fb44bba382",
     "v2/ios/AppTests/CallToolsTests.swift": "066a7a54cfd3e9e454f33968e97654a712c2d8d5a1252ba7289d0e4c7e237b21",
     "v2/ios/AppTests/CloudContractTests.swift": "8a0562e15c19e2e256d629b8778533eaed545bc0b9d088de218e1d2d9666fdb4",
@@ -44,8 +44,8 @@
     "v2/ios/Sources/AirSIMMedia/MediaFrameCipher.swift": "afd68133bb4e223aad6a6e2d100bca77aeba885ac696456f76a97c05d533b153",
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
-    "v2/ios/UITests/ThemeSmokeTests.swift": "18e7148796fe4ea95eeff43794c0dcb85bcc285a144bd165aa874c4460550e55",
-    "v2/ios/project.yml": "e1eca43f2a2a5156545b3619638e88c24ed7bfe67b39ccf50dbedbbacc8817d6",
+    "v2/ios/UITests/ThemeSmokeTests.swift": "862d57156622514e9cd890309d194e567629ea2b1e28c1c4be81357b5ddb9481",
+    "v2/ios/project.yml": "89a4699624384028029894423d598fca47f0a65f72ee7bdcd4ea0328f8b83b0d",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450"
   },
