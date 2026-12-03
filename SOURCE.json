@@ -1,10 +1,10 @@
 {
-  "source_revision": "9dde9689812991e238555e8c42f31e15e1e8d703",
+  "source_revision": "ab8a3ceaf6e7038c3002aa4ec1d54f1800d386ff",
   "build": "200112",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
-    "v2/ios/App/AirSIMCloudV2App.swift": "43fd2e9a5e6e5040b4511dadc0537918fe57f33199f31ce1ebd6594392b2fbd1",
+    "v2/ios/App/AirSIMCloudV2App.swift": "0e552a29256a2d06cbcf120b5b1ad4d5f941c6bab5c50ada0c00d99810d07c3c",
     "v2/ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": "6ad2c5c3bbcf972c7f02d217d6afcac3f24a10e30510c7e2d06c582371ed9d22",
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
     "v2/ios/App/CloudStore.swift": "904f8c78569677627be27fa5ec42ef8d1ebfe54df92f60c29064abfb6dacc1c0",
@@ -27,7 +27,7 @@
     "v2/ios/App/UI/MessageViews.swift": "8dfa7b9a7f56e3806051c9e1d94e7ad87cd290d4582416537697ebe17184c31a",
     "v2/ios/App/UI/PhoneViews.swift": "8468534af30214a138b4bd88a41500b759fa6026d86f8f9125f4ec4c1a935a3c",
     "v2/ios/App/UI/ScreenshotHost.swift": "59a3e0f941a9282accf718fbfb853c2d355737310f49548f637da1fb44bba382",
-    "v2/ios/AppTests/CallToolsTests.swift": "658e2aaeed8998dc5568846686857f3b4a11db319abfcd1363483d092d8eab81",
+    "v2/ios/AppTests/CallToolsTests.swift": "b31786809082136a5b3dfa9746ac097a6a1b51d2e3dc72b93b87dd63138302e5",
     "v2/ios/AppTests/CloudContractTests.swift": "8a0562e15c19e2e256d629b8778533eaed545bc0b9d088de218e1d2d9666fdb4",
     "v2/ios/AppTests/RouteBindingTests.swift": "be1847b7fe09e39509514c7e9124ce8b51126adc48bd1e82fe031ccce98ca2ab",
     "v2/ios/AppTests/SessionBoundaryTests.swift": "2267e7d842d4024a2a06470323903a9dc94be75c184669c51c7b7231f0e111af",

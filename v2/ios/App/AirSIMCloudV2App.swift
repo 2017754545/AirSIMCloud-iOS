@@ -45,8 +45,8 @@ struct CloudRootView: View {
             }
         }
         .foregroundStyle(p.text)
-        .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil)") {
-            if phase == .active || store.presentedCall != nil { await store.observeEvents() }
+        .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil || store.pendingDial != nil)") {
+            if phase == .active || store.presentedCall != nil || store.pendingDial != nil { await store.observeEvents() }
         }
         .fullScreenCover(isPresented: Binding(get: { store.pendingDial != nil || store.presentedCall != nil },
             set: { if !$0 { store.presentedCall = nil } })) {

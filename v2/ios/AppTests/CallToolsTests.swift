@@ -28,8 +28,8 @@ final class CallToolsTests: XCTestCase {
         let line = LineDTO(lineId: "sim-2", slotIndex: 1, displayLabel: "SIM2", carrierLabel: "", displayNumber: "", callCapable: true, smsCapable: false)
         let gateway = GatewayDTO(gatewayId: "gateway", kind: "android", online: true, capabilities: ["call"], lines: [line])
         store.selectedCallLine = .init(gateway: gateway, line: line)
-        let (permission, continuation) = AsyncStream<Bool>.makeStream()
-        store.requestMicrophonePermission = { await permission.first(where: { _ in true }) ?? false }
+        var permissionReply: CheckedContinuation<Bool, Never>?
+        store.requestMicrophonePermission = { await withCheckedContinuation { permissionReply = $0 } }
         let task = Task { await store.dial(peer: "12345") }
         for _ in 0..<20 { if store.pendingDial != nil { break }; await Task.yield() }
         let pending = try XCTUnwrap(store.pendingDial)
@@ -38,7 +38,7 @@ final class CallToolsTests: XCTestCase {
         await store.dial(peer: "54321")
         XCTAssertEqual(store.pendingDial?.id, pending.id)
         store.cancelPendingDial()
-        continuation.yield(true); continuation.finish(); await task.value
+        try XCTUnwrap(permissionReply).resume(returning: true); await task.value
         XCTAssertNil(store.pendingDial); XCTAssertTrue(store.calls.isEmpty)
         XCTAssertFalse(store.audio.running)
     }
