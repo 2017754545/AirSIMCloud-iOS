@@ -9,9 +9,15 @@ import CryptoKit
     weak var store: CloudStore?
     var notificationToken: String?
     var voipToken: String?
+    private var registering = false
+    private var registrationRetry: Task<Void, Never>?
+    private var retryAttempt = 0
+    private(set) var registrationMessage: String?
     private init() {}
     func registerTokens() async {
-        guard let store, !store.previewMode, let auth = store.credentials else { return }
+        guard !registering, let store, !store.previewMode, let auth = store.credentials else { return }
+        registering = true
+        defer { registering = false }
         do {
             for (kind, token) in [("background", notificationToken), ("voip", voipToken)] {
                 guard let token else { continue }
@@ -20,9 +26,19 @@ import CryptoKit
                 ], auth: auth)
                 guard response.deviceId == auth.session.deviceId else { throw CloudError.invalidResponse }
             }
+            registrationRetry?.cancel(); registrationRetry = nil; retryAttempt = 0; registrationMessage = nil
         } catch {
             if store.credentials?.identity == auth.identity {
-                store.errorMessage = "通知注册未完成：\(error.localizedDescription)"
+                registrationMessage = "通知注册暂未完成，恢复网络后会重试"
+                guard retryAttempt < 6 else { return }
+                registrationRetry?.cancel()
+                let delay = min(30, 1 << retryAttempt)
+                retryAttempt += 1
+                registrationRetry = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                    guard let self, self.store?.credentials?.identity == auth.identity else { return }
+                    await self.registerTokens()
+                }
             }
         }
     }
@@ -61,7 +77,10 @@ private struct PushRegistration: Decodable, Sendable { let deviceId: String }
         Task { await CloudRuntime.shared.registerTokens() }
     }
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        CloudRuntime.shared.store?.errorMessage = "无法注册系统通知，请检查网络与应用签名权限"
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            application.registerForRemoteNotifications()
+        }
     }
     func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
         guard type == .voIP else { return }

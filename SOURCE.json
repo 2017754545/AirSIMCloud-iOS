@@ -1,6 +1,6 @@
 {
-  "source_revision": "ee10c1c85fee97bb32641abb289b0d240d5b22dc",
-  "build": "200119",
+  "source_revision": "3a7b40c8f878870b6dd58649f0bee129010cca8f",
+  "build": "200120",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
@@ -16,7 +16,7 @@
     "v2/ios/App/Platform/CloudEventChannel.swift": "39c2b60280be9b439765fd8d33f7ea8647c8c42a6dfdc0e63aa8a23779951072",
     "v2/ios/App/Platform/CloudInterpreter.swift": "77fd5b9701ebc322a2ffa5282dbad7e21ba70e651d05b3d541df5369ad39cec9",
     "v2/ios/App/Platform/CloudMediaTransport.swift": "0a7fbae22cb97bf94881d6bf5ba1c7e48fa4a6ed36636d3996b21ac12b6539cb",
-    "v2/ios/App/Platform/CloudRuntime.swift": "40bce8c1a56d5abf82a2d53bc9004a53de2c03a70ff7a502000f99de62bb7eee",
+    "v2/ios/App/Platform/CloudRuntime.swift": "b807a47cd9fa65f674452822665faa34063920fbaa57fad49dab80956886dc6c",
     "v2/ios/App/Platform/CloudSessionCoordinator.swift": "184b2d9d1519bfd475d91944011377b7a5e053cbb9f785266437bb8a3d60ea3e",
     "v2/ios/App/Platform/SessionVault.swift": "c47a43d111a28ba49b5c27135e655272a052b301ce8d40ed00a0fd99c2bc6191",
     "v2/ios/App/UI/AccountManagementViews.swift": "7329dc82d55acd99a1cb6270d6613d926fb223aa3660f6d441cb071552ee23d1",
@@ -45,7 +45,7 @@
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
     "v2/ios/UITests/ThemeSmokeTests.swift": "74e99c5dab0e811d265da40d7a4adad46584251744528160eab2ca94e5e824ef",
-    "v2/ios/project.yml": "f510905bdd006da26dac3220070130225442c739171c43590d1e8dbd22a7f14e",
+    "v2/ios/project.yml": "78e2ba6c71f04f5fff6beebf39ca3e948017190a1dde2c078bc55090d2affd3e",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450",
     "v2/ios/App/Platform/CallHardwareIO.h": "3f7fa5c47e14360c1b7d60a0440529d5ad5dee6b9b9ad518094c78ba832719dc",
