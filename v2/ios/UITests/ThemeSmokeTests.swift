@@ -358,7 +358,9 @@ final class ThemeSmokeTests: XCTestCase {
                 app.launchArguments = ["-cloud-v2-theme", theme]
                 app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
                 app.launch()
-                if page == "contacts" || page == "contact" {
+                if page == "contacts" {
+                    XCTAssertTrue(app.buttons["contact.contact"].waitForExistence(timeout: 10))
+                } else if page == "contact" {
                     XCTAssertTrue(app.staticTexts["张伟"].waitForExistence(timeout: 10))
                 } else if page == "lines" {
                     XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 10))

@@ -190,6 +190,17 @@ struct ActiveCallView: View {
             callAction("通话质量", symbol: "waveform.path.ecg") { sheet = .quality }
             callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted,
                 enabled: call.state == "active") { store.audio.toggleMute() }
+            VStack(spacing: 10) {
+                moreMenu
+                if !typeSize.isAccessibilitySize { Text("更多").font(.subheadline).accessibilityHidden(true) }
+            }
+            if !typeSize.isAccessibilitySize {
+                callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
+            }
+            callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { keypadVisible = true }
+        }.nativeCallGroup()
+    }
+    private var moreMenu: some View {
             Menu {
                 Button("同声传译", systemImage: "character.bubble") { sheet = .interpretation }
                 Button(store.audio.recordingSelected ? "停止录音" : "录音", systemImage: store.audio.recordingSelected ? "stop.circle" : "record.circle") {
@@ -199,12 +210,13 @@ struct ActiveCallView: View {
                 if !store.audio.running && (early || call.state == "active") {
                     Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                 }
-            } label: { callActionLabel("更多", symbol: "ellipsis") }.buttonStyle(.plain).accessibilityLabel("更多")
-            if !typeSize.isAccessibilitySize {
-                callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
-            }
-            callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { keypadVisible = true }
-        }.nativeCallGroup()
+            } label: {
+                if typeSize.isAccessibilitySize { callActionLabel("更多", symbol: "ellipsis") }
+                else {
+                    Image(systemName: "ellipsis").font(.system(size: 26)).foregroundStyle(p.text)
+                        .frame(width: 76, height: 76).nativeCallSurface()
+                }
+            }.buttonStyle(.plain).accessibilityLabel("更多")
     }
     private func transcript(title: String, source: String, translation: String, outgoing: Bool) -> some View {
         HStack {

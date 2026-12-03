@@ -89,6 +89,7 @@ private struct CallQualityDetails: View {
                 NativeValueRow(title: "采集 / 输出峰值", value: "\(level(audio.inputPeak)) / \(level(audio.outputPeak))")
                 NativeValueRow(title: "本机音频模式", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次")
                 NativeValueRow(title: "音频输出", value: audio.outputName)
+                NativeValueRow(title: "格式", value: "PCM · 8 kHz · 20 ms")
             }
             Section {
                 NativeValueRow(title: "采集缓冲丢弃", value: "\(audio.capturedSampleDrops) 采样")

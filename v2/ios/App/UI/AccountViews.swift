@@ -76,11 +76,11 @@ struct AppearanceView: View {
                     appearanceChoice(.light)
                     appearanceChoice(.dark)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
-            }
-            Section {
-                Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
-                    set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))
-                    .accessibilityIdentifier("theme.system")
+                LabeledContent("自动") {
+                    Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
+                        set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))
+                        .labelsHidden().fixedSize().accessibilityIdentifier("theme.system")
+                }
             } footer: { Text("自动时跟随 iPhone 的系统外观切换浅色与深色。字号、对比度和透明度遵循系统设置。") }
         }.navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
     }
@@ -108,7 +108,7 @@ struct AppearanceView: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3).foregroundStyle(selected ? Color.accentColor : .secondary)
             }.frame(minWidth: 112)
-        }.buttonStyle(.plain).accessibilityElement(children: .ignore)
+        }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
             .accessibilityLabel(theme.name).accessibilityIdentifier("theme.\(theme.rawValue)")
             .accessibilityValue(selected ? "已选择" : "未选择")
     }
