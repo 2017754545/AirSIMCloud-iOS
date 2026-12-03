@@ -6,6 +6,10 @@ on:
         description: Expected signed package digest
         required: true
         type: string
+      encrypted_sha256:
+        description: Expected authenticated ciphertext digest
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -25,24 +29,27 @@ jobs:
         env:
           AIRSIM_SIGNED_ASSET_URL: ${{ secrets.AIRSIM_INTERNAL_IPA_URL }}
           AIRSIM_SIGNED_SHA256: ${{ inputs.sha256 }}
+          AIRSIM_ENCRYPTED_SHA256: ${{ inputs.encrypted_sha256 }}
         run: |
           set -euo pipefail
           export SIGNED_IPA="$(mktemp -t AirSIM-signed)"
-          trap 'rm -f "$SIGNED_IPA"' EXIT
+          export SEALED_IPA="$(mktemp -t AirSIM-sealed)"
+          trap 'rm -f "$SIGNED_IPA" "$SEALED_IPA"' EXIT
           python3 - <<'PY'
-          import os,re,shutil,sys,urllib.parse,urllib.request
-          url=os.environ['AIRSIM_SIGNED_ASSET_URL']
-          parsed=urllib.parse.urlsplit(url)
-          if parsed.scheme!='https' or parsed.hostname!='release-assets.githubusercontent.com':
-              sys.exit('Expected an encrypted secret containing a private GitHub release download')
-          if not re.fullmatch('[0-9a-f]{64}',os.environ['AIRSIM_SIGNED_SHA256']):
+          import os,re,sys,urllib.request,hashlib
+          if not all(re.fullmatch('[0-9a-f]{64}',os.environ[k]) for k in ['AIRSIM_SIGNED_SHA256','AIRSIM_ENCRYPTED_SHA256']):
               sys.exit('Invalid expected digest')
           try:
-              with urllib.request.urlopen(url,timeout=45) as source,open(os.environ['SIGNED_IPA'],'wb') as target:
-                  shutil.copyfileobj(source,target)
+              url='https://github.com/2017754545/AirSIMCloud-iOS/releases/download/ios-verification-200131/200131.sealed'
+              with urllib.request.urlopen(url,timeout=45) as source:
+                  raw=source.read(256*1024*1024+1)
+              if len(raw)>256*1024*1024 or hashlib.sha256(raw).hexdigest()!=os.environ['AIRSIM_ENCRYPTED_SHA256']:
+                  sys.exit('Encrypted transport digest mismatch')
+              with open(os.environ['SEALED_IPA'],'wb') as target:target.write(raw)
           except OSError:
-              sys.exit('Private signed package download failed')
+              sys.exit('Encrypted package download failed')
           PY
+          swift ci/decrypt-ios-verification.swift "$SEALED_IPA" "$SIGNED_IPA"
           python3 v2/ios/tools/verify-signed-package.py "$SIGNED_IPA" "$AIRSIM_SIGNED_SHA256" signed-verification.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
