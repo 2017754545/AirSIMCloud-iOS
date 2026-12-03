@@ -262,6 +262,7 @@ struct PendingDial: Identifiable {
         return contacts.first { $0.numbers.contains { $0.filter(\.isNumber) == normalized } }?.name ?? number
     }
     func dial(peer: String? = nil, route: LineSelection? = nil) async {
+        if !previewMode { CloudRuntime.shared.cancelDiagnostics() }
         let number = peer ?? dialedNumber
         guard !number.isEmpty, number.count <= 32, number.allSatisfy({ "+0123456789*#".contains($0) }) else {
             errorMessage = "请输入有效号码"; return

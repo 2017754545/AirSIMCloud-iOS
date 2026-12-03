@@ -7,6 +7,10 @@ import Foundation
     private let controller = CXCallController()
     private var starters: [UUID: @MainActor () async -> Bool] = [:]
     private var calls: [UUID: CallDTO] = [:]
+    private var incomingIDs = Set<UUID>()
+    var onDiagnosticControl: (@MainActor (UUID, String) async -> Bool?)?
+    var onDiagnosticAudio: (@MainActor (Bool) -> Void)?
+    var onDiagnosticReset: (@MainActor () -> Void)?
     var onControl: (@MainActor (CallDTO, String, String?) async -> Bool)?
     var onAudioActivation: (@MainActor (Bool) -> Void)?
     var onReset: (@MainActor () -> Void)?
@@ -56,22 +60,31 @@ import Foundation
         }
     }
     func reportIncoming(id: UUID, name: String, completion: @escaping (Error?) -> Void) {
+        incomingIDs.insert(id)
         let update = CXCallUpdate()
         update.localizedCallerName = name
         update.hasVideo = false
         update.supportsDTMF = true
         provider.reportNewIncomingCall(with: id, update: update, completion: completion)
     }
+    func updateIncomingName(_ id: UUID, name: String) {
+        let update = CXCallUpdate(); update.localizedCallerName = name; update.hasVideo = false
+        update.supportsDTMF = false
+        provider.reportCall(with: id, updated: update)
+    }
     func end(_ id: UUID, reason: CXCallEndedReason) {
         provider.reportCall(with: id, endedAt: Date(), reason: reason)
         calls.removeValue(forKey: id)
         starters.removeValue(forKey: id)
+        incomingIDs.remove(id)
     }
     func endAll() {
-        for id in Set(calls.keys).union(starters.keys) { end(id, reason: .failed) }
+        onDiagnosticReset?()
+        for id in Set(calls.keys).union(starters.keys).union(incomingIDs) { end(id, reason: .failed) }
         onAudioActivation?(false)
     }
     func providerDidReset(_ provider: CXProvider) {
+        onDiagnosticReset?(); incomingIDs.removeAll()
         calls.removeAll(); starters.removeAll(); onAudioActivation?(false); onReset?()
     }
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
@@ -105,6 +118,10 @@ import Foundation
     }
     private func control(_ id: UUID, kind: String, digit: String? = nil, action: CXAction) {
         Task { @MainActor in
+            if let handled = await onDiagnosticControl?(id, kind) {
+                if handled { action.fulfill() } else { action.fail() }
+                return
+            }
             // A user can answer before the event fetch has bound its exact call identity.
             for _ in 0..<30 {
                 if calls[id] != nil { break }
@@ -115,6 +132,6 @@ import Foundation
             else { action.fail() }
         }
     }
-    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) { onAudioActivation?(true) }
-    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { onAudioActivation?(false) }
+    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) { onAudioActivation?(true); onDiagnosticAudio?(true) }
+    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { onDiagnosticAudio?(false); onAudioActivation?(false) }
 }

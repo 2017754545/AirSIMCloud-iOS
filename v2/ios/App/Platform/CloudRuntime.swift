@@ -13,7 +13,13 @@ import CryptoKit
     private var registrationRetry: Task<Void, Never>?
     private var retryAttempt = 0
     private(set) var registrationMessage: String?
-    private init() {}
+    private lazy var diagnosticCalls = DiagnosticCallPlayback(callKit: callKit, storeProvider: { [weak self] in self?.store })
+    private init() {
+        callKit.onDiagnosticControl = { [weak self] id, kind in await self?.diagnosticCalls.control(id, kind: kind) }
+        callKit.onDiagnosticAudio = { [weak self] active in self?.diagnosticCalls.setAudioActive(active) }
+        callKit.onDiagnosticReset = { [weak self] in self?.diagnosticCalls.cancelAll() }
+    }
+    func cancelDiagnostics() { diagnosticCalls.cancelAll(result: "real_call_started") }
     func registerTokens() async {
         guard !registering, let store, !store.previewMode, let auth = store.credentials else { return }
         registering = true
@@ -21,9 +27,8 @@ import CryptoKit
         do {
             for (kind, token) in [("background", notificationToken), ("voip", voipToken)] {
                 guard let token else { continue }
-                let response = try await store.api.post(PushRegistration.self, path: "devices/push", body: [
-                    "token_kind": kind, "environment": "sandbox", "token": token
-                ], auth: auth)
+                let response = try await store.api.post(PushRegistration.self, path: "devices/push",
+                    body: PushRegistrationRequest(tokenKind: kind, environment: "sandbox", token: token), auth: auth)
                 guard response.deviceId == auth.session.deviceId else { throw CloudError.invalidResponse }
             }
             registrationRetry?.cancel(); registrationRetry = nil; retryAttempt = 0; registrationMessage = nil
@@ -42,13 +47,24 @@ import CryptoKit
             }
         }
     }
-    func incoming(eventId: String, completion: @escaping (Error?) -> Void) {
+    static func callUUID(_ eventId: String) -> UUID {
         let bytes = Array(SHA256.hash(data: Data(eventId.utf8)).prefix(16))
-        let id = UUID(uuid: (bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],
+        return UUID(uuid: (bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],
             bytes[8],bytes[9],bytes[10],bytes[11],bytes[12],bytes[13],bytes[14],bytes[15]))
+    }
+    func incomingDiagnostic(eventId: String, completion: @escaping (Error?) -> Void) {
+        diagnosticCalls.receive(eventId: eventId, completion: completion)
+    }
+    func incoming(eventId: String, completion: @escaping (Error?) -> Void) {
+        cancelDiagnostics()
+        let id = Self.callUUID(eventId)
         callKit.reportIncoming(id: id, name: "AirSIM 来电", completion: completion)
         Task {
-            guard let store else { return }
+            for _ in 0..<20 {
+                if store?.credentials != nil { break }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { callKit.end(id, reason: .failed); return }
+            }
+            guard let store, store.credentials != nil else { callKit.end(id, reason: .failed); return }
             let call = await store.synchronizeEvents(eventId: eventId)
             if let call, ["incoming", "connecting", "active"].contains(call.state) { callKit.bindIncoming(call, to: id) }
             else { callKit.end(id, reason: .unanswered) }
@@ -56,6 +72,12 @@ import CryptoKit
     }
 }
 private struct PushRegistration: Decodable, Sendable { let deviceId: String }
+private struct PushRegistrationRequest: Encodable, Sendable {
+    let tokenKind: String
+    let environment: String
+    let token: String
+    let diagnosticCalls = 1
+}
 
 @MainActor final class CloudAppDelegate: NSObject, UIApplicationDelegate,
     @preconcurrency PKPushRegistryDelegate, @preconcurrency UNUserNotificationCenterDelegate {
@@ -92,11 +114,18 @@ private struct PushRegistration: Decodable, Sendable { let deviceId: String }
     }
     func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
                       for type: PKPushType, completion: @escaping () -> Void) {
-        guard type == .voIP, let eventId = payload.dictionaryPayload["event_id"] as? String,
-              payload.dictionaryPayload["event"] as? String == "call.incoming", !eventId.isEmpty else {
-            completion(); return
+        guard type == .voIP else { completion(); return }
+        guard let eventId = payload.dictionaryPayload["event_id"] as? String, !eventId.isEmpty, eventId.utf8.count <= 128,
+              let event = payload.dictionaryPayload["event"] as? String,
+              ["call.incoming", "diagnostic.incoming"].contains(event) else {
+            let id = UUID()
+            CloudRuntime.shared.callKit.reportIncoming(id: id, name: "AirSIM 来电") { _ in
+                CloudRuntime.shared.callKit.end(id, reason: .failed); completion()
+            }
+            return
         }
-        CloudRuntime.shared.incoming(eventId: eventId) { _ in completion() }
+        if event == "diagnostic.incoming" { CloudRuntime.shared.incomingDiagnostic(eventId: eventId) { _ in completion() } }
+        else { CloudRuntime.shared.incoming(eventId: eventId) { _ in completion() } }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
