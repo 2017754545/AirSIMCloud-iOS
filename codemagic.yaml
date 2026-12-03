@@ -107,3 +107,36 @@ workflows:
           xcrun xcresulttool get test-results summary --path build/inspection-input/build/ThemeSmoke.xcresult > build/inspection/summary.json
     artifacts:
       - build/inspection/**
+
+  ios-call-hardware-clocks:
+    name: iOS call hardware callback regression
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: '16.4'
+    scripts:
+      - name: Compile test host and grant its simulator microphone
+        script: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rsvg-convert >/dev/null || brew install librsvg
+          rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cd v2/ios && xcodegen generate && cd ../..
+          DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].select{|k,v| k.include?("iOS-18")}.values.flatten.find{|v|v["name"]=="iPhone 16 Pro Max"}; puts d.fetch("udid")')
+          echo "DEVICE_ID=$DEVICE_ID" >> "$CM_ENV"
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 -sdk iphonesimulator -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/sim -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- build-for-testing > build-for-testing.log 2>&1
+          xcrun simctl install "$DEVICE_ID" build/sim/Build/Products/Debug-iphonesimulator/AirSIMCloudV2.app
+          xcrun simctl privacy "$DEVICE_ID" grant microphone com.starryxhs.airsim
+      - name: Exercise early output, voice processing and standard duplex
+        script: |
+          set -euo pipefail
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 -sdk iphonesimulator -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/sim -parallel-testing-enabled NO -only-testing:AirSIMCloudV2Tests/HardwareClockTests -resultBundlePath clocks.xcresult test-without-building 2>&1 | tee clocks.log
+          xcrun xcresulttool get test-results summary --path clocks.xcresult > clocks-summary.json
+    artifacts:
+      - clocks.log
+      - build-for-testing.log
+      - clocks-summary.json
+      - clocks.xcresult
+
