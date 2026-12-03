@@ -30,8 +30,11 @@ struct PendingDialView: View {
        }.scrollBounceBehavior(.basedOnSize)
       }.safeAreaInset(edge: .bottom, spacing: 0) {
             Button { store.cancelPendingDial() } label: {
-                Label("取消呼叫", systemImage: "phone.down.fill").font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 60).foregroundStyle(.white).background(p.negative, in: Capsule())
+                VStack(spacing: 8) {
+                    Image(systemName: "phone.down.fill").font(.system(size: 28)).foregroundStyle(.white)
+                        .frame(width: 76, height: 76).nativeCallSurface(tint: p.negative)
+                    Text("取消呼叫").font(.subheadline).foregroundStyle(p.text)
+                }.frame(maxWidth: .infinity)
             }.disabled(pending.cancellationRequested).accessibilityIdentifier("dial.cancelPending")
                 .padding(.horizontal, 24).padding(.vertical, 12).background(p.background)
       }

@@ -133,33 +133,35 @@ struct LoginView: View {
     @State private var totp = ""
     @State private var rememberDevice = false
     var body: some View {
-        CloudPage(title: "AirSIM") {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    Image(systemName: "phone.connection.fill").font(.system(size: 23, weight: .regular)).foregroundStyle(p.tint)
-                        .frame(width: 48, height: 48).background(p.card, in: RoundedRectangle(cornerRadius: 14))
-                    Text("你的电话，随身连接").font(.title2.weight(.semibold))
-                }
-                Text("通过私人云端，使用你的号码通话和收发短信").font(.subheadline).foregroundStyle(p.subtle)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-            CloudSectionHeading(title: "登录账号", detail: "由私人服务端提供")
-            CloudCard {
+        NativeSettingsPage(title: "AirSIM") {
+            Section {
+                VStack(spacing: 16) {
+                    Image(systemName: "phone.fill").font(.system(size: 32)).foregroundStyle(.white)
+                        .frame(width: 72, height: 72).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18))
+                        .accessibilityHidden(true)
+                    Text("登录 AirSIM").font(.title2.weight(.semibold))
+                    Text("通过已授权的网关，使用你的号码通话和收发短信")
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.vertical, 24)
+            }.listRowBackground(Color.clear)
+            Section {
                 loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
-                Divider().overlay(p.separator)
-                SecureField("密码", text: $password, prompt: Text("密码").foregroundColor(p.subtle)).textContentType(.password).frame(minHeight: 52).accessibilityIdentifier("login.password")
-                Divider().overlay(p.separator)
-                TextField("六位验证器代码", text: $totp, prompt: Text("六位验证器代码").foregroundColor(p.subtle)).keyboardType(.numberPad).textContentType(.oneTimeCode).frame(minHeight: 52).accessibilityIdentifier("login.totp")
+                SecureField("密码", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
+                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
             }
-            Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).frame(minHeight: 44)
-                .accessibilityIdentifier("login.rememberDevice")
-            Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
-                .font(.footnote).foregroundStyle(p.subtle)
-            NavigationLink("连接与账号帮助") { HelpView() }.font(.subheadline).frame(maxWidth: .infinity)
-        }.safeAreaInset(edge: .bottom, spacing: 0) {
-            Button("登录") {
+            Section {
+                Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
+            } footer: {
+                Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
+            }
+            Section { NavigationLink("连接与账号帮助") { HelpView() } }
+        }.navigationBarTitleDisplayMode(.large).safeAreaInset(edge: .bottom, spacing: 0) {
+            Button {
                 Task { await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
-            }.buttonStyle(PrimaryCloudButton()).disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
-                .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(p.background)
+            } label: { Text("登录").frame(maxWidth: .infinity, minHeight: 32) }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
+                .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         }
     }
     private func loginField(_ title: String, text: Binding<String>) -> some View {

@@ -1,4 +1,4 @@
-# iOS 27 原生界面校准（200125）
+# iOS 27 原生界面校准（200126）
 
 ## 对照结论
 
@@ -38,3 +38,27 @@ Codemagic 使用稳定 Xcode 27.2。若预创建列表没有 iPhone 16 Pro Max�
 - Codemagic，Xcode 27.2 环境与运行时：https://docs.codemagic.io/specs-macos/xcode-27-2/
 
 以上为设计和实现依据；是否达到视觉目标仍需核对新运行时截图，不以编译成功代替视觉验收。
+
+## 扩展至全部页面（200126）
+
+独立查阅 Apple iOS 27 用户指南与官方图片，不仅以用户拨号截图作为参照。
+
+| AirSIM 界面 | 采用的系统页面模式 | 已实现的对应关系 |
+| --- | --- | --- |
+| 我的 | 设置主列表、Apple 账户入口 | 整行账号入口，圆形身份图标，原生分组、设置图标与说明层级；保留所有功能菜单 |
+| 账号、安全、设备、会话 | Apple 账户及登录设备列表 | 居中身份头部，系统数据行，独立危险操作分组，真实权限与状态 |
+| 外观 | 系统外观选择 | 浅色/深色预览和勾选，独立“自动”开关；手选外观时关闭自动 |
+| 短信列表/会话 | 信息列表与 SMS 会话 | 联系人入口、真实线路菜单、紧凑绿/灰气泡、时间分组、圆角输入框；不伪造已读回执或附件能力 |
+| 通讯录 | 联系人列表与详情 | 字母索引、无竞争的尾部控件，姓名/号码/呼叫/信息；保持 AirSIM 路由 |
+| 登录 | 系统账号登录表单 | 账号、密码、验证器字段，原生开关与底部确认按钮 |
+| 同传/质量/录音 | 系统分组表单及媒体列表 | 原生 Section、Toggle、数据行、播放/分享/删除；实际录音与通话算法不被界面改动替换 |
+| 权限/帮助/关于 | 系统设置二三级页面 | 说明放入页脚，使用真实授权状态与系统导航返回 |
+
+额外资料：
+- 设置（iOS 27）：https://support.apple.com/en-mide/guide/iphone/iph079e1fe9d/27/ios/27
+- Apple 账户设备列表：https://support.apple.com/en-us/102649
+- 信息与短信会话（iOS 27）：https://support.apple.com/en-gb/guide/iphone/iph82fb73ba3/27/ios/27
+- 联系人卡片（iOS 27）：https://support.apple.com/guide/iphone/add-your-contact-info-iph18b749db1/27/ios/27
+- Apple 列表规范：https://developer.apple.com/design/human-interface-guidelines/lists-and-tables
+
+原生没有 AirSIM“我的”的直接对应页，采用“设置 → Apple 账户”的交互模式组合，内容依然是 AirSIM 自身的功能，不添加不存在的 Apple 服务。

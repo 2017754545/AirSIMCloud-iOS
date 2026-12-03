@@ -11,19 +11,18 @@ struct AccountSecurityView: View {
     var body: some View {
         NativeSettingsPage(title: "账号与安全") {
             Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "person").font(.system(size: 22)).foregroundStyle(p.tint).frame(width: 52, height: 52).background(p.tint.opacity(0.12), in: Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.profile?.displayName.isEmpty == false ? model.profile!.displayName : store.credentials?.session.principalId ?? "").font(.system(size: 17, weight: .semibold))
-                        Text(store.credentials?.session.accountId ?? "").font(.caption).foregroundStyle(p.subtle)
-                    }
-                    Spacer()
-                }.padding(.vertical, 16)
-            }
+                VStack(spacing: 12) {
+                    Image(systemName: "person.crop.circle.fill").font(.system(size: 80, weight: .ultraLight))
+                        .symbolRenderingMode(.hierarchical).foregroundStyle(.gray).accessibilityHidden(true)
+                    Text(model.profile?.name ?? store.credentials?.session.principalId ?? "")
+                        .font(.title).multilineTextAlignment(.center)
+                    Text(store.credentials?.session.accountId ?? "").font(.subheadline).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity).padding(.vertical, 16)
+            }.listRowBackground(Color.clear)
             Section("安全") {
                 NavigationLink { ChangePasswordView(store: store) } label: { CloudRow(title: "修改密码", symbol: "lock", disclosure: false) }
 
-                CloudRow(title: "角色", symbol: "person.badge.key", value: model.profile?.role.label ?? "尚未确认", disclosure: false)
+                NativeValueRow(title: "角色", value: model.profile?.role.label ?? "尚未确认")
 
                 NavigationLink { SessionDetailView(store: store) } label: { CloudRow(title: "此设备会话", symbol: "iphone", disclosure: false) }
 
@@ -36,7 +35,10 @@ struct AccountSecurityView: View {
                     }
                 }
             }
-            Button("退出登录", role: .destructive) { confirm = true }.buttonStyle(.borderless).disabled(store.busy)
+            Section {
+                Button("退出登录", role: .destructive) { confirm = true }
+                    .frame(maxWidth: .infinity).buttonStyle(.borderless).disabled(store.busy)
+            }
         }.navigationBarTitleDisplayMode(.inline)
             .task { await model.loadProfile(store) }
             .modifier(AccountFeedback(model: model, store: store))
@@ -64,7 +66,7 @@ struct MembersView: View {
                 if model.members.isEmpty { CloudRow(title: model.loading ? "正在读取成员" : "暂无成员资料", symbol: "person.2", disclosure: false) }
                 ForEach(model.members) { member in
                     NavigationLink { MemberDetailView(store: store, member: member) } label: {
-                        CloudRow(title: member.name, symbol: "person", value: "\(member.role.label) · \(member.status.label)", disclosure: false)
+                        NativeValueRow(title: member.name, value: "\(member.role.label) · \(member.status.label)")
                     }
                 }
             }
@@ -111,7 +113,7 @@ struct MemberDetailView: View {
     var body: some View {
         NativeSettingsPage(title: member.name) {
             Section {
-                CloudRow(title: "成员 ID", symbol: "person", value: member.id, disclosure: false)
+                NativeValueRow(title: "成员 ID", value: member.id)
                 Picker("成员权限", selection: $role) { ForEach(AccountRole.allCases) { Text($0.label).tag($0) } }.frame(minHeight: 52)
 
                 Picker("账号状态", selection: $status) { ForEach(MemberStatus.allCases) { Text($0.label).tag($0) } }.frame(minHeight: 52)
@@ -140,7 +142,7 @@ struct ChangePasswordView: View {
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "修改密码") {
-            Section { CloudRow(title: "验证方式", symbol: "lock.shield", value: "密码与验证器", disclosure: false) }
+            Section { NativeValueRow(title: "验证方式", value: "密码与验证器") }
             Button("重新验证身份") { model.needsReauthentication = true }.buttonStyle(.borderless)
             SecureField("新密码（至少 12 位）", text: $password, prompt: Text("新密码（至少 12 位）").foregroundColor(p.subtle))
                 .textContentType(.newPassword).accessibilityIdentifier("password.new")
@@ -194,11 +196,11 @@ struct AccountSessionRecordView: View {
     var body: some View {
         NativeSettingsPage(title: "登录会话") {
             Section {
-                CloudRow(title: "设备", symbol: "iphone", value: session.name, disclosure: false)
-                CloudRow(title: "成员", symbol: "person", value: session.principalId, disclosure: false)
-                CloudRow(title: "状态", symbol: "lock.shield", value: session.valid(at: Date().timeIntervalSince1970 * 1000) ? "有效" : "已失效", disclosure: false)
-                CloudRow(title: "最近活跃", symbol: "clock", value: cloudDate(session.lastSeenAt), disclosure: false)
-                CloudRow(title: "到期时间", symbol: "calendar", value: cloudDate(session.absoluteExpiresAt), disclosure: false)
+                NativeValueRow(title: "设备", value: session.name)
+                NativeValueRow(title: "成员", value: session.principalId)
+                NativeValueRow(title: "状态", value: session.valid(at: Date().timeIntervalSince1970 * 1000) ? "有效" : "已失效")
+                NativeValueRow(title: "最近活跃", value: cloudDate(session.lastSeenAt))
+                NativeValueRow(title: "到期时间", value: cloudDate(session.absoluteExpiresAt))
             }
             if session.revokedAt == nil {
                 Button(session.current ? "退出此设备" : "撤销该会话", role: .destructive) { confirm = true }.buttonStyle(.borderless).disabled(model.busy)

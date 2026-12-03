@@ -226,3 +226,32 @@ extension View {
     func nativeTabBehavior() -> some View { modifier(NativeTabBehavior()) }
     func nativeSectionIndex(_ label: String) -> some View { modifier(NativeSectionIndex(label: label)) }
 }
+
+// Settings navigation uses the same icon tile and label hierarchy as iOS Settings.
+struct NativeSettingsLabel: View {
+    let title: String
+    let symbol: String
+    var value: String = ""
+    var color: Color = .blue
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium))
+                .foregroundStyle(.white).frame(width: 28, height: 28)
+                .background(color, in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityHidden(true)
+            Text(title).foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            if !value.isEmpty { Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(2) }
+        }.frame(minHeight: 32)
+    }
+}
+struct NativeValueRow: View {
+    let title: String
+    let value: String
+    var body: some View {
+        LabeledContent(title) {
+            Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }.padding(.vertical, 2)
+    }
+}

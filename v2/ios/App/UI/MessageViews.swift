@@ -56,6 +56,7 @@ struct MessageThreadView: View {
     }
     @State private var text = ""
     @State private var expandedMessage: SMSDTO?
+    @State private var showingContact = false
     @State private var atLatest = true
     @State private var hasNewMessages = false
     @FocusState private var composerFocused: Bool
@@ -65,18 +66,16 @@ struct MessageThreadView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 6) {
                     ForEach(Array(threadMessages.enumerated()), id: \.element.id) { index, item in
-                        if index == 0 || !Calendar.current.isDate(
-                            Date(timeIntervalSince1970: item.occurredAt / 1000),
-                            inSameDayAs: Date(timeIntervalSince1970: threadMessages[index - 1].occurredAt / 1000)) {
-                            Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.year().month().day())
+                        if index == 0 || item.occurredAt - threadMessages[index - 1].occurredAt > 300000 {
+                            Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.month().day().hour().minute())
                                 .font(.caption).foregroundStyle(p.subtle).padding(.vertical, 8)
                         }
                         messageBubble(item).id(item.id)
                     }
                     Color.clear.frame(height: 1).id("thread.bottom")
-                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+                }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(initialMessageID == nil ? .bottom : .top, for: .initialOffset)
@@ -115,37 +114,61 @@ struct MessageThreadView: View {
                         .accessibilityIdentifier("thread.newMessages")
                 }
             }
-            .background(p.background).foregroundStyle(p.text)
+            .background(p.card).foregroundStyle(p.text)
             .navigationTitle(store.displayName(message.peer)).navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
-                    .font(.caption).foregroundStyle(p.subtle).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.vertical, 10).background(p.background)
+            .toolbar(.hidden, for: .tabBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Button { showingContact = true } label: {
+                        VStack(spacing: 2) {
+                            CloudAvatar(name: store.displayName(message.peer), size: 32)
+                            HStack(spacing: 3) {
+                                Text(store.displayName(message.peer)).font(.caption.weight(.semibold)).lineLimit(1)
+                                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                            }.foregroundStyle(.primary)
+                        }
+                    }.accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
+                        NavigationLink("设备与 SIM 信息") { GatewayDetailView(store: store, gatewayID: message.gatewayId) }
+                    } label: { Image(systemName: "simcard") }.accessibilityLabel("短信线路")
+                }
+            }
+            .sheet(isPresented: $showingContact) {
+                NavigationStack {
+                    ContactDetailView(store: store, contact: LocalContact(id: message.threadId,
+                        name: store.displayName(message.peer), numbers: [message.peer]))
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showingContact = false } } }
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .sheet(item: $expandedMessage) { message in MessageBodySheet(text: message.body) }
         }
     }
     private func messageBubble(_ item: SMSDTO) -> some View {
-        VStack(alignment: item.direction == "outgoing" ? .trailing : .leading, spacing: 4) {
-            HStack {
-                if item.direction == "outgoing" { Spacer(minLength: 40) }
-                Text(item.body).font(.body).foregroundStyle(p.text).padding(16)
-                    .background(item.direction == "outgoing" ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
-                    .contextMenu {
-                        Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
-                        Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
-                    }
-                if item.direction == "incoming" { Spacer(minLength: 40) }
-            }
-            Text(Date(timeIntervalSince1970: item.occurredAt / 1000), format: .dateTime.hour().minute())
-                .font(.caption2).foregroundStyle(p.subtle).padding(.horizontal, 6)
+        let outgoing = item.direction == "outgoing"
+        return HStack {
+            if outgoing { Spacer(minLength: 56) }
+            Text(item.body).font(.body).foregroundStyle(outgoing ? .white : p.text)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(outgoing ? Color(uiColor: .systemGreen) : p.input,
+                    in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: outgoing ? 20 : 5,
+                        bottomTrailingRadius: outgoing ? 5 : 20, topTrailingRadius: 20))
+                .contextMenu {
+                    Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
+                    Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
+                }
+            if !outgoing { Spacer(minLength: 56) }
         }
     }
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            TextField("短信", text: $text, axis: .vertical).lineLimit(1...5).focused($composerFocused).padding(12).background(p.input, in: RoundedRectangle(cornerRadius: 20))
+            TextField("短信", text: $text, axis: .vertical).lineLimit(1...5).focused($composerFocused).padding(.horizontal, 14).padding(.vertical, 10)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 22))
+                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(p.separator, lineWidth: 1))
             Button {
                 guard let route = store.smsLines.first(where: { $0.gateway.id == message.gatewayId && $0.line.id == message.actualLineId }) else {
                     store.errorMessage = "原短信线路已不可用，请在新短信页面选择线路"; return
@@ -154,7 +177,7 @@ struct MessageThreadView: View {
                 Task { if await store.sendSMS(draft), text == draft.text { text = "" } }
             } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(minWidth: 44, minHeight: 44) }
             .disabled(text.isEmpty || store.busy).accessibilityLabel("发送短信")
-        }.padding(.horizontal, 16).padding(.vertical, 12).background(p.background).overlay(alignment: .top) { Rectangle().fill(p.separator).frame(height: 0.5) }
+        }.padding(.horizontal, 16).padding(.vertical, 8).background(.bar)
     }
 }
 struct MessageBodySheet: View {
@@ -167,10 +190,7 @@ struct MessageBodySheet: View {
                 Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("sms.fullBody")
             }.navigationBarTitleDisplayMode(.inline)
-                .safeAreaInset(edge: .bottom) {
-                    Button("完成") { dismiss() }.buttonStyle(PrimaryCloudButton())
-                        .padding(.horizontal, 20).padding(.vertical, 12).background(p.background)
-                }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

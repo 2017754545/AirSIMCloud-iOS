@@ -9,13 +9,21 @@ final class ThemeSmokeTests: XCTestCase {
         for _ in 0..<6 { if entry.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(entry.isHittable); entry.tap()
         for retired in ["ocean", "forest", "rose"] { XCTAssertFalse(app.buttons["theme.\(retired)"].exists) }
-        for mode in ["dark", "light", "system"] {
+        for mode in ["dark", "light"] {
             let choice = app.buttons["theme.\(mode)"]
             XCTAssertTrue(choice.isHittable); choice.tap()
             XCTAssertEqual(choice.value as? String, "已选择")
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "appearance-picker-\(mode)"; shot.lifetime = .keepAlways; add(shot)
         }
+        let automatic = app.switches["theme.system"]
+        XCTAssertTrue(automatic.isHittable); automatic.tap()
+        XCTAssertEqual(automatic.value as? String, "1")
+        app.buttons["theme.dark"].tap()
+        XCTAssertEqual(automatic.value as? String, "0")
+        automatic.tap()
+        let systemShot = XCTAttachment(screenshot: app.screenshot())
+        systemShot.name = "appearance-picker-system"; systemShot.lifetime = .keepAlways; add(systemShot)
     }
     @MainActor func testDialWithoutDefaultChoosesBeforePreparingCall() {
         let app = XCUIApplication()
