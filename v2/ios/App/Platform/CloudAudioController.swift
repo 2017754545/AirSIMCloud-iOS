@@ -331,7 +331,8 @@ struct CallIOProgress {
     private func transmit(_ outgoing: Data, version: UUID) async -> Bool {
         guard !Task.isCancelled, revision == version else { return false }
         do {
-            try await transport.send(outgoing)
+            // A mute applied during congestion also covers previously queued microphone frames.
+            try await transport.send(muted ? Data(repeating: 0, count: 320) : outgoing)
             guard revision == version else { return false }
             quality.sent(); return true
         } catch {

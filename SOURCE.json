@@ -1,5 +1,5 @@
 {
-  "source_revision": "54f869bfd6cd28fac0d8a8be574a6a78ee85343c",
+  "source_revision": "c599a552028ce3ed95618ea7dda727f233d5c342",
   "build": "200124",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -10,7 +10,7 @@
     "v2/ios/App/CloudStore.swift": "921c8051a88c77607771d38d5c5bea8b5de4dc63ba7a47d7fd677d8c28adebcb",
     "v2/ios/App/Network/AccountModels.swift": "98c5f04e4ddc825151b5ce726a8bd358147ad5dd2722d78dbc0cd377dc121a93",
     "v2/ios/App/Network/CloudAPI.swift": "f761a0e5b1907f25a26a5176b07adfd01015ce9f457e4b11a673af78f25c70ff",
-    "v2/ios/App/Platform/CloudAudioController.swift": "af27a518df84df8b7cef6ec86fb6db73f498ac7351fbb0bddbd5e74f71270128",
+    "v2/ios/App/Platform/CloudAudioController.swift": "613169d4a2adc73be9abb0ae42654085215cb1e70e897c8a55ba69c7ab2862d9",
     "v2/ios/App/Platform/CloudCallKit.swift": "18c40b3e5ef7af1ea4a199db482400a55702f217dbf2fd9f3e314fa5f6be9446",
     "v2/ios/App/Platform/CloudCallRecording.swift": "891fa9de9e251acf53cab7651d96a6ec681d61fc2301e5169f2935a0de08efd0",
     "v2/ios/App/Platform/CloudEventChannel.swift": "39c2b60280be9b439765fd8d33f7ea8647c8c42a6dfdc0e63aa8a23779951072",
