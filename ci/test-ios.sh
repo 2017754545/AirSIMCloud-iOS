@@ -42,7 +42,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   *) echo 'Unknown validation scope'; exit 2 ;;
 esac
 if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "phone" ]; then
-  TEST_SELECTION+=(-only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
+  TEST_SELECTION+=(-only-testing:AirSIMCloudV2UITests/LaunchPermissionsTests -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConnectionCheckAlwaysShowsItsResult -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossSixThemes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable)

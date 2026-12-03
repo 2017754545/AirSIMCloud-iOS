@@ -18,6 +18,7 @@ struct AccountProfile: Decodable, Sendable {
     let accountId, principalId: String
     let role: AccountRole
     let displayName, sessionId: String
+    var name: String { displayName.isEmpty ? principalId : displayName }
 }
 struct AccountMember: Decodable, Identifiable, Sendable {
     var id: String { principalId }

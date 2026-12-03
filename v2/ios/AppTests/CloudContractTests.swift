@@ -2,6 +2,18 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class CloudContractTests: XCTestCase {
+    func testGatewayNameAndCarrierLabelsUseReportedMetadata() throws {
+        let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let bytes = Data(#"{"gateway_id":"g","kind":"android","online":true,"capabilities":[],"lines":[],"display_name":"我的小米","last_seen_at":1234}"#.utf8)
+        let gateway = try decoder.decode(GatewayDTO.self, from: bytes)
+        XCTAssertEqual(gateway.name, "我的小米")
+        XCTAssertEqual(gateway.lastSeenAt, 1234)
+        let older = Data(#"{"gateway_id":"g","kind":"u30air","online":true,"capabilities":[],"lines":[]}"#.utf8)
+        XCTAssertEqual(try decoder.decode(GatewayDTO.self, from: older).name, "U30 Air")
+        for (raw, expected) in [("CMCC", "中国移动"), ("China Unicom", "中国联通"), ("CTCC", "中国电信"), ("46015", "中国广电"), ("境外运营商", "境外运营商")] {
+            XCTAssertEqual(CarrierNames.chinese(raw), expected)
+        }
+    }
     func testCloudEventContractDecodesSMSWithoutCallFieldsAndKeepsCursor() throws {
         let json = #"{"events":[{"event_id":"sms-101","gateway_id":"gateway-a","event":"sms.received","sequence":101,"payload":{"delivery_id":"delivery-1","actual_line_id":"sim-2"}}],"next_after":101}"#
         let decoder = JSONDecoder()

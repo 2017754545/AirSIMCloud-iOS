@@ -47,7 +47,12 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var online: Bool
     var capabilities: [String]
     var lines: [LineDTO]
-    var name: String { kind == "u30air" ? "U30 Air" : "Android 网关" }
+    var displayName: String? = nil
+    var lastSeenAt: Double? = nil
+    var name: String {
+        let value = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty ? (kind == "u30air" ? "U30 Air" : "Android 网关") : value
+    }
 }
 struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: String { lineId }
@@ -59,6 +64,21 @@ struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
     var callCapable: Bool
     var smsCapable: Bool
     var caption: String { displayNumber.isEmpty ? displayLabel : displayNumber }
+    var numberText: String { displayNumber.isEmpty ? "号码未上报" : displayNumber }
+    var carrierName: String { CarrierNames.chinese(carrierLabel) }
+}
+
+enum CarrierNames {
+    static func chinese(_ name: String) -> String {
+        let key = name.uppercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
+        switch key {
+        case "CMCC", "CHINAMOBILE", "46000", "46002", "46004", "46007", "46008", "46013": return "中国移动"
+        case "CUCC", "CHINAUNICOM", "UNICOM", "46001", "46006", "46009", "46010": return "中国联通"
+        case "CTCC", "CHINATELECOM", "TELECOM", "46003", "46005", "46011", "46012": return "中国电信"
+        case "CBN", "CHINABROADNET", "CHINABROADCASTINGNETWORK", "46015": return "中国广电"
+        default: return name
+        }
+    }
 }
 struct CallDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: String { "\(gatewayId)/\(callId)/\(generation)/\(actualLineId)" }

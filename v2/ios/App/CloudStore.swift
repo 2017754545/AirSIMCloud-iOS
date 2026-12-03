@@ -13,7 +13,7 @@ struct SMSDraft: Identifiable, Sendable {
     let peer, text, gatewayId, lineId, routeLabel, loginId: String
     let owner: SessionOwner
 }
-struct LocalContact: Identifiable, Hashable {
+struct LocalContact: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let numbers: [String]
@@ -53,6 +53,8 @@ struct PendingDial: Identifiable {
         await AVAudioApplication.requestRecordPermission()
     }
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
+    var loadingContacts = false
+    var contactMessage: String?
     let api: CloudAPI
     let audio: CloudAudioController
     let callKit = CloudRuntime.shared.callKit
@@ -428,17 +430,33 @@ struct PendingDial: Identifiable {
         }
     }
     func loadContacts() async {
+        guard !loadingContacts else { return }
+        loadingContacts = true
+        defer { loadingContacts = false }
         do {
             let contactStore = CNContactStore()
-            guard try await contactStore.requestAccess(for: .contacts) else {
-                contactPermission = CNContactStore.authorizationStatus(for: .contacts); return
+            if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
+                _ = try await contactStore.requestAccess(for: .contacts)
             }
-            let keys = [CNContactIdentifierKey, CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
-            let fetched = try contactStore.unifiedContacts(matching: CNContact.predicateForContactsInContainer(withIdentifier: contactStore.defaultContainerIdentifier()), keysToFetch: keys)
-            contacts = fetched.map { LocalContact(id: $0.identifier, name: ($0.familyName + $0.givenName).isEmpty ? "未命名联系人" : $0.familyName + $0.givenName,
-                numbers: $0.phoneNumbers.map { $0.value.stringValue }) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             contactPermission = CNContactStore.authorizationStatus(for: .contacts)
-        } catch { errorMessage = "读取通讯录失败，请在系统设置检查权限" }
+            guard contactPermission == .authorized || contactPermission == .limited else {
+                contacts = []; contactMessage = "请在系统设置中允许访问通讯录"; return
+            }
+            contacts = try await Task.detached {
+                let keys = [CNContactIdentifierKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+                    + [CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]
+                let request = CNContactFetchRequest(keysToFetch: keys)
+                request.unifyResults = true
+                var fetched: [LocalContact] = []
+                try CNContactStore().enumerateContacts(with: request) { contact, _ in
+                    let name = CNContactFormatter.string(from: contact, style: .fullName) ?? "未命名联系人"
+                    fetched.append(LocalContact(id: contact.identifier, name: name,
+                        numbers: Array(Set(contact.phoneNumbers.map { $0.value.stringValue })).sorted()))
+                }
+                return fetched.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            }.value
+            contactMessage = contactPermission == .limited ? "当前仅允许访问部分联系人，可添加更多联系人或在系统设置改为完全访问" : nil
+        } catch { contactMessage = "读取通讯录失败，请重试或在系统设置检查权限" }
     }
     @discardableResult
     func synchronizeEvents(eventId: String? = nil) async -> CallDTO? {

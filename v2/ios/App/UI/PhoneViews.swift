@@ -98,8 +98,8 @@ struct LinePickerView: View {
                         CloudRow(title: route.gateway.name, symbol: "iphone", value: route.gateway.online ? "在线" : "离线", disclosure: false)
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(route.line.caption).font(.headline)
-                                Text("SIM \(route.line.slotIndex + 1) · \(route.line.carrierLabel)").font(.caption).foregroundStyle(p.subtle)
+                                Text(route.line.numberText).font(.headline)
+                                Text("SIM \(route.line.slotIndex + 1) · \(route.line.carrierName)").font(.caption).foregroundStyle(p.subtle)
                             }
                             Spacer()
                             if selection?.id == route.id { Image(systemName: "checkmark").foregroundStyle(p.tint) }

@@ -2,6 +2,19 @@ import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
+    @MainActor func testConnectionCheckAlwaysShowsItsResult() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "connection"
+        app.launch()
+        let check = app.buttons["connection.check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 10)); check.tap()
+        let result = app.descendants(matching: .any)["connection.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertTrue(result.label.contains("检查失败"))
+        XCTAssertTrue(check.isEnabled)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "connection-check-feedback"; shot.lifetime = .keepAlways; add(shot)
+    }
     @MainActor func testDialShowsPreparationWithoutWaitingForGateway() throws {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"

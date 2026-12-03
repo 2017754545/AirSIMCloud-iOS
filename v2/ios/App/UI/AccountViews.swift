@@ -1,11 +1,13 @@
 import SwiftUI
 import Contacts
+import ContactsUI
 import UserNotifications
 import AVFAudio
 import Speech
 
 struct AccountView: View {
     @Bindable var store: CloudStore
+    @State private var account = AccountManager()
     @Environment(\.palette) private var p
     var body: some View {
         CloudPage(title: "") {
@@ -14,9 +16,9 @@ struct AccountView: View {
                 Image(systemName: "person").font(.title2).foregroundStyle(p.tint)
                     .frame(width: 48, height: 48).background(p.card, in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(store.credentials?.session.principalId ?? "").font(.title3.weight(.semibold))
+                    Text(account.profile?.name ?? store.credentials?.session.principalId ?? "").font(.title3.weight(.semibold))
                         .lineLimit(1).accessibilityIdentifier("account.name")
-                    Text(store.credentials?.session.accountId ?? "").font(.subheadline)
+                    Text(account.profile?.role.label ?? "当前登录成员").font(.subheadline)
                         .foregroundStyle(p.subtle).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -72,7 +74,7 @@ struct AccountView: View {
                     CloudRow(title: "关于", symbol: "info.circle")
                 }
             }
-        }.toolbar(.hidden, for: .navigationBar)
+        }.toolbar(.hidden, for: .navigationBar).task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
 struct AppearanceView: View {
@@ -123,16 +125,18 @@ struct GatewayDetailView: View {
     @Bindable var store: CloudStore
     let gatewayID: String
     var body: some View {
-        CloudPage(title: "网络与 SIM 信息") {
+        CloudPage(title: "设备与 SIM 信息") {
             if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
                 CloudCard {
                     CloudRow(title: "设备", symbol: "iphone", value: gateway.name, disclosure: false)
                     CloudRow(title: "云端状态", symbol: "cloud", value: gateway.online ? "在线" : "离线", disclosure: false)
+                    CloudRow(title: "设备类型", symbol: "network", value: gateway.kind == "u30air" ? "U30 Air" : "Android 网关", disclosure: false)
+                    CloudRow(title: "最近上报", symbol: "clock", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报", disclosure: false)
                 }
                 ForEach(gateway.lines) { line in
                     CloudCard {
-                        CloudRow(title: "SIM \(line.slotIndex + 1)", symbol: "simcard", value: line.caption, disclosure: false)
-                        CloudRow(title: "运营商", symbol: "antenna.radiowaves.left.and.right", value: line.carrierLabel, disclosure: false)
+                        CloudRow(title: "SIM \(line.slotIndex + 1)", symbol: "simcard", value: line.numberText, disclosure: false)
+                        CloudRow(title: "运营商", symbol: "antenna.radiowaves.left.and.right", value: line.carrierName.isEmpty ? "运营商未上报" : line.carrierName, disclosure: false)
                         CloudRow(title: "电话", symbol: "phone", value: line.callCapable ? "可用" : "不可用", disclosure: false)
                         CloudRow(title: "短信", symbol: "message", value: line.smsCapable ? "可用" : "不可用", disclosure: false)
                     }
@@ -161,13 +165,41 @@ struct SessionDetailView: View {
 }
 struct ConnectionView: View {
     @Bindable var store: CloudStore
+    @Environment(\.palette) private var p
+    @State private var checking = false
+    @State private var checkedAt: Date?
+    @State private var result: String?
+    @State private var elapsed: Double?
+    @State private var succeeded = false
     var body: some View {
         CloudPage(title: "检查云端连接") {
             CloudCard {
-                CloudRow(title: "安全连接", symbol: "lock.shield", value: "HTTPS", disclosure: false)
+                CloudRow(title: "云端地址", symbol: "cloud", value: "airsim.bg5ipl.top", disclosure: false)
+                CloudRow(title: "传输加密", symbol: "lock.shield", value: "HTTPS", disclosure: false)
                 CloudRow(title: "最近同步", symbol: "clock", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步", disclosure: false)
             }
-            Button("检查连接") { Task { await store.refresh() } }.buttonStyle(PrimaryCloudButton())
+            Button {
+                checking = true; result = nil; elapsed = nil
+                Task {
+                    let start = Date()
+                    succeeded = await store.refresh()
+                    elapsed = Date().timeIntervalSince(start) * 1000; checkedAt = Date()
+                    result = succeeded ? "连接正常，设备、通话和短信已同步" : "检查失败，请检查网络连接后重试"
+                    checking = false
+                }
+            } label: {
+                HStack { if checking { ProgressView().tint(.white) }; Text(checking ? "正在检查连接…" : "检查连接") }
+            }.buttonStyle(PrimaryCloudButton()).disabled(checking).accessibilityIdentifier("connection.check")
+            if let result {
+                Label(result, systemImage: succeeded ? "checkmark.circle" : "exclamationmark.circle")
+                    .foregroundStyle(succeeded ? p.positive : p.negative).accessibilityIdentifier("connection.result")
+                CloudCard {
+                    CloudRow(title: "检查时间", symbol: "clock", value: checkedAt.map { $0.formatted(date: .omitted, time: .standard) } ?? "", disclosure: false)
+                    CloudRow(title: "同步耗时", symbol: "arrow.left.arrow.right", value: elapsed.map { String(format: "%.0f ms", $0) } ?? "", disclosure: false)
+                    CloudRow(title: "在线网关", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) / \(store.gateways.count)", disclosure: false)
+                    CloudRow(title: "可用线路", symbol: "simcard", value: "\(store.callLines.count) 条电话 · \(store.smsLines.count) 条短信", disclosure: false)
+                }
+            }
         }.navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -256,10 +288,22 @@ struct NotificationSettingsView: View {
 struct ContactsView: View {
     @Bindable var store: CloudStore
     @State private var query = ""
+    @State private var manageAccess = false
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         CloudPage(title: "通讯录") {
             CloudSearchField(title: "搜索姓名或号码", text: $query)
-            if store.contacts.isEmpty {
+            Text("已读取 \(store.contacts.count) 位联系人").font(.subheadline)
+            if let message = store.contactMessage { Text(message).font(.footnote) }
+            if store.contactPermission == .limited {
+                Button("添加可访问的联系人") { manageAccess = true }.buttonStyle(PrimaryCloudButton())
+            }
+            if store.contactPermission == .denied || store.contactPermission == .restricted || store.contactPermission == .limited {
+                Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            }
+            if store.loadingContacts { ProgressView("正在读取通讯录…") }
+            if store.contacts.isEmpty && !store.loadingContacts {
                 EmptyCloudView(title: "通讯录", message: "允许访问后，可在本机匹配来电姓名并选择号码", symbol: "person.crop.rectangle.stack")
                 Button("读取通讯录") { Task { await store.loadContacts() } }.buttonStyle(PrimaryCloudButton())
             }
@@ -275,7 +319,10 @@ struct ContactsView: View {
                     }
                 }
             }
-        }
+        }.task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }
+            .refreshable { await store.loadContacts() }
+            .onChange(of: phase) { _, value in if value == .active && !store.previewMode { Task { await store.loadContacts() } } }
+            .contactAccessPicker(isPresented: $manageAccess) { _ in Task { await store.loadContacts() } }
     }
 }
 struct ContactDetailView: View {
@@ -289,6 +336,9 @@ struct ContactDetailView: View {
                 Text("选择号码，前往拨号页确认设备与 SIM").font(.subheadline)
             }.frame(maxWidth: .infinity).padding(.vertical, 24)
             CloudSectionHeading(title: "电话号码")
+            if contact.numbers.isEmpty {
+                Text("此联系人没有电话号码").font(.subheadline)
+            }
             ForEach(contact.numbers, id: \.self) { number in
                 Button { store.dialedNumber = number.filter { "+0123456789*#".contains($0) }; store.tab = 1 } label: { CloudCard { CloudRow(title: number, symbol: "phone") } }
             }
