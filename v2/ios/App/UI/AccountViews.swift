@@ -76,11 +76,9 @@ struct AppearanceView: View {
                     appearanceChoice(.light)
                     appearanceChoice(.dark)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
-                LabeledContent("自动") {
-                    Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
-                        set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))
-                        .labelsHidden().fixedSize().accessibilityIdentifier("theme.system")
-                }
+                Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
+                    set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))
+                    .accessibilityIdentifier("theme.system")
             } footer: { Text("自动时跟随 iPhone 的系统外观切换浅色与深色。字号、对比度和透明度遵循系统设置。") }
         }.navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
     }

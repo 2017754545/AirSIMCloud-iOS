@@ -17,11 +17,11 @@ final class ThemeSmokeTests: XCTestCase {
             shot.name = "appearance-picker-\(mode)"; shot.lifetime = .keepAlways; add(shot)
         }
         let automatic = app.switches["theme.system"]
-        XCTAssertTrue(automatic.isHittable); automatic.tap()
+        XCTAssertTrue(automatic.isHittable); tapSwitchControl(automatic)
         XCTAssertEqual(automatic.value as? String, "1")
         app.buttons["theme.dark"].tap()
         XCTAssertEqual(automatic.value as? String, "0")
-        automatic.tap()
+        tapSwitchControl(automatic)
         let systemShot = XCTAttachment(screenshot: app.screenshot())
         systemShot.name = "appearance-picker-system"; systemShot.lifetime = .keepAlways; add(systemShot)
     }
@@ -122,6 +122,15 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertEqual(app.textFields["sms.recipient"].value as? String, "13800000000")
         XCTAssertFalse(app.staticTexts["dial.pending"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "ios27-contact-message"; shot.lifetime = .keepAlways; add(shot)
+    }
+    @MainActor private func tapSwitchControl(_ toggle: XCUIElement) {
+        // SwiftUI exposes a full-row switch wrapper on iOS 27. Its activation
+        // point is the row label; the nested UISwitch is the real touch target.
+        let control = toggle.descendants(matching: .switch).firstMatch
+        if control.exists {
+            XCTAssertTrue(control.isHittable)
+            control.tap()
+        } else { toggle.tap() }
     }
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {
@@ -463,9 +472,9 @@ final class ThemeSmokeTests: XCTestCase {
             let remembered = app.switches["login.rememberDevice"]
             XCTAssertTrue(remembered.exists)
             XCTAssertEqual(remembered.value as? String, "0")
-            remembered.tap()
+            tapSwitchControl(remembered)
             XCTAssertEqual(remembered.value as? String, "1")
-            remembered.tap()
+            tapSwitchControl(remembered)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "login-\(theme)"
             screenshot.lifetime = .keepAlways

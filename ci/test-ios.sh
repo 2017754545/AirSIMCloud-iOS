@@ -40,6 +40,9 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPrimaryPagesAcrossAppearanceModes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
+  switches) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes) ;;
   native) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPrimaryPagesAcrossAppearanceModes

@@ -150,10 +150,7 @@ struct LoginView: View {
                 TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
             }
             Section {
-                LabeledContent("在此 iPhone 保持登录") {
-                    Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).labelsHidden().fixedSize()
-                        .accessibilityIdentifier("login.rememberDevice")
-                }
+                Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
             } footer: {
                 Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
             }
