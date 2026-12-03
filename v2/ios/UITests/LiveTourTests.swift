@@ -35,7 +35,7 @@ final class LiveTourTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
         app.launch()
-        XCTAssertTrue(app.staticTexts["home.title"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["home.title"].waitForExistence(timeout: 15))
         marker("main-start")
         pause(1.2)
 

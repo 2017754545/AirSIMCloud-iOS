@@ -55,7 +55,7 @@
     "v2/ios/App/Platform/CloudLaunchPermissions.swift": "7a806dea2d4d6de4edbc3f32c51687f97707868c9c1b248518690704c14f76d9",
     "v2/ios/UITests/LaunchPermissionsTests.swift": "e2897a9e00df1f68f6e0d6782db7d3b6f0482b209276c6df2bf13ad9134fec7d",
     "v2/ios/UITests/ShowcaseCaptureTests.swift": "0097cddc3ffe578d23105571d90a22a899854dbaecf2eacc3d792c8a2e95c029",
-    "v2/ios/UITests/LiveTourTests.swift": "f34774543ac1bcfd37441d15a17afae50c5a41626a050f4505c4900ab74ac009"
+    "v2/ios/UITests/LiveTourTests.swift": "7a5afc0380faf507b4c8bc849003e74ac65c380feca848eadccd1b6c5994fe8c"
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
   "showcase_only": true,
