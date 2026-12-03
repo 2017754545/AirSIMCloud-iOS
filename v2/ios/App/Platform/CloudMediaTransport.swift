@@ -48,6 +48,7 @@ actor CloudMediaTransport {
     init(api: CloudAPI) { self.api = api }
 
     func start(call: CallDTO, auth: SessionCredentials, early: Bool,
+               ready: @escaping @MainActor @Sendable () -> Void = {},
                receive: @escaping @MainActor @Sendable (Data) -> Void,
                failed: @escaping @MainActor @Sendable (String) -> Void) async throws {
         let auth = try await api.credentials(for: auth)
@@ -109,7 +110,11 @@ actor CloudMediaTransport {
             let session = URLSession(configuration: config, delegate: CloudRedirectPolicy(), delegateQueue: nil)
             let ws = session.webSocketTask(with: request)
             ws.maximumMessageSize = MediaFrameCipher.frameBytes
-            network = session; socket = ws; ws.resume()
+            network = session; socket = ws
+            await ready()
+            try Task.checkCancellation()
+            guard isCurrent(id) else { throw CancellationError() }
+            ws.resume()
             receiver = Task { [weak self] in
                 do {
                     while !Task.isCancelled {
@@ -120,8 +125,11 @@ actor CloudMediaTransport {
                     }
                 } catch {
                     guard let self, await self.isCurrent(id), !Task.isCancelled else { return }
-                    await self.stop(leaseID: id)
-                    await failed("音频连接已中断，请检查云端与网关状态")
+                    let detail = ws.closeCode.rawValue
+                    let message = error is CloudMediaError || error is MediaCipherError
+                        ? "下行音频校验失败" : (detail > 0 ? "媒体连接关闭（\(detail)）" : "音频网络连接中断")
+                    await failed(message)
+                    if await self.isCurrent(id) { await self.stop(leaseID: id) }
                 }
             }
             expiry = Task { [weak self] in

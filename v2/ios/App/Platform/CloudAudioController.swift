@@ -165,7 +165,13 @@ struct CallIOProgress {
     private var speechTask: Task<Void, Never>?
     private var probing: Task<Void, Never>?
     private var toolsCallID: String?
-    var canUseTools: Bool { running && desiredCall?.state == "active" }
+    private(set) var recordingPending = false
+    var recordingSelected: Bool { recordingPending || recorder.recording }
+    var canUseTools: Bool {
+        desiredCall?.state == "active" && desiredAuth != nil && desiredGateway?.capabilities.contains("media") == true
+    }
+    private var recovery: Task<Void, Never>?
+    private(set) var reconnectAttempts = 0
     var outputName: String { AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? "尚未启用" }
     private let device = PCMDevice()
     private let transport: CloudMediaTransport
@@ -231,10 +237,10 @@ struct CallIOProgress {
         interrupted = false; foregroundAudio = true; refreshProximity(); reconcile()
     }
     func update(call: CallDTO?, auth: SessionCredentials?, gateway: GatewayDTO?) {
-        if toolsCallID != call?.id {
+        if toolsCallID != call?.id || desiredAuth?.owner != auth?.owner || desiredAuth?.session.sessionId != auth?.session.sessionId {
             stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = call?.id
         }
-        if call?.state != "active" { stopTools() }
+        if call?.state != "active" || auth == nil || gateway?.capabilities.contains("media") != true { stopTools() }
         desiredCall = call; desiredAuth = auth; desiredGateway = gateway
         refreshProximity()
         reconcile()
@@ -250,7 +256,7 @@ struct CallIOProgress {
             do { try enableForegroundAudio() } catch { status = "系统未恢复通话音频" }
             return
         }
-        current = "retry"; reconcile()
+        reconnectAttempts = 0; reconcile(force: true)
     }
     func setMuted(_ value: Bool) {
         muted = value
@@ -264,7 +270,16 @@ struct CallIOProgress {
             refreshProximity()
         } catch { status = "无法切换音频输出，请检查蓝牙或耳机连接" }
     }
-    func startRecording() { if canUseTools { recorder.start() } }
+    func startRecording() {
+        guard canUseTools, !recordingSelected else { return }
+        recorder.message = nil
+        if running { recorder.start() } else { recordingPending = true }
+    }
+    func stopRecording() { recordingPending = false; recorder.stop() }
+    private func record(_ pcm: Data, remote: Bool) {
+        if recordingPending { recordingPending = false; recorder.start() }
+        recorder.append(pcm, remote: remote)
+    }
     func startInterpretation() async {
         guard canUseTools else { return }
         await interpreter.start()
@@ -278,7 +293,7 @@ struct CallIOProgress {
         speech?.stopSpeaking(at: .immediate); localSpeech?.stopSpeaking(at: .immediate); speechFrames = []
     }
     func speak(_ text: String, toRemote: Bool) {
-        guard canUseTools, !muted || !toRemote else { return }
+        guard running, canUseTools, !muted || !toRemote else { return }
         let utterance = AVSpeechUtterance(string: String(text.prefix(300)))
         utterance.voice = AVSpeechSynthesisVoice(language: toRemote ? "en-US" : "zh-CN")
         if !toRemote {
@@ -298,21 +313,46 @@ struct CallIOProgress {
         }
     }
     private func stopTools() {
-        recorder.stop(); stopInterpretation(); probing?.cancel(); probing = nil
+        stopRecording(); stopInterpretation(); probing?.cancel(); probing = nil
     }
     private func transmit(_ pcm: Data, version: UUID, microphone: Bool) async -> Bool {
         guard !Task.isCancelled, revision == version else { return false }
         let outgoing = muted ? Data(repeating: 0, count: 320) : (speechFrames.isEmpty ? pcm : speechFrames.removeFirst())
-        if microphone && !muted && localSpeech?.isSpeaking != true { interpreter.append(pcm, remote: false) }
-        recorder.append(outgoing, remote: false)
         do {
             try await transport.send(outgoing)
             guard revision == version else { return false }
+            if microphone && !muted && localSpeech?.isSpeaking != true { interpreter.append(pcm, remote: false) }
+            if microphone || !speechFrames.isEmpty || outgoing.contains(where: { $0 != 0 }) { record(outgoing, remote: false) }
             quality.sent(); return true
         } catch {
             guard revision == version else { return false }
-            monitoring?.cancel(); device.stop(); running = false; stopTools(); status = "音频发送已停止，请检查网关连接"
-            await transport.stop(); return false
+            mediaFailed("音频发送中断", version: version); return false
+        }
+    }
+    private func mediaFailed(_ reason: String, version: UUID) {
+        guard revision == version, !current.isEmpty else { return }
+        revision = UUID()
+        let epoch = revision
+        sender?.cancel(); monitoring?.cancel(); probing?.cancel(); cancelSpeech()
+        device.stop(); running = false
+        let previous = transition
+        previous?.cancel()
+        transition = Task { [weak self] in
+            await previous?.value
+            guard let self, self.revision == epoch else { return }
+            await self.transport.stop()
+        }
+        guard reconnectAttempts < 6 else {
+            status = "\(reason)，自动重连未成功，可手动重试"
+            return
+        }
+        let delay = min(8, 1 << reconnectAttempts)
+        reconnectAttempts += 1
+        status = "\(reason)，\(delay) 秒后自动重连（第 \(reconnectAttempts) 次）"
+        recovery = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self, self.revision == epoch else { return }
+            self.reconcile(force: true)
         }
     }
     private func monitorHardware(capture: Bool, version: UUID) {
@@ -320,6 +360,8 @@ struct CallIOProgress {
             var progress = CallIOProgress(now: ProcessInfo.processInfo.systemUptime)
             var inputBase: UInt64 = 0, outputBase: UInt64 = 0
             var lastReceived = 0
+            var lastPacket = ProcessInfo.processInfo.systemUptime
+            let connectedAt = lastPacket
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
                 guard let self, self.revision == version else { return }
@@ -329,6 +371,13 @@ struct CallIOProgress {
                 self.renderedFrames = (outputBase + UInt64(rendered)) / 160
                 self.inputPeak = self.device.inputPeak; self.outputPeak = self.device.outputPeak
                 let received = self.quality.receivedFrames
+                if received != lastReceived {
+                    lastPacket = now
+                    if now - connectedAt > 12 { self.reconnectAttempts = 0 }
+                } else if self.desiredCall?.state == "active" && now - lastPacket > 10 {
+                    self.mediaFailed("网关下行音频超时", version: version)
+                    return
+                }
                 let stalled = progress.stalled(now: now, capture: capture, received: received != lastReceived,
                                               captured: captured, rendered: rendered)
                 lastReceived = received
@@ -349,7 +398,7 @@ struct CallIOProgress {
         }
     }
 
-    private func reconcile() {
+    private func reconcile(force: Bool = false) {
         let call = desiredCall, auth = desiredAuth, gateway = desiredGateway
         let phase = CallAudioPhase(callState: call?.state ?? "")
         let early = phase == .early
@@ -358,7 +407,9 @@ struct CallIOProgress {
         let supported = gateway?.capabilities.contains("media") == true && (!early || gateway?.capabilities.contains("early_media") == true)
         let wanted = live && allowed && supported && auth != nil && call != nil
         let key = wanted ? "\(auth!.session.sessionId)/\(call!.id)/\(early ? "early" : "active")" : ""
-        guard key != current else { return }
+        guard force || key != current else { return }
+        recovery?.cancel(); recovery = nil
+        if key != current { reconnectAttempts = 0 }
         current = key; revision = UUID()
         let version = revision
         monitoring?.cancel(); monitoring = nil
@@ -366,7 +417,8 @@ struct CallIOProgress {
         localIssue = nil; hardwareMode = "待启用"; hardwareRestarts = 0
         inputPeak = 0; outputPeak = 0
         quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0
-        stopTools()
+        probing?.cancel(); probing = nil; cancelSpeech()
+        if !canUseTools { stopTools() }
         let previous = transition
         previous?.cancel()
         transition = Task { [weak self] in
@@ -385,17 +437,19 @@ struct CallIOProgress {
             do {
                 self.status = "正在连接通话音频"
                 let capture = phase?.capturesMicrophone == true && AVAudioApplication.shared.recordPermission == .granted
-                self.device.start(capture: capture, voice: true)
-                self.hardwareMode = self.device.mode
-                try await self.transport.start(call: call, auth: auth, early: early, receive: { [weak self] pcm in
+                try await self.transport.start(call: call, auth: auth, early: early, ready: { [weak self] in
+                    guard let self, self.revision == version else { return }
+                    self.device.start(capture: capture, voice: true)
+                    self.hardwareMode = self.device.mode
+                }, receive: { [weak self] pcm in
                     guard let self, self.revision == version else { return }
                     let played = self.device.play(pcm)
                     self.quality.receive(at: Date().timeIntervalSince1970, played: played)
-                    self.recorder.append(pcm, remote: true); self.interpreter.append(pcm, remote: true); self.running = true
+                    self.record(pcm, remote: true); self.interpreter.append(pcm, remote: true); self.running = true
                     self.status = early ? "接通前仅收听" : (capture ? "通话媒体已连接" : "麦克风未授权，可收听或输入文字发声")
                 }, failed: { [weak self] message in
                     guard let self, self.revision == version else { return }
-                    self.monitoring?.cancel(); self.device.stop(); self.sender?.cancel(); self.running = false; self.stopTools(); self.status = message
+                    self.mediaFailed(message, version: version)
                 })
                 guard !Task.isCancelled, self.revision == version else { self.device.stop(); await self.transport.stop(); return }
                 if !early && !capture { self.status = "麦克风未授权，可收听或输入文字发声" }
@@ -418,10 +472,13 @@ struct CallIOProgress {
                         return
                     }
                     guard capture else { return }
+                    let clock = ContinuousClock()
                     while !Task.isCancelled {
                         guard let self, self.revision == version else { return }
                         if let pcm = self.device.nextInput() {
+                            let next = clock.now.advanced(by: .milliseconds(20))
                             guard await self.transmit(pcm, version: version, microphone: true) else { return }
+                            do { try await clock.sleep(until: next) } catch { return }
                         } else {
                             do { try await Task.sleep(for: .milliseconds(10)) } catch { return }
                         }
@@ -430,8 +487,7 @@ struct CallIOProgress {
             } catch {
                 guard self.revision == version else { return }
                 self.device.stop(); self.running = false
-                self.stopTools()
-                if !Task.isCancelled { self.status = error.localizedDescription }
+                if !Task.isCancelled { self.mediaFailed(error.localizedDescription, version: version) }
             }
         }
     }

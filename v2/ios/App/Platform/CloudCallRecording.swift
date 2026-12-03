@@ -54,6 +54,7 @@ struct CallRecording: Identifiable {
         else { if uplink.count < 8 { uplink.append(data) } }
     }
     private func writeFrame() {
+        guard !uplink.isEmpty || !downlink.isEmpty else { return }
         guard let file, let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8_000, channels: 2, interleaved: false),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160), let channels = buffer.floatChannelData else { return }
         for channel in 0..<2 {

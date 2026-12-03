@@ -189,6 +189,30 @@ import Synchronization
     func testAuthoritativeExactLeaseAbsenceAllowsRecoveryAfterRejectedStart() async throws {
         try await checkLeaseAbsence(status: 409, code: "media_lease_unavailable", permitsNextStart: true)
     }
+    func testFailedMediaRetriesSameCallAndHangupCancelsRecovery() async throws {
+        let run = UUID().uuidString, scenario = MediaRecoveryScenario()
+        SessionStubProtocol.install(run) { scenario.reply($0) }
+        defer { SessionStubProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        let auth = credential("retry")
+        try coordinator.restore(auth)
+        let audio = CloudAudioController(api: CloudAPI(coordinator: coordinator,
+            configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
+        let call = CallDTO(gatewayId: "gateway-a", callId: "same-call", generation: 7, actualLineId: "sim-2",
+            state: "active", peer: "", startedAt: now)
+        let gateway = GatewayDTO(gatewayId: "gateway-a", kind: "android", online: true, capabilities: ["media"], lines: [])
+        audio.setSystemAudio(true)
+        audio.update(call: call, auth: auth, gateway: gateway)
+        audio.startRecording()
+        let retried = await eventually { scenario.starts >= 2 && audio.reconnectAttempts == 2 }
+        XCTAssertTrue(retried)
+        XCTAssertTrue(audio.recordingPending)
+        XCTAssertTrue(scenario.stops.allSatisfy { $0.call == call.callId && $0.generation == 7 && $0.line == "sim-2" })
+        audio.endCall()
+        try await Task.sleep(for: .milliseconds(2200))
+        XCTAssertEqual(scenario.starts, 2)
+        XCTAssertFalse(audio.recordingSelected)
+    }
     func testAmbiguousOrUnrelatedErrorsKeepTheSameCleanupOperation() async throws {
         try await checkLeaseAbsence(status: 503, code: "media_lease_unavailable", permitsNextStart: false)
         try await checkLeaseAbsence(status: 409, code: "another_conflict", permitsNextStart: false)

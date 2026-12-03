@@ -7,6 +7,7 @@ struct InterpretationView: View {
     @State private var text = ""
     var body: some View {
         CloudPage(title: "同声传译") {
+            if !audio.running { Label(audio.status, systemImage: "waveform").font(.footnote).foregroundStyle(p.secondary) }
             CloudCard {
                 Toggle(isOn: Binding(get: { audio.interpreter.enabled }, set: { enabled in
                     if enabled { Task { await audio.startInterpretation() } } else { audio.stopInterpretation() }

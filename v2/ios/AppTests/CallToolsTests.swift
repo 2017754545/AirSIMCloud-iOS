@@ -114,7 +114,7 @@ final class CallToolsTests: XCTestCase {
         let recording = try XCTUnwrap(recorder.recordings.first)
         let file = try AVAudioFile(forReading: recording.url)
         XCTAssertEqual(file.processingFormat.channelCount, 2)
-        XCTAssertGreaterThan(recording.duration, 0)
+        XCTAssertEqual(recording.duration, 0.02, accuracy: 0.001, "An empty media queue must not manufacture recorded audio")
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 160))
         try file.read(into: buffer)
         let channels = try XCTUnwrap(buffer.floatChannelData)
@@ -131,5 +131,29 @@ final class CallToolsTests: XCTestCase {
         XCTAssertFalse(audio.recorder.recording)
         audio.endCall()
         XCTAssertFalse(audio.interpreter.enabled)
+    }
+    @MainActor func testToolsCanBeArmedBeforeFirstPacketAndDoNotFollowAnotherCall() {
+        let audio = CloudAudioController(api: CloudAPI())
+        let auth = SessionCredentials(accessToken: "fixture", session: .init(sessionId: "s", accountId: "a",
+            principalId: "p", deviceId: "d", absoluteExpiresAt: Date().timeIntervalSince1970 * 1000 + 60_000))
+        let gateway = GatewayDTO(gatewayId: "g", kind: "u30air", online: true, capabilities: ["media"], lines: [])
+        var call = CallDTO(gatewayId: "g", callId: "call", generation: 1, actualLineId: "sim-1", state: "active", peer: "", startedAt: 0)
+        audio.update(call: call, auth: auth, gateway: gateway)
+        XCTAssertTrue(audio.canUseTools)
+        audio.startRecording()
+        XCTAssertTrue(audio.recordingPending)
+        XCTAssertFalse(audio.recorder.recording)
+        audio.update(call: call, auth: auth, gateway: gateway)
+        XCTAssertTrue(audio.recordingSelected)
+        audio.stopRecording()
+        XCTAssertFalse(audio.recordingSelected)
+        audio.startRecording()
+        call.generation += 1
+        audio.update(call: call, auth: auth, gateway: gateway)
+        XCTAssertFalse(audio.recordingSelected)
+        call.state = "held"
+        audio.update(call: call, auth: auth, gateway: gateway)
+        XCTAssertFalse(audio.canUseTools)
+        audio.endCall()
     }
 }

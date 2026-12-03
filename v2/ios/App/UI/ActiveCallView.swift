@@ -100,8 +100,11 @@ struct ActiveCallView: View {
                         if store.audio.recorder.recording, let started = store.audio.recorder.startedAt {
                             HStack(spacing: 8) {
                                 Circle().fill(p.negative).frame(width: 6, height: 6)
-                                Text("正在录音"); Text(started, style: .timer).monospacedDigit()
+                                if store.audio.running { Text("正在录音"); Text(started, style: .timer).monospacedDigit() }
+                                else { Text("录音等待音频恢复") }
                             }.font(.subheadline).foregroundStyle(p.negative)
+                        } else if store.audio.recordingPending {
+                            Text("录音已就绪，等待通话音频").font(.subheadline).foregroundStyle(p.secondary)
                         }
                         if store.audio.interpreter.enabled {
                             Label("中英同传已开启", systemImage: "character.bubble").font(.subheadline).foregroundStyle(p.tint)
@@ -114,8 +117,8 @@ struct ActiveCallView: View {
                     if call.state != "incoming" {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 20) {
                             callAction("同声传译", symbol: "character.bubble", selected: store.audio.interpreter.enabled, enabled: store.audio.canUseTools) { sheet = .interpretation }
-                            callAction(store.audio.recorder.recording ? "停止录音" : "录音", symbol: store.audio.recorder.recording ? "stop.circle" : "record.circle", selected: store.audio.recorder.recording, enabled: store.audio.canUseTools) {
-                                if store.audio.recorder.recording { store.audio.recorder.stop() } else { confirmRecording = true }
+                            callAction(store.audio.recordingSelected ? "停止录音" : "录音", symbol: store.audio.recordingSelected ? "stop.circle" : "record.circle", selected: store.audio.recordingSelected, enabled: store.audio.canUseTools) {
+                                if store.audio.recordingSelected { store.audio.stopRecording() } else { confirmRecording = true }
                             }
                             callAction("通话质量", symbol: "waveform.path.ecg") { sheet = .quality }
                             callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted, enabled: call.state == "active") { store.audio.toggleMute() }
