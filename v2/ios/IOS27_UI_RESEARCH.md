@@ -1,4 +1,4 @@
-# iOS 27 原生界面校准（200127）
+# iOS 27 原生界面校准（200128）
 
 ## 对照结论
 
@@ -39,7 +39,7 @@ Codemagic 使用 Xcode 27；当前验证镜像为 27.0，保留 27+ 运行时要
 
 以上为设计和实现依据；是否达到视觉目标仍需核对新运行时截图，不以编译成功代替视觉验收。
 
-## 扩展至全部页面（200127）
+## 扩展至全部页面（200128）
 
 独立查阅 Apple iOS 27 用户指南与官方图片，不仅以用户拨号截图作为参照。
 
@@ -62,3 +62,11 @@ Codemagic 使用 Xcode 27；当前验证镜像为 27.0，保留 27+ 运行时要
 - Apple 列表规范：https://developer.apple.com/design/human-interface-guidelines/lists-and-tables
 
 原生没有 AirSIM“我的”的直接对应页，采用“设置 → Apple 账户”的交互模式组合，内容依然是 AirSIM 自身的功能，不添加不存在的 Apple 服务。
+
+## 原生通话控制区（200128）
+
+另行核对 Apple 的通话及实时翻译截图：通话计时与姓名靠上，底部两排圆形控制，挂断位于控制区中央，键盘在当前页面切换。AirSIM 保留扬声器、静音、键盘和挂断；通话质量替代本应用不支持的 FaceTime，同传和录音遵循原生“更多”入口。同传开启后在通话页显示双方原文与译文。辅助功能大字号时控制可滚动，挂断仍固定可达。
+
+- 通话控制：https://support.apple.com/en-by/guide/iphone/iph3c9951d7/27/ios/27
+- 通话翻译：https://support.apple.com/guide/iphone/see-translations-during-phone-calls-ly3pl0v38sek/27/ios/27
+- 外观：https://support.apple.com/guide/iphone/adjust-iphone-display-and-text-settings-iphd6804774e/27/ios/27

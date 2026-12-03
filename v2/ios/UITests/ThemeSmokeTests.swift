@@ -50,7 +50,7 @@ final class ThemeSmokeTests: XCTestCase {
         for digit in ["1", "0", "#", "*"] { app.buttons["key.\(digit)"].tap() }
         XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-dtmf-input"; shot.lifetime = .keepAlways; add(shot)
-        app.buttons["完成"].tap(); app.buttons["键盘"].tap()
+        app.buttons["call.hideKeypad"].tap(); app.buttons["键盘"].tap()
         XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
     }
     @MainActor func testNativeContactsNavigateToDialConfirmation() {
@@ -389,7 +389,13 @@ final class ThemeSmokeTests: XCTestCase {
                 let image = XCTAttachment(screenshot: app.screenshot())
                 image.name = "\(page)-\(theme)"; image.lifetime = .keepAlways; add(image)
                 if page == "call" {
-                    for title in ["同声传译", "录音", "通话质量", "静音", "键盘", "扬声器"] { XCTAssertTrue(app.buttons[title].exists) }
+                    for title in ["更多", "通话质量", "静音", "键盘", "扬声器", "挂断"] { XCTAssertTrue(app.buttons[title].exists) }
+                    app.buttons["更多"].tap()
+                    XCTAssertTrue(app.buttons["录音"].exists)
+                    XCTAssertTrue(app.buttons["同声传译"].exists)
+                    app.buttons["同声传译"].tap()
+                    XCTAssertTrue(app.navigationBars["同声传译"].waitForExistence(timeout: 5))
+                    app.buttons["完成"].tap()
                     app.buttons["通话质量"].tap()
                     XCTAssertTrue(app.navigationBars["通话质量"].waitForExistence(timeout: 5))
                 }

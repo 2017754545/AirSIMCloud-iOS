@@ -3,7 +3,7 @@ import SwiftUI
 import AVFAudio
 
 private enum CallSheet: String, Identifiable {
-    case interpretation, quality, keypad, recordings
+    case interpretation, quality, recordings
     var id: String { rawValue }
 }
 
@@ -48,6 +48,7 @@ struct ActiveCallView: View {
     @Environment(\.palette) private var p
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sheet: CallSheet?
+    @State private var keypadVisible = false
     @State private var confirmRecording = false
     @State private var controlling = false
     @State private var dtmfInput = ""
@@ -70,81 +71,83 @@ struct ActiveCallView: View {
     }
     var body: some View {
         GeometryReader { geometry in
-            let avatarSize = min(112.0, max(88.0, geometry.size.width * 0.26))
             ScrollView {
                 VStack(spacing: 24) {
-                    HStack {
-                        Label("AirSIM 通话", systemImage: "waveform").font(.subheadline)
-                        Spacer()
-                        Menu {
-                            Button("通话录音", systemImage: "waveform") { sheet = .recordings }
-                            Button("通话质量", systemImage: "waveform.path.ecg") { sheet = .quality }
-                        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }.accessibilityLabel("更多通话选项")
-                    }.foregroundStyle(p.secondary)
-                    Spacer(minLength: 8)
-                    VStack(spacing: 16) {
-                        Image(systemName: "person").font(.system(size: 36, weight: .light)).foregroundStyle(p.secondary)
-                            .frame(width: avatarSize, height: avatarSize).background(p.card, in: Circle()).accessibilityHidden(true)
+                    Label("AirSIM 通话", systemImage: "phone.connection").font(.caption).foregroundStyle(p.subtle)
+                        .padding(.top, 8)
+                    if keypadVisible {
+                        Spacer(minLength: 16)
+                        Text(dtmfInput.isEmpty ? " " : dtmfInput)
+                            .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                            .lineLimit(2).minimumScaleFactor(0.4).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, minHeight: 80).accessibilityIdentifier("call.dtmfInput")
+                        PhoneKeypad(allowsPlus: false, keySize: min(88, max(64, geometry.size.width / 5)), onKey: sendDigit)
+                        Text(dtmfStatus.isEmpty ? "输入按键以操作语音菜单" : dtmfStatus)
+                            .font(.footnote).foregroundStyle(p.subtle)
+                        Spacer(minLength: 16)
+                    } else {
                         VStack(spacing: 8) {
-                            Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center).textSelection(.enabled)
-                            if store.displayName(call.peer) != call.peer { Text(call.peer).font(.title3).foregroundStyle(p.subtle) }
-                        }
-                        HStack(spacing: 8) {
-                            Circle().fill(call.state == "active" ? p.positive : p.tint).frame(width: 6, height: 6)
-                            Text(stateLabel)
                             if call.state == "active", let since = call.activeAt {
-                                Text(Date(timeIntervalSince1970: since / 1000), style: .timer).monospacedDigit()
-                            }
-                        }.font(.subheadline).foregroundStyle(p.tint).accessibilityIdentifier("call.state")
-                        Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId)).font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
-                    }
-                    VStack(spacing: 8) {
-                        if early {
-                            Label(store.audio.running ? "正在播放接通前语音" : "等待接通前语音", systemImage: "ear")
-                                .font(.subheadline).foregroundStyle(p.secondary).accessibilityIdentifier("call.earlyMedia")
-                        }
-                        if store.audio.recorder.recording, let started = store.audio.recorder.startedAt {
-                            HStack(spacing: 8) {
-                                Circle().fill(p.negative).frame(width: 6, height: 6)
-                                if store.audio.running { Text("正在录音"); Text(started, style: .timer).monospacedDigit() }
-                                else { Text("录音等待音频恢复") }
-                            }.font(.subheadline).foregroundStyle(p.negative)
-                        } else if store.audio.recordingPending {
-                            Text("录音已就绪，等待通话音频").font(.subheadline).foregroundStyle(p.secondary)
-                        }
+                                Text(Date(timeIntervalSince1970: since / 1000), style: .timer)
+                                    .font(.title2.weight(.medium)).monospacedDigit().foregroundStyle(p.secondary)
+                            } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary) }
+                            Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold))
+                                .multilineTextAlignment(.center).textSelection(.enabled)
+                            if store.displayName(call.peer) != call.peer { Text(call.peer).font(.title3).foregroundStyle(p.subtle) }
+                            Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                                .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
+                        }.padding(.top, 28).accessibilityIdentifier("call.state")
+                        Spacer(minLength: 24)
                         if store.audio.interpreter.enabled {
-                            Label("中英同传已开启", systemImage: "character.bubble").font(.subheadline).foregroundStyle(p.tint)
+                            transcript(title: "对方", source: store.audio.interpreter.remoteText,
+                                translation: store.audio.interpreter.remoteTranslation, outgoing: false)
+                            transcript(title: "我方", source: store.audio.interpreter.localText,
+                                translation: store.audio.interpreter.localTranslation, outgoing: true)
                         }
-                        if let message = store.callInterfaceMessage { Text(message).font(.caption).foregroundStyle(p.secondary) }
-                        Text(store.audio.status).font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
-                        if let message = store.audio.recorder.message { Text(message).font(.caption).foregroundStyle(p.secondary) }
-                    }.frame(minHeight: 40)
-                    Spacer(minLength: 8)
-                    if call.state != "incoming" {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 20) {
-                            callAction("同声传译", symbol: "character.bubble", selected: store.audio.interpreter.enabled, enabled: store.audio.canUseTools) { sheet = .interpretation }
-                            callAction(store.audio.recordingSelected ? "停止录音" : "录音", symbol: store.audio.recordingSelected ? "stop.circle" : "record.circle", selected: store.audio.recordingSelected, enabled: store.audio.canUseTools) {
-                                if store.audio.recordingSelected { store.audio.stopRecording() } else { confirmRecording = true }
+                        VStack(spacing: 8) {
+                            if early {
+                                Label(store.audio.running ? "正在播放接通前语音" : "等待接通前语音", systemImage: "ear")
+                                    .font(.subheadline).foregroundStyle(p.secondary).accessibilityIdentifier("call.earlyMedia")
                             }
-                            callAction("通话质量", symbol: "waveform.path.ecg") { sheet = .quality }
-                            callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted, enabled: call.state == "active") { store.audio.toggleMute() }
-                            callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { sheet = .keypad }
-                            callAction(store.audio.speaker ? "扬声器已开" : "扬声器", symbol: "speaker.wave.2", selected: store.audio.speaker, enabled: early || call.state == "active") { store.audio.toggleSpeaker() }
-                        }.nativeCallGroup()
-                        if !store.audio.running && (early || call.state == "active") {
-                            Button("重新连接音频") { store.audio.reconnect() }.font(.subheadline).frame(minHeight: 44)
+                            if store.audio.recorder.recording, let started = store.audio.recorder.startedAt {
+                                HStack(spacing: 8) {
+                                    Circle().fill(p.negative).frame(width: 6, height: 6)
+                                    if store.audio.running { Text("正在录音"); Text(started, style: .timer).monospacedDigit() }
+                                    else { Text("录音等待音频恢复") }
+                                }.font(.subheadline).foregroundStyle(p.negative)
+                            } else if store.audio.recordingPending {
+                                Text("录音已就绪，等待通话音频").font(.subheadline).foregroundStyle(p.secondary)
+                            }
+                            if let message = store.callInterfaceMessage { Text(message).font(.caption).foregroundStyle(p.secondary) }
+                            Text(store.audio.status).font(.footnote).foregroundStyle(p.subtle).multilineTextAlignment(.center)
+                            if let message = store.audio.recorder.message { Text(message).font(.caption).foregroundStyle(p.secondary) }
                         }
+                        Spacer(minLength: 24)
+                        if typeSize.isAccessibilitySize && call.state != "incoming" { callButtons }
                     }
-                }.padding(.horizontal, 24).padding(.vertical, 12).frame(maxWidth: 540).frame(minHeight: max(0, geometry.size.height)).frame(maxWidth: .infinity)
-            }
-        }.clipped().background(p.background).foregroundStyle(p.text)
+                }.padding(.horizontal, 24).padding(.vertical, 12).frame(maxWidth: 540)
+                    .frame(minHeight: max(0, geometry.size.height)).frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize)
+        }.background(p.background).foregroundStyle(p.text)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 20) {
+                Group {
                     if call.state == "incoming" {
-                        callControl("接听", symbol: "phone.fill", color: p.positive, kind: "answer")
-                    }
-                    callControl(call.state == "incoming" ? "拒接" : "挂断", symbol: "phone.down.fill", color: p.negative, kind: call.state == "incoming" ? "reject" : "hangup")
-                }.padding(.horizontal, 48).padding(.vertical, 12).frame(maxWidth: 540).frame(maxWidth: .infinity).background(p.background)
+                        HStack(spacing: 40) {
+                            callControl("拒接", symbol: "phone.down.fill", color: p.negative, kind: "reject")
+                            callControl("接听", symbol: "phone.fill", color: p.positive, kind: "answer")
+                        }
+                    } else if keypadVisible {
+                        HStack {
+                            Color.clear.frame(height: 76).frame(maxWidth: .infinity)
+                            callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
+                            Button("隐藏") { keypadVisible = false }.font(.subheadline)
+                                .frame(maxWidth: .infinity, minHeight: 76).accessibilityIdentifier("call.hideKeypad")
+                        }
+                    } else if typeSize.isAccessibilitySize {
+                        callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
+                    } else { callButtons }
+                }.padding(.horizontal, 32).padding(.vertical, 12)
+                    .frame(maxWidth: 540).frame(maxWidth: .infinity).background(p.background)
             }
             .sheet(item: $sheet) { choice in
                 NavigationStack {
@@ -153,8 +156,6 @@ struct ActiveCallView: View {
                         case .interpretation: InterpretationView(audio: store.audio)
                         case .quality: CallQualityView(audio: store.audio)
                         case .recordings: RecordingsView(store: store)
-                        case .keypad:
-                            CallKeypadView(input: dtmfInput, status: dtmfStatus, onKey: sendDigit)
                         }
                     }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { sheet = nil } } }
                 }.environment(\.palette, p).tint(p.tint).presentationDetents([.large]).presentationDragIndicator(.visible)
@@ -182,26 +183,63 @@ struct ActiveCallView: View {
                 catch { if !Task.isCancelled { store.audio.interpreter.message = "翻译暂不可用，请检查语言资源后重试" } }
             }
     }
-    private func callAction(_ title: String, symbol: String, selected: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Group {
-                if typeSize.isAccessibilitySize {
-                    HStack(spacing: 16) {
-                        Image(systemName: symbol).font(.system(size: 24)).frame(width: 32)
-                        Text(title).font(.body).frame(maxWidth: .infinity, alignment: .leading)
-                    }.padding(16).frame(minHeight: 76)
-                        .background(selected ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(p.separator, lineWidth: 0.5))
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 72, height: 72)
-                            .nativeCallSurface(tint: selected ? p.text : nil)
-                            .foregroundStyle(selected ? p.background : p.text)
-                        Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                    }
+    private var callButtons: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 20) {
+            callAction(store.audio.speaker ? "扬声器已开" : "扬声器", symbol: "speaker.wave.2", selected: store.audio.speaker,
+                enabled: early || call.state == "active") { store.audio.toggleSpeaker() }
+            callAction("通话质量", symbol: "waveform.path.ecg") { sheet = .quality }
+            callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted,
+                enabled: call.state == "active") { store.audio.toggleMute() }
+            Menu {
+                Button("同声传译", systemImage: "character.bubble") { sheet = .interpretation }
+                Button(store.audio.recordingSelected ? "停止录音" : "录音", systemImage: store.audio.recordingSelected ? "stop.circle" : "record.circle") {
+                    if store.audio.recordingSelected { store.audio.stopRecording() } else { confirmRecording = true }
+                }.disabled(!store.audio.canUseTools)
+                Button("通话录音", systemImage: "waveform") { sheet = .recordings }
+                if !store.audio.running && (early || call.state == "active") {
+                    Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                 }
-            }.foregroundStyle(selected ? p.tint : p.secondary).opacity(enabled ? 1 : 0.4)
-        }.buttonStyle(.plain).disabled(!enabled).accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
+            } label: { callActionLabel("更多", symbol: "ellipsis") }.buttonStyle(.plain).accessibilityLabel("更多")
+            if !typeSize.isAccessibilitySize {
+                callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
+            }
+            callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { keypadVisible = true }
+        }.nativeCallGroup()
+    }
+    private func transcript(title: String, source: String, translation: String, outgoing: Bool) -> some View {
+        HStack {
+            if outgoing { Spacer(minLength: 32) }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(.caption).foregroundStyle(p.subtle)
+                Text(source.isEmpty ? "等待语音…" : source).font(.subheadline).foregroundStyle(p.secondary)
+                if !translation.isEmpty {
+                    Divider()
+                    Text(translation).font(.title3).textSelection(.enabled)
+                }
+            }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(p.input.opacity(0.6), in: RoundedRectangle(cornerRadius: 20))
+            if !outgoing { Spacer(minLength: 32) }
+        }
+    }
+    @ViewBuilder private func callActionLabel(_ title: String, symbol: String, selected: Bool = false) -> some View {
+        if typeSize.isAccessibilitySize {
+            HStack(spacing: 16) {
+                Image(systemName: symbol).font(.system(size: 24)).frame(width: 32)
+                Text(title).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(16).frame(minHeight: 76)
+                .background(selected ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
+        } else {
+            VStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 76, height: 76)
+                    .nativeCallSurface(tint: selected ? p.text : nil).foregroundStyle(selected ? p.background : p.text)
+                Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    private func callAction(_ title: String, symbol: String, selected: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) { callActionLabel(title, symbol: symbol, selected: selected) }
+            .foregroundStyle(selected ? p.tint : p.secondary).opacity(enabled ? 1 : 0.4)
+            .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
     }
     private func sendDigit(_ digit: String) {
         guard call.state == "active", dtmfInput.count < 128 else { return }
@@ -227,28 +265,5 @@ struct ActiveCallView: View {
                 Text(title).font(.subheadline).foregroundStyle(p.text)
             }.frame(maxWidth: .infinity)
         }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")
-    }
-}
-
-private struct CallKeypadView: View {
-    @Environment(\.palette) private var p
-    let input: String
-    let status: String
-    let onKey: (String) -> Void
-    var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: 28) {
-                    Text(input.isEmpty ? " " : input)
-                        .font(.system(size: 36, weight: .regular)).monospacedDigit()
-                        .lineLimit(2).minimumScaleFactor(0.4).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, minHeight: 80)
-                        .accessibilityIdentifier("call.dtmfInput")
-                    PhoneKeypad(allowsPlus: false, keySize: min(84, geometry.size.width / 4.8), onKey: onKey)
-                    Text(status.isEmpty ? "输入按键以操作语音菜单" : status)
-                        .font(.footnote).foregroundStyle(p.subtle)
-                }.padding(24).frame(maxWidth: .infinity)
-            }.scrollBounceBehavior(.basedOnSize)
-        }.background(p.background).navigationTitle("键盘").navigationBarTitleDisplayMode(.inline)
     }
 }
