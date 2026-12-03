@@ -40,6 +40,13 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPrimaryPagesAcrossAppearanceModes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
+  native) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPrimaryPagesAcrossAppearanceModes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialWithoutDefaultChoosesBeforePreparingCall
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;

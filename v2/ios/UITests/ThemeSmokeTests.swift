@@ -17,6 +17,45 @@ final class ThemeSmokeTests: XCTestCase {
             shot.name = "appearance-picker-\(mode)"; shot.lifetime = .keepAlways; add(shot)
         }
     }
+    @MainActor func testDialWithoutDefaultChoosesBeforePreparingCall() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "dial-no-default"
+        app.launch()
+        let dial = app.buttons["dial.call"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 10)); XCTAssertTrue(dial.isEnabled)
+        dial.tap()
+        XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+        app.buttons["取消"].tap()
+        XCTAssertEqual(app.staticTexts["dial.number"].label, "13800000000")
+        dial.tap()
+        let route = app.buttons["line.xiaomi/sim-1"]
+        XCTAssertTrue(route.waitForExistence(timeout: 5)); route.tap()
+        XCTAssertTrue(app.staticTexts["dial.pending"].waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-route-confirmed"; shot.lifetime = .keepAlways; add(shot)
+    }
+    @MainActor func testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
+        app.launch()
+        app.buttons["键盘"].tap()
+        for digit in ["1", "0", "#", "*"] { app.buttons["key.\(digit)"].tap() }
+        XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-dtmf-input"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["完成"].tap(); app.buttons["键盘"].tap()
+        XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
+    }
+    @MainActor func testNativeContactsNavigateToDialConfirmation() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        app.launch()
+        app.tabBars.buttons["联系人"].tap()
+        app.buttons["contact.contact"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "13800000000")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["dial.call"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["dial.number"].label, "13800000000")
+        XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+    }
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {
         let app = XCUIApplication()
@@ -247,17 +286,19 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testPrimaryPagesAcrossAppearanceModes() throws {
         for theme in ["system", "light", "dark"] {
-            for page in ["home", "dial", "messages", "account", "lines"] {
+            for page in ["home", "dial", "messages", "account", "lines", "contacts", "contact"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
                 app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
                 app.launch()
-                if page == "lines" {
+                if page == "contacts" || page == "contact" {
+                    XCTAssertTrue(app.staticTexts["张伟"].waitForExistence(timeout: 10))
+                } else if page == "lines" {
                     XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 10))
                 } else {
                     let marker = ["home": "home.title", "dial": "dial.number", "messages": "messages.title", "account": "account.name"][page]!
                     XCTAssertTrue(app.descendants(matching: .any)[marker].waitForExistence(timeout: 10))
-                    for label in ["首页", "拨号", "消息", "我的"] { XCTAssertTrue(app.tabBars.buttons[label].exists) }
+                    for label in ["通话", "联系人", "拨号键盘", "消息", "我的"] { XCTAssertTrue(app.tabBars.buttons[label].exists) }
                 }
                 XCTAssertEqual(app.alerts.count, 0)
                 let image = XCTAttachment(screenshot: app.screenshot())
@@ -329,7 +370,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["账号与安全"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["account.name"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["拨号"].exists)
+        XCTAssertTrue(app.tabBars.buttons["拨号键盘"].exists)
     }
     @MainActor func testLoginAcrossAppearanceModes() throws {
         for theme in ["system", "light", "dark"] {

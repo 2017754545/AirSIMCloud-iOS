@@ -81,8 +81,9 @@ struct CloudTabsView: View {
     @Environment(\.palette) private var p
     var body: some View {
         TabView(selection: $store.tab) {
-            NavigationStack { HomeView(store: store) }.tabItem { Label("首页", systemImage: "house") }.tag(0)
-            NavigationStack { DialView(store: store) }.tabItem { Label("拨号", systemImage: "circle.grid.3x3") }.tag(1)
+            NavigationStack { HomeView(store: store) }.tabItem { Label("通话", systemImage: "clock.fill") }.tag(0)
+            NavigationStack { ContactsView(store: store) }.tabItem { Label("联系人", systemImage: "person.crop.circle.fill") }.tag(4)
+            NavigationStack { DialView(store: store) }.tabItem { Label("拨号键盘", systemImage: "circle.grid.3x3.fill") }.tag(1)
             NavigationStack { MessagesView(store: store) }.tabItem { Label("消息", systemImage: "bubble.left.and.bubble.right") }.tag(2)
             NavigationStack { AccountView(store: store) }.tabItem { Label("我的", systemImage: "person") }.tag(3)
         }.toolbarBackground(p.background, for: .tabBar).toolbarBackground(.visible, for: .tabBar)

@@ -7,42 +7,38 @@ struct MessagesView: View {
     private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var filtered: [SMSDTO] { store.searchMessages(searchTerm) }
     var body: some View {
-        CloudPage(title: "") {
-            HStack {
-                CloudPageHeading(title: "短信", subtitle: "来自你的 SIM 号码").accessibilityIdentifier("messages.title")
-                Spacer()
-                NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil").font(.system(size: 22)).frame(width: 44, height: 44).accessibilityLabel("新短信") }
-            }
-            CloudSearchField(title: "搜索姓名、号码或内容", text: $query)
+        List {
             if filtered.isEmpty {
-                if searchTerm.isEmpty {
-                    EmptyCloudView(title: "还没有短信", message: "收到的新短信会通过云端推送提醒", symbol: "bubble.left.and.bubble.right")
-                    NavigationLink("写新短信") { ComposeSMSView(store: store) }.buttonStyle(PrimaryCloudButton())
-                } else {
-                    EmptyCloudView(title: "没有匹配的短信", message: "试试其他姓名、号码或关键词", symbol: "magnifyingglass")
-                }
-            } else {
-                CloudCard {
-                    ForEach(filtered) { message in
-                        NavigationLink { MessageThreadView(store: store, message: message, initialMessageID: searchTerm.isEmpty ? nil : message.id) } label: {
-                            HStack(spacing: 12) {
-                                CloudAvatar(name: store.displayName(message.peer))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(store.displayName(message.peer)).font(.system(size: 15, weight: .medium)).foregroundStyle(p.text)
-                                    Text(message.body).font(.subheadline).foregroundStyle(p.secondary).lineLimit(2)
-                                    Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId)).font(.caption).foregroundStyle(p.tint).lineLimit(1)
-                                }
-                                Spacer(minLength: 4)
-                                Text(Date(timeIntervalSince1970: message.occurredAt / 1000), format: .dateTime.month().day()).font(.caption).foregroundStyle(p.subtle)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(p.subtle)
-                            }.padding(.vertical, 16)
-                        }.buttonStyle(.plain)
-                        if message.id != filtered.last?.id { Divider().overlay(p.separator).padding(.leading, 60) }
-                    }
-                }
+                EmptyCloudView(title: searchTerm.isEmpty ? "还没有短信" : "没有匹配的短信",
+                    message: searchTerm.isEmpty ? "收到的新短信会通过云端推送提醒" : "试试其他姓名、号码或关键词", symbol: "message")
+                    .listRowSeparator(.hidden)
             }
-        }.toolbar(.hidden, for: .navigationBar)
-            .refreshable { await store.refresh() }
+            ForEach(filtered) { message in
+                NavigationLink { MessageThreadView(store: store, message: message, initialMessageID: searchTerm.isEmpty ? nil : message.id) } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        CloudAvatar(name: store.displayName(message.peer))
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(store.displayName(message.peer)).font(.body.weight(.semibold)).foregroundStyle(p.text)
+                                Spacer(minLength: 4)
+                                Text(Date(timeIntervalSince1970: message.occurredAt / 1000), format: .dateTime.month().day())
+                                    .font(.caption).foregroundStyle(p.subtle)
+                            }
+                            Text(message.body).font(.subheadline).foregroundStyle(p.secondary).lineLimit(2)
+                            Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
+                                .font(.caption2).foregroundStyle(p.subtle).lineLimit(1)
+                        }
+                    }.padding(.vertical, 6)
+                }.listRowBackground(p.card)
+            }
+        }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
+            .navigationTitle("短信").accessibilityIdentifier("messages.title")
+            .searchable(text: $query, prompt: "搜索姓名、号码或内容")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("新短信")
+                }
+            }.refreshable { await store.refresh() }
     }
 }
 private struct ConversationScrollMetrics: Equatable {

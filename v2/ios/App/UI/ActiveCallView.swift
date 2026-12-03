@@ -47,6 +47,9 @@ struct ActiveCallView: View {
     @State private var sheet: CallSheet?
     @State private var confirmRecording = false
     @State private var controlling = false
+    @State private var dtmfInput = ""
+    @State private var dtmfTask: Task<Void, Never>?
+    @State private var dtmfStatus = ""
     @State private var localConfig: TranslationSession.Configuration?
     @State private var remoteConfig: TranslationSession.Configuration?
     private var call: CallDTO { store.calls.first(where: { $0.id == initialCall.id }) ?? initialCall }
@@ -148,10 +151,7 @@ struct ActiveCallView: View {
                         case .quality: CallQualityView(audio: store.audio)
                         case .recordings: RecordingsView(recorder: store.audio.recorder)
                         case .keypad:
-                            CloudPage(title: "通话键盘") {
-                                Text("按键音会发送给对方").font(.subheadline).foregroundStyle(p.subtle)
-                                PhoneKeypad(allowsPlus: false) { digit in Task { _ = await store.controlCall(call, kind: "dtmf", digit: digit) } }
-                            }
+                            CallKeypadView(input: dtmfInput, status: dtmfStatus, onKey: sendDigit)
                         }
                     }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { sheet = nil } } }
                 }.environment(\.palette, p).tint(p.tint).presentationDetents([.large]).presentationDragIndicator(.visible)
@@ -192,13 +192,26 @@ struct ActiveCallView: View {
                 } else {
                     VStack(spacing: 10) {
                         Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 72, height: 72)
-                            .background(selected ? p.text : p.field, in: Circle())
+                            .background(selected ? p.text : p.input, in: Circle())
                             .foregroundStyle(selected ? p.background : p.text)
                         Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }.foregroundStyle(selected ? p.tint : p.secondary).opacity(enabled ? 1 : 0.4)
         }.buttonStyle(.plain).disabled(!enabled).accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
+    }
+    private func sendDigit(_ digit: String) {
+        guard call.state == "active", dtmfInput.count < 128 else { return }
+        dtmfInput += digit
+        dtmfStatus = "正在提交按键"
+        let previous = dtmfTask
+        let target = call
+        dtmfTask = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let accepted = await store.controlCall(target, kind: "dtmf", digit: digit)
+            dtmfStatus = accepted ? "按键请求已提交" : "按键未能提交，请重试"
+        }
     }
     private func callControl(_ title: String, symbol: String, color: Color, kind: String) -> some View {
         Button {
@@ -207,5 +220,28 @@ struct ActiveCallView: View {
         } label: {
             Label(title, systemImage: symbol).font(.headline).frame(maxWidth: .infinity, minHeight: 60).foregroundStyle(.white).background(color, in: Capsule())
         }.buttonStyle(.plain).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")
+    }
+}
+
+private struct CallKeypadView: View {
+    @Environment(\.palette) private var p
+    let input: String
+    let status: String
+    let onKey: (String) -> Void
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 28) {
+                    Text(input.isEmpty ? " " : input)
+                        .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                        .lineLimit(2).minimumScaleFactor(0.4).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                        .accessibilityIdentifier("call.dtmfInput")
+                    PhoneKeypad(allowsPlus: false, keySize: min(84, geometry.size.width / 4.8), onKey: onKey)
+                    Text(status.isEmpty ? "输入按键以操作语音菜单" : status)
+                        .font(.footnote).foregroundStyle(p.subtle)
+                }.padding(24).frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize)
+        }.background(p.background).navigationTitle("键盘").navigationBarTitleDisplayMode(.inline)
     }
 }

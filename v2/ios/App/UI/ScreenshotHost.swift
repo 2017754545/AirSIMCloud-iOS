@@ -35,6 +35,7 @@ struct ScreenshotHost: View {
             }
         }
         switch page {
+        case "dial-no-default": store.selectedCallLine = nil; store.tab = 1
         case "empty-home": store.calls = []
         case "empty-messages": store.messages = []
         case "empty-contacts": store.contacts = []
@@ -45,12 +46,12 @@ struct ScreenshotHost: View {
         case "error": store.errorMessage = "云端连接暂不可用，请检查网络后重试"
         default: break
         }
-        store.tab = ["home": 0, "empty-home": 0, "dial": 1, "delayed-dial": 1, "messages": 2, "messages-history": 2, "empty-messages": 2, "account": 3][page] ?? 0
+        store.tab = ["home": 0, "empty-home": 0, "dial": 1, "delayed-dial": 1, "dial-no-default": 1, "messages": 2, "messages-history": 2, "empty-messages": 2, "account": 3][page] ?? 0
         return store
     }
     var body: some View {
         Group {
-            if page == "error" || page == "delayed-dial" { CloudRootView(store: store) }
+            if page == "error" || page == "delayed-dial" || page == "dial-no-default" { CloudRootView(store: store) }
             else if page == "lines" { NavigationStack { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } }
             else if page == "call" || page == "early" {
                 ActiveCallView(store: store, initialCall: store.calls[0])

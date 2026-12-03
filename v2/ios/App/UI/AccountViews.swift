@@ -11,8 +11,8 @@ struct AccountView: View {
     @AppStorage("cloud-v2-theme") private var themeName = "system"
     @Environment(\.palette) private var p
     var body: some View {
-        CloudPage(title: "") {
-            CloudPageHeading(title: "我的")
+        Form {
+            Section {
             HStack(spacing: 14) {
                 Image(systemName: "person").font(.title2).foregroundStyle(p.tint)
                     .frame(width: 48, height: 48).background(p.card, in: Circle())
@@ -24,84 +24,68 @@ struct AccountView: View {
                 }
                 Spacer(minLength: 0)
             }.padding(.vertical, 4)
-            CloudCard {
                 NavigationLink { AccountSecurityView(store: store) } label: {
-                    CloudRow(title: "账号安全", symbol: "lock.shield")
+                    CloudRow(title: "账号安全", symbol: "lock.shield", disclosure: false)
                 }.accessibilityIdentifier("account.security")
             }
-            CloudSectionHeading(title: "设备与线路")
-            CloudCard {
+            Section("设备与线路") {
                 NavigationLink { DevicesView(store: store) } label: {
-                    CloudRow(title: "设备状态", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) 台在线")
+                    CloudRow(title: "设备状态", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) 台在线", disclosure: false)
                 }.accessibilityIdentifier("account.devices")
-                Divider().overlay(p.separator)
                 NavigationLink { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } label: {
-                    CloudRow(title: "默认拨号线路", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "未选择")
+                    CloudRow(title: "默认拨号线路", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "未选择", disclosure: false)
                 }
-                Divider().overlay(p.separator)
                 NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine) } label: {
-                    CloudRow(title: "默认短信线路", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "未选择")
+                    CloudRow(title: "默认短信线路", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "未选择", disclosure: false)
                 }
             }
-            CloudSectionHeading(title: "通话与应用")
-            CloudCard {
+            Section("通话与应用") {
                 NavigationLink { NotificationSettingsView() } label: {
-                    CloudRow(title: "通知与系统权限", symbol: "hand.raised")
+                    CloudRow(title: "通知与系统权限", symbol: "hand.raised", disclosure: false)
                 }.accessibilityIdentifier("account.permissions")
-                Divider().overlay(p.separator)
                 NavigationLink { RecordingsView(recorder: store.audio.recorder) } label: {
-                    CloudRow(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone")
+                    CloudRow(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone", disclosure: false)
                 }
-                Divider().overlay(p.separator)
                 NavigationLink { ContactsView(store: store) } label: {
-                    CloudRow(title: "通讯录", symbol: "person.2")
+                    CloudRow(title: "通讯录", symbol: "person.2", disclosure: false)
                 }
-                Divider().overlay(p.separator)
                 NavigationLink { AppearanceView() } label: {
-                    CloudRow(title: "外观", symbol: "paintpalette", value: CloudTheme.restored(themeName).name)
+                    CloudRow(title: "外观", symbol: "paintpalette", value: CloudTheme.restored(themeName).name, disclosure: false)
                 }.accessibilityIdentifier("account.appearance")
             }
-            CloudSectionHeading(title: "支持")
-            CloudCard {
+            Section("支持") {
                 NavigationLink { ConnectionView(store: store) } label: {
-                    CloudRow(title: "检查云端连接", symbol: "cloud")
+                    CloudRow(title: "检查云端连接", symbol: "cloud", disclosure: false)
                 }.accessibilityIdentifier("account.connection")
-                Divider().overlay(p.separator)
                 NavigationLink { HelpView() } label: {
-                    CloudRow(title: "帮助中心", symbol: "questionmark.circle")
+                    CloudRow(title: "帮助中心", symbol: "questionmark.circle", disclosure: false)
                 }.accessibilityIdentifier("account.help")
-                Divider().overlay(p.separator)
                 NavigationLink { AboutView() } label: {
-                    CloudRow(title: "关于", symbol: "info.circle")
+                    CloudRow(title: "关于", symbol: "info.circle", disclosure: false)
                 }
             }
-        }.toolbar(.hidden, for: .navigationBar).task { if !store.previewMode { await account.loadProfile(store) } }
+        }.scrollContentBackground(.hidden).background(p.background).navigationTitle("我的").task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
 struct AppearanceView: View {
     @AppStorage("cloud-v2-theme") private var themeName = "system"
     @Environment(\.palette) private var p
     var body: some View {
-        CloudPage(title: "外观") {
-            CloudCard {
+        Form {
+            Section {
                 ForEach(CloudTheme.allCases) { theme in
                     Button { themeName = theme.rawValue } label: {
                         HStack {
                             Text(theme.name).foregroundStyle(p.text)
                             Spacer()
-                            if CloudTheme.restored(themeName) == theme {
-                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(p.tint)
-                            }
-                        }.frame(minHeight: 52).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityIdentifier("theme.\(theme.rawValue)")
+                            if CloudTheme.restored(themeName) == theme { Image(systemName: "checkmark").foregroundStyle(p.tint) }
+                        }.frame(minHeight: 36).contentShape(Rectangle())
+                    }.accessibilityIdentifier("theme.\(theme.rawValue)")
                         .accessibilityValue(CloudTheme.restored(themeName) == theme ? "已选择" : "未选择")
-                    if theme != CloudTheme.allCases.last { Divider().overlay(p.separator) }
                 }
-            }
-            Text("跟随系统会根据 iPhone 的外观设置自动切换浅色和深色。")
-                .font(.footnote).foregroundStyle(p.subtle)
-            Label("字号与 VoiceOver 跟随 iPhone 设置", systemImage: "textformat.size").font(.footnote).foregroundStyle(p.subtle)
-        }.navigationBarTitleDisplayMode(.inline)
+            } footer: { Text("跟随系统会根据 iPhone 的外观设置自动切换浅色和深色。") }
+            Section { Label("字号与 VoiceOver 跟随 iPhone 设置", systemImage: "textformat.size") }
+        }.scrollContentBackground(.hidden).background(p.background).navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
     }
 }
 struct DevicesView: View {
@@ -283,37 +267,52 @@ struct ContactsView: View {
     @Bindable var store: CloudStore
     @State private var query = ""
     @State private var manageAccess = false
+    @Environment(\.palette) private var p
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
+    private var matches: [LocalContact] {
+        store.contacts.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.numbers.contains(where: { $0.contains(query) }) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    private var groups: [(key: String, contacts: [LocalContact])] {
+        let buckets = Dictionary(grouping: matches) { contact in
+            let latin = contact.name.applyingTransform(.toLatin, reverse: false)?
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).uppercased() ?? contact.name
+            let first = String(latin.prefix(1))
+            return first.range(of: "[A-Z]", options: .regularExpression) == nil ? "#" : first
+        }
+        return buckets.keys.sorted { $0 == "#" ? false : ($1 == "#" ? true : $0 < $1) }
+            .map { (key: $0, contacts: buckets[$0] ?? []) }
+    }
     var body: some View {
-        CloudPage(title: "通讯录") {
-            CloudSearchField(title: "搜索姓名或号码", text: $query)
-            Text("已读取 \(store.contacts.count) 位联系人").font(.subheadline)
-            if let message = store.contactMessage { Text(message).font(.footnote) }
-            if store.contactPermission == .limited {
-                Button("添加可访问的联系人") { manageAccess = true }.buttonStyle(PrimaryCloudButton())
-            }
-            if store.contactPermission == .denied || store.contactPermission == .restricted || store.contactPermission == .limited {
-                Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+        List {
+            if store.contactPermission == .limited || store.contactPermission == .denied || store.contactPermission == .restricted {
+                Section {
+                    if store.contactPermission == .limited { Button("添加可访问的联系人") { manageAccess = true } }
+                    Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+                }
             }
             if store.loadingContacts { ProgressView("正在读取通讯录…") }
+            if let message = store.contactMessage { Text(message).font(.footnote).foregroundStyle(p.subtle) }
             if store.contacts.isEmpty && !store.loadingContacts {
                 EmptyCloudView(title: "通讯录", message: "允许访问后，可在本机匹配来电姓名并选择号码", symbol: "person.crop.rectangle.stack")
-                Button("读取通讯录") { Task { await store.loadContacts() } }.buttonStyle(PrimaryCloudButton())
+                Button("读取通讯录") { Task { await store.loadContacts() } }
+            } else if matches.isEmpty {
+                ContentUnavailableView.search(text: query)
             }
-            if !store.contacts.isEmpty {
-                let matches = store.contacts.filter { query.isEmpty || $0.name.contains(query) || $0.numbers.contains(where: { $0.contains(query) }) }
-                if matches.isEmpty {
-                    EmptyCloudView(title: "没有匹配的联系人", message: "试试其他姓名或号码", symbol: "magnifyingglass")
-                } else {
-                    CloudCard {
-                        ForEach(matches) { contact in
-                            NavigationLink { ContactDetailView(store: store, contact: contact) } label: { CloudRow(title: contact.name, symbol: "person", value: contact.numbers.first ?? "") }
-                        }
+            ForEach(groups, id: \.key) { group in
+                Section(group.key) {
+                    ForEach(group.contacts) { contact in
+                        NavigationLink { ContactDetailView(store: store, contact: contact) } label: {
+                            Text(contact.name).font(.body.weight(.medium)).padding(.vertical, 4)
+                        }.accessibilityIdentifier("contact.\(contact.id)")
                     }
                 }
             }
-        }.task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }
+            if !matches.isEmpty { Text("\(store.contacts.count) 位联系人").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity) }
+        }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
+            .navigationTitle("联系人").searchable(text: $query, prompt: "搜索姓名或号码")
+            .task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }
             .refreshable { await store.loadContacts() }
             .onChange(of: phase) { _, value in if value == .active && !store.previewMode { Task { await store.loadContacts() } } }
             .contactAccessPicker(isPresented: $manageAccess) { _ in Task { await store.loadContacts() } }
@@ -322,20 +321,31 @@ struct ContactsView: View {
 struct ContactDetailView: View {
     @Bindable var store: CloudStore
     let contact: LocalContact
+    @Environment(\.palette) private var p
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
-        CloudPage(title: contact.name) {
-            VStack(spacing: 16) {
-                CloudAvatar(name: contact.name, size: 80)
-                Text(contact.name).font(.title2.weight(.medium))
-                Text("选择号码，前往拨号页确认设备与 SIM").font(.subheadline)
-            }.frame(maxWidth: .infinity).padding(.vertical, 24)
-            CloudSectionHeading(title: "电话号码")
-            if contact.numbers.isEmpty {
-                Text("此联系人没有电话号码").font(.subheadline)
-            }
-            ForEach(contact.numbers, id: \.self) { number in
-                Button { store.dialedNumber = number.filter { "+0123456789*#".contains($0) }; store.tab = 1 } label: { CloudCard { CloudRow(title: number, symbol: "phone") } }
-            }
-        }.navigationBarTitleDisplayMode(.inline)
+        List {
+            Section {
+                VStack(spacing: 16) {
+                    CloudAvatar(name: contact.name, size: 88)
+                    Text(contact.name).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.vertical, 16)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Section {
+                ForEach(contact.numbers, id: \.self) { number in
+                    Button {
+                        store.dialedNumber = number.filter { "+0123456789*#".contains($0) }
+                        store.tab = 1; dismiss()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("电话").font(.caption).foregroundStyle(p.text)
+                            Text(number).font(.title3).foregroundStyle(p.tint).textSelection(.enabled)
+                        }.padding(.vertical, 4)
+                    }
+                }
+                if contact.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
+            } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
     }
 }

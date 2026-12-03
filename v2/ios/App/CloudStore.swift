@@ -255,7 +255,7 @@ struct PendingDial: Identifiable {
     }
     private func restoreSelection(preferred: String?, choices: [LineSelection]) -> LineSelection? {
         if let preferred { return choices.first { $0.id == preferred } }
-        return choices.count == 1 ? choices.first : nil
+        return nil
     }
     func displayName(_ number: String) -> String {
         let normalized = number.filter(\.isNumber)
@@ -268,6 +268,7 @@ struct PendingDial: Identifiable {
             errorMessage = "请输入有效号码"; return
         }
         guard let route = route ?? selectedCallLine else { errorMessage = "请选择设备与 SIM 卡"; return }
+        guard callLines.contains(where: { $0.id == route.id && $0.gateway.online }) else { errorMessage = "所选线路已不可用，请重新选择"; return }
         guard route.gateway.online else { errorMessage = "所选网关已离线"; return }
         guard let auth = credentials, !busy else { return }
         guard outgoingID == nil, pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
@@ -413,6 +414,10 @@ struct PendingDial: Identifiable {
         }
     }
     func controlCall(_ call: CallDTO, kind: String, digit: String? = nil) async -> Bool {
+        if kind == "dtmf" {
+            guard let digit, digit.count == 1, "0123456789*#".contains(digit),
+                  calls.contains(where: { $0.id == call.id && $0.generation == call.generation && $0.actualLineId == call.actualLineId && $0.state == "active" }) else { return false }
+        }
         guard !previewMode, let auth = credentials, ["answer", "reject", "hangup", "dtmf"].contains(kind) else { return false }
         let id = UUID().uuidString.lowercased()
         do {
