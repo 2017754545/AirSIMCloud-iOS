@@ -112,6 +112,7 @@ struct GatewaysResponse: Decodable, Sendable { let gateways: [GatewayDTO] }
 struct CallsResponse: Decodable, Sendable { let calls: [CallDTO] }
 struct SMSResponse: Decodable, Sendable { let messages: [SMSDTO] }
 struct CloudEventsResponse: Decodable, Sendable { let events: [CloudEventDTO]; let nextAfter: Int }
+struct CloudEventResponse: Decodable, Sendable { let event: CloudEventDTO }
 struct CloudEventDTO: Decodable, Sendable {
     let eventId: String
     let gatewayId: String

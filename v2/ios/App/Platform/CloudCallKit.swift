@@ -48,12 +48,13 @@ import Foundation
         if call.state == "active" && previous?.state != "active" { provider.reportOutgoingCall(with: id, connectedAt: call.activeAt.map { Date(timeIntervalSince1970: $0 / 1000) }) }
         if call.state == "ended" { end(id, reason: .remoteEnded) }
     }
-    func bindIncoming(_ call: CallDTO, to id: UUID) {
+    func bindIncoming(_ call: CallDTO, to id: UUID, name: String? = nil) {
         guard muteRegistry.contains(id) else { return }
         calls[id] = call
         if let muted = muteRegistry.bind(id) { onMute?(call, muted) }
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
+        update.localizedCallerName = name
         update.hasVideo = false
         update.supportsDTMF = true
         provider.reportCall(with: id, updated: update)

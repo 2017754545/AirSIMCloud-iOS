@@ -257,7 +257,15 @@ struct PendingDial: Identifiable {
             gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
-            presentedCall = calls.first { $0.state != "ended" }
+            let previousCallID = presentedCall?.id
+            let liveCalls = calls.filter { $0.state != "ended" }
+            presentedCall = liveCalls.first { $0.id == previousCallID }
+                ?? liveCalls.first { call in
+                    guard let pending = pendingDial else { return false }
+                    return call.matchesDial(command: pending.id, gateway: pending.route.gateway.id, line: pending.route.line.id)
+                }
+                ?? liveCalls.first { $0.state == "active" }
+                ?? liveCalls.first
             // Establish the logical audio call before applying any mute queued by CallKit.
             audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
             if let outgoingID, let call = calls.first(where: {
@@ -496,10 +504,10 @@ struct PendingDial: Identifiable {
     }
     @discardableResult
     func synchronizeEvents(eventId: String? = nil) async -> CallDTO? {
+        if let eventId { return await resolveIncomingEvent(eventId) }
         guard !previewMode, let auth = credentials else { return nil }
         do {
             guard await refresh() else { return nil }
-            var incoming: CallDTO?
             var cursor = 0
             // Drain a bounded backlog with the server cursor; unconfirmed events stay pending.
             for _ in 0..<10 {
@@ -510,7 +518,6 @@ struct PendingDial: Identifiable {
                     $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId
                         && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId
                 }
-                if event.eventId == eventId, event.event == "call.incoming" { incoming = matchingCall }
                 // Only acknowledge call transitions after matching the authoritative history.
                 if event.event.hasPrefix("call."), matchingCall == nil { continue }
                 if event.event.hasPrefix("sms."), !messages.contains(where: {
@@ -523,9 +530,33 @@ struct PendingDial: Identifiable {
               guard batch.events.count == 100, batch.nextAfter > cursor else { break }
               cursor = batch.nextAfter
             }
-            return incoming
+            return nil
         } catch {
             if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return nil
+        }
+    }
+    private func resolveIncomingEvent(_ eventId: String) async -> CallDTO? {
+        guard !previewMode, let auth = credentials, !eventId.isEmpty, eventId.utf8.count <= 128,
+              let segment = eventId.addingPercentEncoding(withAllowedCharacters:
+                .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#%"))) else { return nil }
+        do {
+            // A foreground socket may already have acknowledged this event.
+            // Read its exact retained identity; never guess from the latest call.
+            let response = try await api.get(CloudEventResponse.self, path: "events/\(segment)", auth: auth)
+            guard credentials?.identity == auth.identity, response.event.eventId == eventId,
+                  response.event.event == "call.incoming", await refresh(),
+                  credentials?.identity == auth.identity else { return nil }
+            let event = response.event
+            return calls.first {
+                $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId
+                    && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId
+                    && ["incoming", "connecting", "active"].contains($0.state)
+            }
+        } catch {
+            if !Task.isCancelled, credentials?.identity == auth.identity, (error as? CloudError)?.status != 404 {
+                errorMessage = error.localizedDescription
+            }
             return nil
         }
     }

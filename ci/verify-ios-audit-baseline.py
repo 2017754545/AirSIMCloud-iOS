@@ -11,12 +11,14 @@ import sys
 
 audio = Path('v2/ios/App/Platform/CloudAudioController.swift')
 runtime = Path('v2/ios/App/Platform/CloudRuntime.swift')
-original = {p: p.read_bytes() for p in [audio, runtime]}
+store = Path('v2/ios/App/CloudStore.swift')
+original = {p: p.read_bytes() for p in [audio, runtime, store]}
 expected = {
     'AudioSessionBoundaryTests/testOrdinaryCredentialRotationKeepsRecordingForTheSameCall()',
     'CallMuteBoundaryTests/testMutePersistsWithinOneCallButNeverLeaksIntoTheNextCall()',
     'PushRegistrationTests/testNewTokensArrivingDuringAnOlderRegistrationAreNotLost()',
     'PushRegistrationTests/testReplacementLoginRegistersLatestTokensWithItsOwnAccount()',
+    'IncomingEventTests/testPreviouslyAcknowledgedIncomingEventResolvesWithoutDrainingBacklog()',
 }
 try:
     source = audio.read_text()
@@ -33,10 +35,15 @@ try:
     source = source.replace(old, '''        guard !registering else { return }
         registrationPending = true''')
     runtime.write_text(source)
+    source = store.read_text()
+    lookup = '        if let eventId { return await resolveIncomingEvent(eventId) }\n'
+    assert source.count(lookup) == 1
+    # Restore the old pending-only lookup: an already acknowledged incoming hint disappears.
+    store.write_text(source.replace(lookup, ''))
     help_text = subprocess.check_output(['xcodebuild', '-help'], stderr=subprocess.STDOUT)
     Path('build/audit-baseline-xcodebuild-help.txt').write_bytes(help_text)
     assert b'-collect-test-diagnostics' in help_text
-    # These four failures are intentional. Do not spend ten minutes collecting
+    # These failures are intentional. Do not spend ten minutes collecting
     # a simulator sysdiagnose before the restored candidate can be tested.
     command = ['xcodebuild', '-collect-test-diagnostics', 'never', '-project', 'v2/ios/AirSIMCloudV2.xcodeproj', '-scheme', 'AirSIMCloudV2',
         '-destination', 'platform=iOS Simulator,id=' + sys.argv[1],
@@ -51,8 +58,8 @@ try:
     failures = {x['testIdentifierString'] for x in summary['testFailures']}
     assert result.returncode == 65, result.returncode
     assert failures == expected, failures
-    assert summary['totalTestCount'] == 4 and summary['failedTests'] == 4 and summary['skippedTests'] == 0
-    print('Reproduced all four expected native regressions with old behavior.')
+    assert summary['totalTestCount'] == len(expected) and summary['failedTests'] == len(expected) and summary['skippedTests'] == 0
+    print(f'Reproduced all {len(expected)} expected native regressions with old behavior.')
 finally:
     for path, content in original.items():
         path.write_bytes(content)
