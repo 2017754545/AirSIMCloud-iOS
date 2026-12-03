@@ -229,22 +229,40 @@ struct CallDetailView: View {
     let call: CallDTO
     @State private var choosing = false
     @State private var route: LineSelection?
+    @State private var callbackSelection: LineSelection?
+    @Environment(\.palette) private var p
     var body: some View {
-        CloudPage(title: "通话详情") {
-            Text(store.displayName(call.peer)).font(.largeTitle.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 24)
-            CloudCard {
-                CloudRow(title: "号码", symbol: "phone", value: call.peer, disclosure: false)
-                CloudRow(title: "原线路", symbol: "simcard", value: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId), disclosure: false)
-                CloudRow(title: "时间", symbol: "clock", value: cloudDate(call.startedAt), disclosure: false)
+        List {
+            Section {
+                VStack(spacing: 16) {
+                    CloudAvatar(name: store.displayName(call.peer), size: 88)
+                    Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.vertical, 16)
+            }.listRowBackground(Color.clear)
+            Section {
+                LabeledContent("号码", value: call.peer)
+                LabeledContent("原线路", value: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                LabeledContent("时间", value: cloudDate(call.startedAt))
             }
-            Button("使用原线路回拨") {
-                if let original = store.callbackRoute(call) { Task { await store.dial(peer: call.peer, route: original) } }
-                else { choosing = true }
-            }.buttonStyle(PrimaryCloudButton())
-        }.navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $choosing) {
-                NavigationStack { LinePickerView(choices: store.callLines.filter { $0.gateway.id == call.gatewayId }, selection: $route,
-                    onSelect: { selected in Task { await store.dial(peer: call.peer, route: selected) } }) }
+            Section {
+                Button("使用原线路回拨", systemImage: "phone.fill") {
+                    if let original = store.callbackRoute(call) { Task { await store.dial(peer: call.peer, route: original) } }
+                    else { choosing = true }
+                }
+            }
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+            .navigationTitle("通话详情").navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $choosing, onDismiss: {
+                if let selected = callbackSelection {
+                    callbackSelection = nil
+                    Task { await store.dial(peer: call.peer, route: selected) }
+                }
+            }) {
+                NavigationStack {
+                    LinePickerView(choices: store.callLines.filter { $0.gateway.id == call.gatewayId }, selection: $route,
+                        onSelect: { selected in callbackSelection = selected })
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { choosing = false } } }
+                }
             }
     }
 }

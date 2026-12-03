@@ -52,6 +52,7 @@ final class CallToolsTests: XCTestCase {
         store.sessionCoordinator.usePreview(.init(accessToken: "fixture", session: .init(sessionId: "s", accountId: "a", principalId: "p", deviceId: "d", absoluteExpiresAt: now + 60_000)))
         let line = LineDTO(lineId: "sim-2", slotIndex: 1, displayLabel: "SIM2", carrierLabel: "", displayNumber: "", callCapable: true, smsCapable: false)
         let gateway = GatewayDTO(gatewayId: "gateway", kind: "android", online: true, capabilities: ["call"], lines: [line])
+        store.gateways = [gateway]
         store.selectedCallLine = .init(gateway: gateway, line: line)
         var permissionReply: CheckedContinuation<Bool, Never>?
         store.requestMicrophonePermission = { await withCheckedContinuation { permissionReply = $0 } }

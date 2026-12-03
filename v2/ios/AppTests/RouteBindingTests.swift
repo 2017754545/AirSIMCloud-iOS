@@ -86,6 +86,29 @@ import Synchronization
         XCTAssertEqual(store.selectedSMSLine?.line.id, "sim-2")
         XCTAssertTrue(scenario.commands.isEmpty)
     }
+    func testDTMFUsesExactActiveCallAndRejectsStaleOrInvalidRequests() async throws {
+        let scenario = RoutingScenario(), (run, store, _) = try setup(scenario)
+        defer { SessionStubProtocol.remove(run) }
+        let active = CallDTO(gatewayId: "gateway-a", callId: "dtmf-call", generation: 3, actualLineId: "sim-2", state: "active", peer: "10086", startedAt: 1)
+        store.calls = [active]
+        var stale = active; stale.generation = 2
+        var accepted = await store.controlCall(stale, kind: "dtmf", digit: "1")
+        XCTAssertFalse(accepted)
+        accepted = await store.controlCall(active, kind: "dtmf", digit: "+")
+        XCTAssertFalse(accepted)
+        accepted = await store.controlCall(active, kind: "dtmf", digit: "12")
+        XCTAssertFalse(accepted)
+        var ended = active; ended.state = "ended"; store.calls = [ended]
+        accepted = await store.controlCall(active, kind: "dtmf", digit: "1")
+        XCTAssertFalse(accepted); XCTAssertTrue(scenario.commands.isEmpty)
+        store.calls = [active]
+        accepted = await store.controlCall(active, kind: "dtmf", digit: "#")
+        XCTAssertTrue(accepted); XCTAssertEqual(scenario.commands.count, 1)
+        let command = try XCTUnwrap(scenario.commands.first)
+        XCTAssertEqual(command.kind, "dtmf"); XCTAssertEqual(command.digit, "#")
+        XCTAssertEqual(command.callID, "dtmf-call"); XCTAssertEqual(command.generation, 3)
+        XCTAssertEqual(command.callLine, "sim-2"); XCTAssertEqual(command.gateway, "gateway-a")
+    }
     func testSMSConfirmationKeepsItsOwnTextNumberAndSIMAfterSelectionChanges() async throws {
         let scenario = RoutingScenario(), (run, store, _) = try setup(scenario)
         defer { SessionStubProtocol.remove(run) }
@@ -129,7 +152,7 @@ import Synchronization
 }
 
 private final class RoutingScenario: @unchecked Sendable {
-    struct Command: Sendable { let gateway, line, peer, text, operation, auth: String }
+    struct Command: Sendable { let gateway, line, peer, text, operation, auth, kind, digit, callID, callLine: String; let generation: Int }
     private let recorded = Mutex<[Command]>([])
     private let lines: [String]
     init(lines: [String] = ["sim-1", "sim-2"]) { self.lines = lines }
@@ -139,9 +162,12 @@ private final class RoutingScenario: @unchecked Sendable {
         if request.httpMethod == "POST" {
             let body = (try? JSONSerialization.jsonObject(with: SessionStubProtocol.body(request))) as? [String: Any] ?? [:]
             let payload = body["payload"] as? [String: Any] ?? [:], operation = body["command_id"] as? String ?? ""
+            let call = body["call"] as? [String: Any] ?? [:]
             recorded.withLock { $0.append(.init(gateway: body["gateway_id"] as? String ?? "", line: body["requested_line_id"] as? String ?? "",
                 peer: payload["peer"] as? String ?? "", text: payload["text"] as? String ?? "", operation: operation,
-                auth: request.value(forHTTPHeaderField: "Authorization") ?? "")) }
+                auth: request.value(forHTTPHeaderField: "Authorization") ?? "",
+                kind: body["kind"] as? String ?? "", digit: payload["digit"] as? String ?? "",
+                callID: call["call_id"] as? String ?? "", callLine: call["actual_line_id"] as? String ?? "", generation: call["generation"] as? Int ?? 0)) }
             object = ["command_id": operation, "state": "completed"]
         } else if request.url!.path.hasSuffix("gateways") {
             object = ["gateways": [["gateway_id": "gateway-a", "kind": "android", "online": true, "capabilities": ["call", "sms"],

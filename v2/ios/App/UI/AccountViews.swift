@@ -298,7 +298,7 @@ struct ContactsView: View {
                 EmptyCloudView(title: "通讯录", message: "允许访问后，可在本机匹配来电姓名并选择号码", symbol: "person.crop.rectangle.stack")
                 Button("读取通讯录") { Task { await store.loadContacts() } }
             } else if matches.isEmpty {
-                ContentUnavailableView.search(text: query)
+                ContentUnavailableView("没有匹配的联系人", systemImage: "magnifyingglass", description: Text("试试其他姓名或号码"))
             }
             ForEach(groups, id: \.key) { group in
                 Section(group.key) {

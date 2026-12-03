@@ -218,8 +218,12 @@ struct ActiveCallView: View {
             controlling = true
             Task { _ = await store.controlCall(call, kind: kind); controlling = false }
         } label: {
-            Label(title, systemImage: symbol).font(.headline).frame(maxWidth: .infinity, minHeight: 60).foregroundStyle(.white).background(color, in: Capsule())
-        }.buttonStyle(.plain).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")
+            VStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(.white)
+                    .frame(width: 76, height: 76).background(color, in: Circle())
+                Text(title).font(.subheadline).foregroundStyle(p.text)
+            }.frame(maxWidth: .infinity)
+        }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")
     }
 }
 

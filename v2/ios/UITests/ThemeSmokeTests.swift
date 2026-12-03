@@ -181,19 +181,19 @@ final class ThemeSmokeTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["capture.empty-messages"].exists)
-        let search = app.textFields["搜索姓名、号码或内容"]
+        let search = app.searchFields["搜索姓名、号码或内容"]
         search.tap(); search.typeText("missing")
         XCTAssertTrue(app.staticTexts["没有匹配的短信"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["还没有短信"].exists)
-        app.buttons["清除搜索"].tap()
+        search.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 5))
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "contacts"
         app.launch()
-        let contacts = app.textFields["搜索姓名或号码"]
+        let contacts = app.searchFields["搜索姓名或号码"]
         XCTAssertTrue(contacts.waitForExistence(timeout: 10))
         contacts.tap(); contacts.typeText("missing")
         XCTAssertTrue(app.staticTexts["没有匹配的联系人"].waitForExistence(timeout: 5))
-        app.buttons["清除搜索"].tap()
+        contacts.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "张伟")).firstMatch.exists)
     }
     @MainActor func testAccountMenusAcrossAppearanceModes() throws {
@@ -262,7 +262,7 @@ final class ThemeSmokeTests: XCTestCase {
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages-history"
             app.launch()
-            let search = app.textFields["搜索姓名、号码或内容"]
+            let search = app.searchFields["搜索姓名、号码或内容"]
             XCTAssertTrue(search.waitForExistence(timeout: 10))
             search.tap(); search.typeText("4826")
             let match = app.staticTexts["会议验证码 4826"]
@@ -279,7 +279,7 @@ final class ThemeSmokeTests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(search.waitForExistence(timeout: 5))
             XCTAssertEqual(search.value as? String, "4826")
-            app.buttons["清除搜索"].tap()
+            search.buttons.firstMatch.tap()
             XCTAssertTrue(app.staticTexts["历史消息40"].waitForExistence(timeout: 5))
             app.terminate()
         }
