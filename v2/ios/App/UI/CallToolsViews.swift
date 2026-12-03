@@ -50,17 +50,21 @@ struct InterpretationView: View {
 struct CallQualityView: View {
     @Bindable var audio: CloudAudioController
     @Environment(\.palette) private var p
+    private func level(_ peak: Int32) -> String {
+        peak > 0 ? String(format: "%.0f dBFS", 20 * log10(Double(peak) / 32768)) : "静音"
+    }
     var body: some View {
         CloudPage(title: "通话质量") {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let stale = audio.quality.stale(at: context.date.timeIntervalSince1970)
+                let healthy = audio.running && !stale && audio.localIssue == nil && audio.renderedFrames > 0
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 16) {
-                        Image(systemName: "waveform.path.ecg").font(.system(size: 28, weight: .light)).foregroundStyle(audio.running && !stale ? p.positive : p.subtle)
+                        Image(systemName: "waveform.path.ecg").font(.system(size: 28, weight: .light)).foregroundStyle(healthy ? p.positive : p.subtle)
                             .frame(width: 64, height: 64).background(p.card, in: RoundedRectangle(cornerRadius: 20))
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(audio.running && !stale ? "音频正在传输" : "等待音频数据").font(.title3.weight(.medium))
-                            Text(audio.status).font(.subheadline).foregroundStyle(p.subtle)
+                            Text(audio.localIssue != nil ? "本机音频异常" : (healthy ? "音频正在传输" : "等待音频数据")).font(.title3.weight(.medium))
+                            Text(audio.localIssue ?? audio.status).font(.subheadline).foregroundStyle(p.subtle)
                         }
                     }
                     CloudCard {
@@ -75,11 +79,13 @@ struct CallQualityView: View {
                         CloudRow(title: "已接收", symbol: "arrow.down", value: "\(audio.quality.receivedFrames) 帧", disclosure: false)
                         CloudRow(title: "已发送", symbol: "arrow.up", value: "\(audio.quality.sentFrames) 帧", disclosure: false)
                         CloudRow(title: "麦克风采集", symbol: "mic", value: "\(audio.microphoneFrames) 帧", disclosure: false)
-                        CloudRow(title: "已播放", symbol: "speaker.wave.2", value: "\(audio.renderedFrames) 帧", disclosure: false)
+                        CloudRow(title: "已送至输出", symbol: "speaker.wave.2", value: "\(audio.renderedFrames) 帧", disclosure: false)
+                        CloudRow(title: "采集 / 输出峰值", symbol: "waveform", value: "\(level(audio.inputPeak)) / \(level(audio.outputPeak))", disclosure: false)
+                        CloudRow(title: "本机音频模式", symbol: "hifispeaker", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次", disclosure: false)
                         CloudRow(title: "音频输出", symbol: "speaker.wave.2", value: audio.outputName, disclosure: false)
                         CloudRow(title: "格式", symbol: "waveform", value: "PCM · 8 kHz · 20 ms", disclosure: false)
                     }
-                    Text("延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。播放缓冲丢弃反映本机播放情况。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
+                    Text("计数覆盖当前通话阶段。延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。播放缓冲丢弃反映本机播放情况。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
                         .font(.footnote).foregroundStyle(p.subtle)
                 }
             }

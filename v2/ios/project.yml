@@ -11,7 +11,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: '18.0'
     DEVELOPMENT_TEAM: '77NNLP7P42'
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: '200114'
+    CURRENT_PROJECT_VERSION: '200115'
     MARKETING_VERSION: '2.0.0'
 targets:
   AirSIMCloudV2:
@@ -19,6 +19,7 @@ targets:
     platform: iOS
     sources: [App]
     dependencies:
+      - sdk: AudioToolbox.framework
       - package: AirSIMDomain
         product: AirSIMDomain
       - package: AirSIMDomain
@@ -26,6 +27,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.starryxhs.airsim
+        SWIFT_OBJC_BRIDGING_HEADER: App/Platform/CallHardwareIO.h
         INFOPLIST_FILE: Config/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Config/AirSIMCloud.entitlements

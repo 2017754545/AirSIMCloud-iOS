@@ -138,7 +138,7 @@ actor CloudMediaTransport {
 
     func send(_ pcm: Data) async throws {
         guard !stopped, canSend, let socket, let lease,
-              Int64(Date().timeIntervalSince1970 * 1000) < lease.expiresAt else { return }
+              Int64(Date().timeIntervalSince1970 * 1000) < lease.expiresAt else { throw CloudMediaError.unavailable }
         guard sequence < UInt32.max / 160 else { throw CloudMediaError.unavailable }
         sequence += 1
         guard let frame = try cipher?.seal(pcm, direction: .uplink, sequence: sequence, timestamp: sequence * 160) else {

@@ -3,6 +3,17 @@ import AVFAudio
 @testable import AirSIMCloudV2
 
 final class CallToolsTests: XCTestCase {
+    func testEachHardwareClockMustAdvanceEvenWhenTheOtherDirectionWorks() {
+        var input = CallIOProgress(now: 10)
+        XCTAssertFalse(input.stalled(now: 11, capture: true, received: true, captured: 0, rendered: 160))
+        XCTAssertTrue(input.stalled(now: 12, capture: true, received: true, captured: 0, rendered: 320))
+        var output = CallIOProgress(now: 10)
+        XCTAssertFalse(output.stalled(now: 11, capture: true, received: true, captured: 160, rendered: 0))
+        XCTAssertTrue(output.stalled(now: 12, capture: true, received: true, captured: 320, rendered: 0))
+        var early = CallIOProgress(now: 10)
+        XCTAssertFalse(early.stalled(now: 30, capture: false, received: false, captured: 0, rendered: 0))
+        XCTAssertFalse(early.stalled(now: 31, capture: false, received: true, captured: 0, rendered: 160))
+    }
     func testProximityOnlyUsesActiveCallReceiverAndReleasesForOtherRoutes() {
         for state in ["incoming", "dialing", "connecting", "active"] {
             XCTAssertTrue(CallProximityPolicy.shouldMonitor(callState: state, audioActive: true, ports: [.builtInReceiver]))

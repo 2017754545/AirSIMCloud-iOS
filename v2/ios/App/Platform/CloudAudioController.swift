@@ -88,73 +88,57 @@ private final class SpeechPCMWriter: @unchecked Sendable {
     }
 }
 
-@MainActor private final class PCMDevice {
-    var onPlayed: (() -> Void)?
-    private var engine: AVAudioEngine?
-    private var player: AVAudioPlayerNode?
-    private var microphoneMixer: AVAudioMixerNode?
-    private var collector: PCMCollector?
-    private var installedTap = false
-    private var queued = 0
-    private var epoch = UUID()
-    var isRunning: Bool { engine?.isRunning == true }
-    func start(capture: Bool) throws -> AsyncStream<Data> {
-        stop()
-        let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingNewest(8))
-        let engine = AVAudioEngine(), player = AVAudioPlayerNode()
-        self.engine = engine; self.player = player
-        guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8_000, channels: 1, interleaved: false) else {
-            throw CloudMediaError.unavailable
-        }
-        do {
-            if capture { try engine.inputNode.setVoiceProcessingEnabled(true) }
-            engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: format)
-            if capture {
-                let input = engine.inputNode.outputFormat(forBus: 0)
-                guard input.sampleRate > 0, input.channelCount > 0 else { throw CloudMediaError.unavailable }
-                // Keep the microphone on a rendered graph branch. Its mixer is
-                // silent: local microphone audio must never play into the ear.
-                let microphoneMixer = AVAudioMixerNode()
-                self.microphoneMixer = microphoneMixer
-                engine.attach(microphoneMixer)
-                engine.connect(engine.inputNode, to: microphoneMixer, format: input)
-                engine.connect(microphoneMixer, to: engine.mainMixerNode, format: input)
-                microphoneMixer.outputVolume = 0
-                let collector = try PCMCollector(input: input, continuation: continuation)
-                self.collector = collector
-                engine.inputNode.installTap(onBus: 0, bufferSize: 960, format: input) { @Sendable buffer, _ in collector.consume(buffer) }
-                installedTap = true
-            } else { continuation.finish() }
-            engine.prepare(); try engine.start(); player.play()
-            return stream
-        } catch { stop(); throw error }
+/// The input and output clocks are independent. A healthy network receiver
+/// or an advancing speaker clock cannot hide a stopped microphone.
+struct CallIOProgress {
+    private var inputSince, outputSince: TimeInterval
+    private var input: UInt32 = 0, output: UInt32 = 0
+    init(now: TimeInterval) { inputSince = now; outputSince = now }
+
+    mutating func stalled(now: TimeInterval, capture: Bool, received: Bool,
+                          captured: UInt32, rendered: UInt32) -> Bool {
+        if !capture || captured != input { inputSince = now }
+        if !received || rendered != output { outputSince = now }
+        input = captured; output = rendered
+        return now - inputSince >= 2 || now - outputSince >= 2
     }
-    @discardableResult func play(_ pcm: Data) -> Bool {
-        guard pcm.count == 320, queued < 8, let player, engine?.isRunning == true,
-              let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8_000, channels: 1, interleaved: false),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160), let channel = buffer.floatChannelData?[0] else { return false }
-        let bytes = [UInt8](pcm)
-        for index in 0..<160 {
-            channel[index] = Float(Int16(bitPattern: UInt16(bytes[index * 2]) | (UInt16(bytes[index * 2 + 1]) << 8))) / 32768
+}
+
+@MainActor private final class PCMDevice {
+    private var io: OpaquePointer?
+    private(set) var mode = "待启用"
+    private(set) var startError: Int32 = 0
+    var captured: UInt32 { io.map(CallIOCapturedSamples) ?? 0 }
+    var rendered: UInt32 { io.map(CallIORenderedSamples) ?? 0 }
+    var inputError: Int32 { io.map(CallIOLastInputError) ?? 0 }
+    var inputPeak: Int32 { io.map(CallIOTakeInputPeak) ?? 0 }
+    var outputPeak: Int32 { io.map(CallIOTakeOutputPeak) ?? 0 }
+
+    func start(capture: Bool, voice: Bool) {
+        stop()
+        let processing = capture && voice
+        startError = CallIOStart(capture, processing, &io)
+        if processing && startError != 0 {
+            startError = CallIOStart(true, false, &io)
+            mode = "标准双向"
+        } else {
+            mode = capture ? (processing ? "语音处理" : "标准双向") : "仅收听"
         }
-        buffer.frameLength = 160
-        queued += 1
-        let generation = epoch
-        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { @Sendable [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.epoch == generation else { return }
-                self.queued = max(0, self.queued - 1)
-                self.onPlayed?()
-            }
-        }
-        return true
+        if startError != 0 { mode = "启动失败" }
+    }
+    func play(_ pcm: Data) -> Bool {
+        guard let io, pcm.count == 320 else { return false }
+        return pcm.withUnsafeBytes { CallIOEnqueue(io, $0.baseAddress!) }
+    }
+    func nextInput() -> Data? {
+        guard let io else { return nil }
+        var pcm = Data(count: 320)
+        let ready = pcm.withUnsafeMutableBytes { CallIOReadMicrophone(io, $0.baseAddress!) }
+        return ready ? pcm : nil
     }
     func stop() {
-        epoch = UUID(); queued = 0
-        engine?.stop()
-        if installedTap { engine?.inputNode.removeTap(onBus: 0); installedTap = false }
-        collector?.close(); collector = nil
-        player?.stop(); player = nil; microphoneMixer = nil; engine = nil
+        if let io { CallIOStop(io) }
+        io = nil; mode = "待启用"
     }
 }
 
@@ -166,6 +150,13 @@ private final class SpeechPCMWriter: @unchecked Sendable {
     private(set) var quality = CallQualityMetrics()
     private(set) var microphoneFrames: UInt64 = 0
     private(set) var renderedFrames: UInt64 = 0
+    private(set) var hardwareMode = "待启用"
+    private(set) var localIssue: String?
+    private(set) var inputPeak: Int32 = 0
+    private(set) var outputPeak: Int32 = 0
+    private(set) var hardwareRestarts = 0
+    private var monitoring: Task<Void, Never>?
+    private var interrupted = false
     let recorder = CloudCallRecorder()
     let interpreter = CloudInterpreter()
     private var speech: AVSpeechSynthesizer?
@@ -188,10 +179,9 @@ private final class SpeechPCMWriter: @unchecked Sendable {
     private var transition: Task<Void, Never>?
     private var sender: Task<Void, Never>?
     private var routeObserver: NSObjectProtocol?
-    private var configurationObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
     init(api: CloudAPI) {
         transport = CloudMediaTransport(api: api)
-        device.onPlayed = { [weak self] in self?.renderedFrames += 1 }
         interpreter.onSpeak = { [weak self] text, toRemote in self?.speak(text, toRemote: toRemote) }
         routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { @Sendable [weak self] _ in
             Task { @MainActor in
@@ -199,11 +189,23 @@ private final class SpeechPCMWriter: @unchecked Sendable {
                 self?.refreshProximity()
             }
         }
-        configurationObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { @Sendable [weak self] _ in
+        interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { @Sendable [weak self] note in
+            guard let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             Task { @MainActor in
-                guard let self, self.running, !self.device.isRunning,
-                      CallAudioPhase(callState: self.desiredCall?.state ?? "") != nil else { return }
-                self.reconnect()
+                guard let self else { return }
+                if type == AVAudioSession.InterruptionType.began.rawValue {
+                    self.interrupted = true
+                } else if self.foregroundAudio && !self.systemAudio {
+                    guard AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume),
+                          let call = self.desiredCall, CallAudioPhase(callState: call.state) != nil else { return }
+                    do { try self.enableForegroundAudio() }
+                    catch { self.status = "系统未恢复通话音频" }
+                    return
+                } else {
+                    self.interrupted = false
+                }
+                self.reconcile()
             }
         }
     }
@@ -219,10 +221,14 @@ private final class SpeechPCMWriter: @unchecked Sendable {
             callState: desiredCall?.state, audioActive: systemAudio || foregroundAudio,
             ports: AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType))
     }
-    func setSystemAudio(_ active: Bool) { systemAudio = active; refreshProximity(); reconcile() }
+    func setSystemAudio(_ active: Bool) {
+        systemAudio = active
+        if active { interrupted = false; foregroundAudio = false }
+        refreshProximity(); reconcile()
+    }
     func enableForegroundAudio() throws {
         try prepare(); try AVAudioSession.sharedInstance().setActive(true)
-        foregroundAudio = true; refreshProximity(); reconcile()
+        interrupted = false; foregroundAudio = true; refreshProximity(); reconcile()
     }
     func update(call: CallDTO?, auth: SessionCredentials?, gateway: GatewayDTO?) {
         if toolsCallID != call?.id {
@@ -239,7 +245,13 @@ private final class SpeechPCMWriter: @unchecked Sendable {
         refreshProximity()
         current = "reset"; reconcile()
     }
-    func reconnect() { current = "retry"; reconcile() }
+    func reconnect() {
+        if interrupted && foregroundAudio && !systemAudio {
+            do { try enableForegroundAudio() } catch { status = "系统未恢复通话音频" }
+            return
+        }
+        current = "retry"; reconcile()
+    }
     func setMuted(_ value: Bool) {
         muted = value
         if value { speechTask?.cancel(); speechTask = nil; speech?.stopSpeaking(at: .immediate); speechFrames = [] }
@@ -299,23 +311,61 @@ private final class SpeechPCMWriter: @unchecked Sendable {
             quality.sent(); return true
         } catch {
             guard revision == version else { return false }
-            device.stop(); running = false; stopTools(); status = "音频发送已停止，请检查网关连接"
+            monitoring?.cancel(); device.stop(); running = false; stopTools(); status = "音频发送已停止，请检查网关连接"
             await transport.stop(); return false
         }
     }
+    private func monitorHardware(capture: Bool, version: UUID) {
+        monitoring = Task { [weak self] in
+            var progress = CallIOProgress(now: ProcessInfo.processInfo.systemUptime)
+            var inputBase: UInt64 = 0, outputBase: UInt64 = 0
+            var lastReceived = 0
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                guard let self, self.revision == version else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                let captured = self.device.captured, rendered = self.device.rendered
+                self.microphoneFrames = (inputBase + UInt64(captured)) / 160
+                self.renderedFrames = (outputBase + UInt64(rendered)) / 160
+                self.inputPeak = self.device.inputPeak; self.outputPeak = self.device.outputPeak
+                let received = self.quality.receivedFrames
+                let stalled = progress.stalled(now: now, capture: capture, received: received != lastReceived,
+                                              captured: captured, rendered: rendered)
+                lastReceived = received
+                if stalled {
+                    let code = self.device.startError != 0 ? self.device.startError : self.device.inputError
+                    self.localIssue = code == 0 ? "本机音频回调停滞" : "系统音频错误（\(code)）"
+                    if self.hardwareRestarts < 2 {
+                        self.hardwareRestarts += 1
+                        inputBase += UInt64(captured); outputBase += UInt64(rendered)
+                        self.device.start(capture: capture, voice: false)
+                        self.hardwareMode = self.device.mode
+                        progress = CallIOProgress(now: now)
+                    }
+                } else if self.device.startError == 0 && (!capture || captured > 0) && (received == 0 || rendered > 0) {
+                    self.localIssue = nil
+                }
+            }
+        }
+    }
+
     private func reconcile() {
         let call = desiredCall, auth = desiredAuth, gateway = desiredGateway
         let phase = CallAudioPhase(callState: call?.state ?? "")
         let early = phase == .early
         let live = phase != nil
-        let allowed = systemAudio || foregroundAudio
+        let allowed = !interrupted && (systemAudio || foregroundAudio)
         let supported = gateway?.capabilities.contains("media") == true && (!early || gateway?.capabilities.contains("early_media") == true)
         let wanted = live && allowed && supported && auth != nil && call != nil
         let key = wanted ? "\(auth!.session.sessionId)/\(call!.id)/\(early ? "early" : "active")" : ""
         guard key != current else { return }
         current = key; revision = UUID()
         let version = revision
+        monitoring?.cancel(); monitoring = nil
         device.stop(); running = false; sender?.cancel(); sender = nil
+        localIssue = nil; hardwareMode = "待启用"; hardwareRestarts = 0
+        inputPeak = 0; outputPeak = 0
+        quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0
         stopTools()
         let previous = transition
         previous?.cancel()
@@ -335,24 +385,21 @@ private final class SpeechPCMWriter: @unchecked Sendable {
             do {
                 self.status = "正在连接通话音频"
                 let capture = phase?.capturesMicrophone == true && AVAudioApplication.shared.recordPermission == .granted
-                let started = Date()
-                let input = try self.device.start(capture: capture)
+                self.device.start(capture: capture, voice: true)
+                self.hardwareMode = self.device.mode
                 try await self.transport.start(call: call, auth: auth, early: early, receive: { [weak self] pcm in
                     guard let self, self.revision == version else { return }
                     let played = self.device.play(pcm)
                     self.quality.receive(at: Date().timeIntervalSince1970, played: played)
                     self.recorder.append(pcm, remote: true); self.interpreter.append(pcm, remote: true); self.running = true
-                    if capture && self.microphoneFrames == 0 && Date().timeIntervalSince(started) > 2 {
-                        self.status = "下行已收到，麦克风尚未产生音频"
-                    } else {
-                        self.status = early ? "正在播放接通前音频" : (capture ? "通话音频已连接" : "麦克风未授权，可收听或输入文字发声")
-                    }
+                    self.status = early ? "接通前仅收听" : (capture ? "通话媒体已连接" : "麦克风未授权，可收听或输入文字发声")
                 }, failed: { [weak self] message in
                     guard let self, self.revision == version else { return }
-                    self.device.stop(); self.sender?.cancel(); self.running = false; self.stopTools(); self.status = message
+                    self.monitoring?.cancel(); self.device.stop(); self.sender?.cancel(); self.running = false; self.stopTools(); self.status = message
                 })
                 guard !Task.isCancelled, self.revision == version else { self.device.stop(); await self.transport.stop(); return }
                 if !early && !capture { self.status = "麦克风未授权，可收听或输入文字发声" }
+                self.monitorHardware(capture: capture, version: version)
                 self.probing = Task { [weak self] in
                     while !Task.isCancelled {
                         guard let self, self.revision == version else { return }
@@ -370,10 +417,14 @@ private final class SpeechPCMWriter: @unchecked Sendable {
                         }
                         return
                     }
-                    for await pcm in input {
+                    guard capture else { return }
+                    while !Task.isCancelled {
                         guard let self, self.revision == version else { return }
-                        self.microphoneFrames += 1
-                        guard await self.transmit(pcm, version: version, microphone: true) else { return }
+                        if let pcm = self.device.nextInput() {
+                            guard await self.transmit(pcm, version: version, microphone: true) else { return }
+                        } else {
+                            do { try await Task.sleep(for: .milliseconds(10)) } catch { return }
+                        }
                     }
                 }
             } catch {

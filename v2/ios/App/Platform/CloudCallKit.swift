@@ -31,13 +31,13 @@ import Foundation
         catch { starters.removeValue(forKey: id); throw error }
     }
     func bind(_ call: CallDTO, to id: UUID) {
-        calls[id] = call
+        let previous = calls.updateValue(call, forKey: id)
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
         update.hasVideo = false
         update.supportsDTMF = true
         provider.reportCall(with: id, updated: update)
-        if call.state == "active" { provider.reportOutgoingCall(with: id, connectedAt: call.activeAt.map { Date(timeIntervalSince1970: $0 / 1000) }) }
+        if call.state == "active" && previous?.state != "active" { provider.reportOutgoingCall(with: id, connectedAt: call.activeAt.map { Date(timeIntervalSince1970: $0 / 1000) }) }
         if call.state == "ended" { end(id, reason: .remoteEnded) }
     }
     func bindIncoming(_ call: CallDTO, to id: UUID) {

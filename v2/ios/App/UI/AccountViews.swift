@@ -191,7 +191,7 @@ struct AboutView: View {
     var body: some View {
         CloudPage(title: "关于") {
             CloudCard {
-                CloudRow(title: "AirSIM Cloud", symbol: "phone.connection", value: "2.0.0", disclosure: false)
+                CloudRow(title: "AirSIM Cloud", symbol: "phone.connection", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))", disclosure: false)
                 CloudRow(title: "用途", symbol: "person", value: "私人云电话与短信", disclosure: false)
             }
             Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption)
