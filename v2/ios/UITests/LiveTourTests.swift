@@ -1,6 +1,6 @@
 import XCTest
 
-final class LiveTourTests: XCTestCase {
+@MainActor final class LiveTourTests: XCTestCase {
     private func pause(_ seconds: TimeInterval = 0.9) { Thread.sleep(forTimeInterval: seconds) }
     private func marker(_ name: String) {
         print("TOUR_MARK|\(Date().timeIntervalSince1970)|\(name)")
