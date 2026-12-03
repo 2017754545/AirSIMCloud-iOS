@@ -10,6 +10,10 @@ on:
         description: Expected authenticated ciphertext digest
         required: true
         type: string
+      transport_tag:
+        description: Temporary encrypted transport release
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -30,6 +34,7 @@ jobs:
           AIRSIM_SIGNED_ASSET_URL: ${{ secrets.AIRSIM_INTERNAL_IPA_URL }}
           AIRSIM_SIGNED_SHA256: ${{ inputs.sha256 }}
           AIRSIM_ENCRYPTED_SHA256: ${{ inputs.encrypted_sha256 }}
+          AIRSIM_TRANSPORT_TAG: ${{ inputs.transport_tag }}
         run: |
           set -euo pipefail
           export SIGNED_IPA="$(mktemp -t AirSIM-signed)"
@@ -39,8 +44,11 @@ jobs:
           import os,re,sys,urllib.request,hashlib
           if not all(re.fullmatch('[0-9a-f]{64}',os.environ[k]) for k in ['AIRSIM_SIGNED_SHA256','AIRSIM_ENCRYPTED_SHA256']):
               sys.exit('Invalid expected digest')
+          tag=os.environ['AIRSIM_TRANSPORT_TAG']
+          if not re.fullmatch('ios-verification-[0-9]{6}',tag):
+              sys.exit('Invalid encrypted transport release')
           try:
-              url='https://github.com/2017754545/AirSIMCloud-iOS/releases/download/ios-verification-200131/200131.sealed'
+              url='https://github.com/2017754545/AirSIMCloud-iOS/releases/download/'+tag+'/package.sealed'
               with urllib.request.urlopen(url,timeout=45) as source:
                   raw=source.read(256*1024*1024+1)
               if len(raw)>256*1024*1024 or hashlib.sha256(raw).hexdigest()!=os.environ['AIRSIM_ENCRYPTED_SHA256']:
