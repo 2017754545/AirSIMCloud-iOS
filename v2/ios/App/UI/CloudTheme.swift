@@ -1,28 +1,33 @@
 import SwiftUI
 
 enum CloudTheme: String, CaseIterable, Identifiable, Codable, Sendable {
-    case system, light, dark, ocean, forest, rose
+    case system, light, dark
     var id: String { rawValue }
-    var name: String {
-        switch self {
-        case .system: "深海蓝（默认）"
-        case .light: "浅色"
-        case .dark: "深色"
-        case .ocean: "海蓝"
-        case .forest: "松绿"
-        case .rose: "晨霞"
-        }
+    var name: String { switch self { case .system: "跟随系统"; case .light: "浅色"; case .dark: "深色" } }
+    var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
+    static func restored(_ value: String) -> CloudTheme {
+        switch value { case "ocean", "forest": .dark; case "rose": .light; default: CloudTheme(rawValue: value) ?? .system }
     }
-    var scheme: ColorScheme { self == .light || self == .rose ? .light : .dark }
+    func resolved(for systemScheme: ColorScheme) -> CloudTheme { self == .system ? (systemScheme == .dark ? .dark : .light) : self }
     var palette: Palette {
         switch self {
-        case .system: Palette(bg: 0x060b1b, surface: 0x11141c, field: 0x141a26, ink: 0xffffff, sub: 0xc2ccdb, muted: 0x8e9bb0, accent: 0x0a8ffa, green: 0x30d158, red: 0xff453a)
-        case .light: Palette(bg: 0xf7f9ff, surface: 0xffffff, field: 0xffffff, ink: 0x101820, sub: 0x3c4a5d, muted: 0x6b7a8f, accent: 0x007aa6, green: 0x1a9c46, red: 0xd9382d)
-        case .dark: Palette(bg: 0x12131c, surface: 0x1c1d26, field: 0x23242e, ink: 0xf5f6fa, sub: 0xc5c8d4, muted: 0x9296a5, accent: 0x0a8ffa, green: 0x30d158, red: 0xff453a)
-        case .ocean: Palette(bg: 0x0a1a38, surface: 0x102347, field: 0x122a52, ink: 0xeaf2ff, sub: 0xb8cbe8, muted: 0x87a0c4, accent: 0x0a8ffa, green: 0x3fd07f, red: 0xff5d5d)
-        case .forest: Palette(bg: 0x0d211a, surface: 0x143024, field: 0x173628, ink: 0xeafff2, sub: 0xb6d9c5, muted: 0x86ae98, accent: 0x63d68f, green: 0x63d68f, red: 0xff6b6b)
-        case .rose: Palette(bg: 0xfff5f8, surface: 0xffffff, field: 0xffffff, ink: 0x2a1220, sub: 0x5d3a4b, muted: 0x8a6576, accent: 0xc7477a, green: 0x2e9e63, red: 0xd9385a)
+        case .light: Palette(bg: 0xf2f2f7, surface: 0xffffff, field: 0xe5e5ea, ink: 0x000000, sub: 0x3c3c43, muted: 0x636366, accent: 0x007aff, green: 0x248a3d, red: 0xff3b30)
+        case .system, .dark: Palette(bg: 0x060b1b, surface: 0x11141c, field: 0x1c2230, ink: 0xffffff, sub: 0xc2ccdb, muted: 0x8e9bb0, accent: 0x0a84ff, green: 0x30d158, red: 0xff453a)
         }
+    }
+}
+
+private struct CloudAppearance: ViewModifier {
+    @Environment(\.colorScheme) private var systemScheme
+    let theme: CloudTheme
+    func body(content: Content) -> some View {
+        let palette = theme.resolved(for: systemScheme).palette
+        content.environment(\.palette, palette).tint(palette.tint)
+    }
+}
+extension View {
+    func cloudAppearance(_ theme: CloudTheme) -> some View {
+        modifier(CloudAppearance(theme: theme)).preferredColorScheme(theme.scheme)
     }
 }
 struct Palette: Sendable {
@@ -59,8 +64,7 @@ struct CloudCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }.padding(.horizontal, 16)
-            .background(p.card, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(p.separator, lineWidth: 0.5))
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 struct CloudRow: View {
@@ -84,7 +88,7 @@ struct CloudRow: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             if disclosure { Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundStyle(p.subtle) }
-        }.padding(.vertical, 12).frame(minHeight: 56).contentShape(Rectangle())
+        }.padding(.vertical, 12).frame(minHeight: 52).contentShape(Rectangle())
     }
 }
 struct EmptyCloudView: View {

@@ -16,7 +16,7 @@ import SwiftUI
     }
     var body: some Scene {
         WindowGroup {
-            let theme = CloudTheme(rawValue: themeName) ?? .system
+            let theme = CloudTheme.restored(themeName)
             Group {
                 #if DEBUG
                 if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] { ScreenshotHost(page: page, store: store) }
@@ -25,10 +25,10 @@ import SwiftUI
                 CloudRootView(store: store)
                 #endif
             }
-                .environment(\.palette, theme.palette).tint(theme.palette.tint)
+                .cloudAppearance(theme)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
-                .preferredColorScheme(theme.scheme)
                 .task {
+                    if themeName != theme.rawValue { themeName = theme.rawValue }
                     await requestLaunchPermissions()
                     if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() }
                 }

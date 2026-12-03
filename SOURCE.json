@@ -1,10 +1,10 @@
 {
-  "source_revision": "5ec1fee55f55ca3787885661664b3953417634d0",
-  "build": "200121",
+  "source_revision": "2336f830634dae18284e33357a029568f400b24e",
+  "build": "200122",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
-    "v2/ios/App/AirSIMCloudV2App.swift": "6b19277880c86f450d5548f9acdb9a1ea2d6f7955ecea56da1e32c349ce012d2",
+    "v2/ios/App/AirSIMCloudV2App.swift": "322c0c65e17675d7fd1f0da9405e2a3d950c2cfb1ec2dd5dc6b5f20c539817b3",
     "v2/ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": "6ad2c5c3bbcf972c7f02d217d6afcac3f24a10e30510c7e2d06c582371ed9d22",
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
     "v2/ios/App/CloudStore.swift": "1907acd4785984bf91f1efacfbcbfeec7d99bf8849b5152b49d1ba8ab7e8c205",
@@ -20,12 +20,12 @@
     "v2/ios/App/Platform/CloudSessionCoordinator.swift": "184b2d9d1519bfd475d91944011377b7a5e053cbb9f785266437bb8a3d60ea3e",
     "v2/ios/App/Platform/SessionVault.swift": "c47a43d111a28ba49b5c27135e655272a052b301ce8d40ed00a0fd99c2bc6191",
     "v2/ios/App/UI/AccountManagementViews.swift": "7329dc82d55acd99a1cb6270d6613d926fb223aa3660f6d441cb071552ee23d1",
-    "v2/ios/App/UI/AccountViews.swift": "d8316065cf25ad8a43e5b82532ee678d3548e4f6143827486d4549dc0bbf694d",
-    "v2/ios/App/UI/ActiveCallView.swift": "f607d951920419a71a1f0fdd4b6de4a014908dd6397c15cf977abd887649951f",
+    "v2/ios/App/UI/AccountViews.swift": "264cc11cab601eb693642babd859582bfee7faddb66d945ddf0db9c98890288b",
+    "v2/ios/App/UI/ActiveCallView.swift": "71952c6003f27c7bb319ce9a7868cf87eb090323a2a3d6930db2c0340c221419",
     "v2/ios/App/UI/CallToolsViews.swift": "3f91f6a86c2173ec5aa833c2490276fe190ca0a9c0b2a935f22e93f33f384022",
-    "v2/ios/App/UI/CloudTheme.swift": "66d9c61e5aa455cd41765c1a0ff42e8158bc4eeec846309b2241bc7b7c162771",
+    "v2/ios/App/UI/CloudTheme.swift": "54f6a8c16c8c276e51eece1d90ff9b50daf50538b421629537278fa9309f152c",
     "v2/ios/App/UI/MessageViews.swift": "8dfa7b9a7f56e3806051c9e1d94e7ad87cd290d4582416537697ebe17184c31a",
-    "v2/ios/App/UI/PhoneViews.swift": "3d5dea5881eea9fc27df90220f2d725d1787760b774894e12515cdd09b361b17",
+    "v2/ios/App/UI/PhoneViews.swift": "73838216111fe52c54c83f9c3efec2f15e05fac2f251f0e61aa6a56c8bfb0645",
     "v2/ios/App/UI/ScreenshotHost.swift": "59a3e0f941a9282accf718fbfb853c2d355737310f49548f637da1fb44bba382",
     "v2/ios/AppTests/CallToolsTests.swift": "0e45e93377b5a72a93b89a24058250da554b4fb3ebc91f96172432adfa360522",
     "v2/ios/AppTests/CloudContractTests.swift": "34eb8b87dc25c5bf08770c52b3ba02cd9e9c25a7daac0323caeb7b963700069a",
@@ -44,7 +44,7 @@
     "v2/ios/Sources/AirSIMMedia/MediaFrameCipher.swift": "afd68133bb4e223aad6a6e2d100bca77aeba885ac696456f76a97c05d533b153",
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
-    "v2/ios/UITests/ThemeSmokeTests.swift": "74e99c5dab0e811d265da40d7a4adad46584251744528160eab2ca94e5e824ef",
+    "v2/ios/UITests/ThemeSmokeTests.swift": "e0b089c5ea8bda9e7cf106c155f73b6ced3e857a265023c5526a4378c26480c7",
     "v2/ios/project.yml": "9e73ffbc07d4e56138bec003d056f9b37c4ed5ca56840c9b4912fcffbe6ad531",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450",
@@ -55,7 +55,8 @@
     "v2/ios/App/Platform/CloudLaunchPermissions.swift": "7a806dea2d4d6de4edbc3f32c51687f97707868c9c1b248518690704c14f76d9",
     "v2/ios/UITests/LaunchPermissionsTests.swift": "e2897a9e00df1f68f6e0d6782db7d3b6f0482b209276c6df2bf13ad9134fec7d",
     "v2/ios/App/Platform/DiagnosticCallPlayback.swift": "1dc97378e4e9e0df781a6339a892c30129ca93bb031b0c62e2338c0dc3562092",
-    "v2/ios/AppTests/DiagnosticCallTests.swift": "7ee39381a7036f3fca3189f4260fac8a36c1b84e5d2cf782059b05f5b0998047"
+    "v2/ios/AppTests/DiagnosticCallTests.swift": "7ee39381a7036f3fca3189f4260fac8a36c1b84e5d2cf782059b05f5b0998047",
+    "v2/ios/AppTests/AppearanceTests.swift": "fe9c5150b7f451ccaa17345dddfbeed0896a1c701c482bf2480c3de120e39ee6"
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material"
 }

@@ -185,10 +185,10 @@ struct PhoneKeypad: View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(keySize), spacing: 24), count: 3), spacing: 12) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 VStack(spacing: 2) {
-                        Text(key).font(.system(size: 28, weight: .regular))
+                        Text(key).font(.system(size: 34, weight: .regular))
                         Text(labels[index]).font(.system(size: 10, weight: .medium)).frame(height: 12).foregroundStyle(p.subtle)
                     }.foregroundStyle(p.text).frame(width: keySize, height: keySize).background(p.input, in: Circle())
-                        .overlay(Circle().strokeBorder(p.separator, lineWidth: 0.5))
+    
                     .contentShape(Circle())
                     .gesture(LongPressGesture(minimumDuration: 0.5).exclusively(before: TapGesture()).onEnded { result in
                         switch result {

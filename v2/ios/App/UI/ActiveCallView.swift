@@ -191,9 +191,9 @@ struct ActiveCallView: View {
                         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(p.separator, lineWidth: 0.5))
                 } else {
                     VStack(spacing: 10) {
-                        Image(systemName: symbol).font(.system(size: 24, weight: .regular)).frame(maxWidth: .infinity, minHeight: 60)
-                            .background(selected ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 20))
-                            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(selected ? p.tint.opacity(0.4) : p.separator, lineWidth: 0.5))
+                        Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 72, height: 72)
+                            .background(selected ? p.text : p.field, in: Circle())
+                            .foregroundStyle(selected ? p.background : p.text)
                         Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }
                 }

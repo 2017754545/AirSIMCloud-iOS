@@ -8,6 +8,7 @@ import Speech
 struct AccountView: View {
     @Bindable var store: CloudStore
     @State private var account = AccountManager()
+    @AppStorage("cloud-v2-theme") private var themeName = "system"
     @Environment(\.palette) private var p
     var body: some View {
         CloudPage(title: "") {
@@ -57,7 +58,7 @@ struct AccountView: View {
                 }
                 Divider().overlay(p.separator)
                 NavigationLink { AppearanceView() } label: {
-                    CloudRow(title: "外观", symbol: "paintpalette", value: "六种主题")
+                    CloudRow(title: "外观", symbol: "paintpalette", value: CloudTheme.restored(themeName).name)
                 }.accessibilityIdentifier("account.appearance")
             }
             CloudSectionHeading(title: "支持")
@@ -82,30 +83,23 @@ struct AppearanceView: View {
     @Environment(\.palette) private var p
     var body: some View {
         CloudPage(title: "外观") {
-            Text("选择适合你的主题").font(.title2.weight(.medium))
-            Text("主题会应用到全部页面，也包括通话、短信和设置").font(.subheadline).foregroundStyle(p.subtle)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
+            CloudCard {
                 ForEach(CloudTheme.allCases) { theme in
                     Button { themeName = theme.rawValue } label: {
-                        VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                RoundedRectangle(cornerRadius: 4).fill(theme.palette.text).frame(width: 40, height: 6)
-                                RoundedRectangle(cornerRadius: 8).fill(theme.palette.card).frame(height: 28)
-                                HStack {
-                                    Circle().fill(theme.palette.tint).frame(width: 20, height: 20)
-                                    RoundedRectangle(cornerRadius: 4).fill(theme.palette.secondary.opacity(0.4)).frame(width: 48, height: 4)
-                                }
-                            }.padding(16).frame(maxWidth: .infinity).background(theme.palette.background, in: RoundedRectangle(cornerRadius: 12))
-                            HStack {
-                                Text(theme.name).font(.subheadline).foregroundStyle(p.text)
-                                Spacer(minLength: 0)
-                                Image(systemName: themeName == theme.rawValue ? "checkmark.circle.fill" : "circle").foregroundStyle(themeName == theme.rawValue ? p.tint : p.subtle)
+                        HStack {
+                            Text(theme.name).foregroundStyle(p.text)
+                            Spacer()
+                            if CloudTheme.restored(themeName) == theme {
+                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(p.tint)
                             }
-                        }.padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 20))
-                            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(themeName == theme.rawValue ? p.tint : p.separator, lineWidth: themeName == theme.rawValue ? 1.5 : 0.5))
-                    }.buttonStyle(.plain).accessibilityIdentifier("theme.\(theme.rawValue)").accessibilityValue(themeName == theme.rawValue ? "已选择" : "未选择")
+                        }.frame(minHeight: 52).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("theme.\(theme.rawValue)")
+                        .accessibilityValue(CloudTheme.restored(themeName) == theme ? "已选择" : "未选择")
+                    if theme != CloudTheme.allCases.last { Divider().overlay(p.separator) }
                 }
             }
+            Text("跟随系统会根据 iPhone 的外观设置自动切换浅色和深色。")
+                .font(.footnote).foregroundStyle(p.subtle)
             Label("字号与 VoiceOver 跟随 iPhone 设置", systemImage: "textformat.size").font(.footnote).foregroundStyle(p.subtle)
         }.navigationBarTitleDisplayMode(.inline)
     }
