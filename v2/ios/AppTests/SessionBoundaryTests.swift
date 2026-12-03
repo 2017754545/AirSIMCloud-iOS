@@ -411,17 +411,18 @@ private final class MediaBoundaryScenario: @unchecked Sendable {
     }
 }
 
-private final class DialSubmissionGate: Sendable {
-    private let request = Mutex<SnapshotProtocol?>(nil)
-    var pending: Bool { request.withLock { $0 != nil } }
+private final class DialSubmissionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var request: SnapshotProtocol?
+    var pending: Bool { lock.lock(); defer { lock.unlock() }; return request != nil }
     func receive(_ value: SnapshotProtocol) {
         guard value.request.httpMethod == "POST", value.request.url?.path == "/v2/commands" else {
             value.finish(object: ["error": "unexpected-dial-test-request"], status: 503); return
         }
-        request.withLock { $0 = value }
+        lock.lock(); request = value; lock.unlock()
     }
     func release() {
-        let value = request.withLock { current in let result = current; current = nil; return result }
+        lock.lock(); let value = request; request = nil; lock.unlock()
         value?.finish(object: ["error": "fixture-late-dial-response"], status: 503)
     }
 }
