@@ -174,7 +174,7 @@ struct ConnectionView: View {
     var body: some View {
         CloudPage(title: "检查云端连接") {
             CloudCard {
-                CloudRow(title: "云端地址", symbol: "cloud", value: "airsim.bg5ipl.top", disclosure: false)
+                CloudRow(title: "云端地址", symbol: "cloud", value: "demo.example.com", disclosure: false)
                 CloudRow(title: "传输加密", symbol: "lock.shield", value: "HTTPS", disclosure: false)
                 CloudRow(title: "最近同步", symbol: "clock", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步", disclosure: false)
             }

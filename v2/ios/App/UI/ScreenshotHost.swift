@@ -13,7 +13,7 @@ struct ScreenshotHost: View {
         let store = CloudStore(loadSession: false)
         store.previewMode = true
         let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 **** 0000", callCapable: true, smsCapable: true)
-        let gateway = GatewayDTO(gatewayId: "xiaomi", kind: "android", online: true, capabilities: ["call", "sms"], lines: [line])
+        let gateway = GatewayDTO(gatewayId: "xiaomi", kind: "android", online: true, capabilities: ["call", "sms", "media"], lines: [line])
         store.gateways = [gateway]
         store.selectedCallLine = LineSelection(gateway: gateway, line: line)
         store.selectedSMSLine = store.selectedCallLine
@@ -46,6 +46,7 @@ struct ScreenshotHost: View {
         default: break
         }
         store.tab = ["home": 0, "empty-home": 0, "dial": 1, "delayed-dial": 1, "messages": 2, "messages-history": 2, "empty-messages": 2, "account": 3][page] ?? 0
+        store.audio.update(call: store.presentedCall, auth: store.credentials, gateway: store.gateways.first)
         return store
     }
     var body: some View {

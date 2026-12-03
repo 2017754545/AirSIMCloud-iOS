@@ -20,13 +20,13 @@
     "v2/ios/App/Platform/CloudSessionCoordinator.swift": "184b2d9d1519bfd475d91944011377b7a5e053cbb9f785266437bb8a3d60ea3e",
     "v2/ios/App/Platform/SessionVault.swift": "c47a43d111a28ba49b5c27135e655272a052b301ce8d40ed00a0fd99c2bc6191",
     "v2/ios/App/UI/AccountManagementViews.swift": "7329dc82d55acd99a1cb6270d6613d926fb223aa3660f6d441cb071552ee23d1",
-    "v2/ios/App/UI/AccountViews.swift": "d8316065cf25ad8a43e5b82532ee678d3548e4f6143827486d4549dc0bbf694d",
+    "v2/ios/App/UI/AccountViews.swift": "e375a45cc045269e90b9850214913f410555f972912fbec04491d443e350d1b3",
     "v2/ios/App/UI/ActiveCallView.swift": "f607d951920419a71a1f0fdd4b6de4a014908dd6397c15cf977abd887649951f",
     "v2/ios/App/UI/CallToolsViews.swift": "3f91f6a86c2173ec5aa833c2490276fe190ca0a9c0b2a935f22e93f33f384022",
     "v2/ios/App/UI/CloudTheme.swift": "66d9c61e5aa455cd41765c1a0ff42e8158bc4eeec846309b2241bc7b7c162771",
     "v2/ios/App/UI/MessageViews.swift": "8dfa7b9a7f56e3806051c9e1d94e7ad87cd290d4582416537697ebe17184c31a",
     "v2/ios/App/UI/PhoneViews.swift": "3d5dea5881eea9fc27df90220f2d725d1787760b774894e12515cdd09b361b17",
-    "v2/ios/App/UI/ScreenshotHost.swift": "f903ecc02a909d1809b99afd56c1499255106f99228956cd35df9ae54afc538c",
+    "v2/ios/App/UI/ScreenshotHost.swift": "57590fd88683cb80b7ef0d48db9c20815268278fa7691be43792730abbc9d352",
     "v2/ios/AppTests/CallToolsTests.swift": "0e45e93377b5a72a93b89a24058250da554b4fb3ebc91f96172432adfa360522",
     "v2/ios/AppTests/CloudContractTests.swift": "34eb8b87dc25c5bf08770c52b3ba02cd9e9c25a7daac0323caeb7b963700069a",
     "v2/ios/AppTests/RouteBindingTests.swift": "be1847b7fe09e39509514c7e9124ce8b51126adc48bd1e82fe031ccce98ca2ab",
@@ -54,10 +54,11 @@
     "v2/ios/AppTests/CallPCMRingTests.m": "be31a2d47ee4fcfe3cc78da5942b5d8439f1c347e2ea6bc822b725c808427dae",
     "v2/ios/App/Platform/CloudLaunchPermissions.swift": "7a806dea2d4d6de4edbc3f32c51687f97707868c9c1b248518690704c14f76d9",
     "v2/ios/UITests/LaunchPermissionsTests.swift": "e2897a9e00df1f68f6e0d6782db7d3b6f0482b209276c6df2bf13ad9134fec7d",
-    "v2/ios/UITests/ShowcaseCaptureTests.swift": "0097cddc3ffe578d23105571d90a22a899854dbaecf2eacc3d792c8a2e95c029"
+    "v2/ios/UITests/ShowcaseCaptureTests.swift": "0097cddc3ffe578d23105571d90a22a899854dbaecf2eacc3d792c8a2e95c029",
+    "v2/ios/UITests/LiveTourTests.swift": "f34774543ac1bcfd37441d15a17afae50c5a41626a050f4505c4900ab74ac009"
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
   "showcase_only": true,
-  "capture_data": "masked synthetic fixtures",
+  "capture_data": "anonymous memory-only fixtures and native simulator interaction recording",
   "capture_base_revision": "3a7b40c8f878870b6dd58649f0bee129010cca8f"
 }
