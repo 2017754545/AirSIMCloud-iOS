@@ -24,7 +24,8 @@ struct AccountView: View {
                             Text("账号安全与登录设备").font(.footnote).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 8)
-                }.accessibilityLabel("账号安全").accessibilityIdentifier("account.security")
+                }.accessibilityLabel("\(account.profile?.name ?? store.credentials?.session.principalId ?? "")，账号安全")
+                    .accessibilityIdentifier("account.security")
             }
             Section("设备与线路") {
                 NavigationLink { DevicesView(store: store) } label: {

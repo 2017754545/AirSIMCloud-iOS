@@ -269,7 +269,7 @@ final class ThemeSmokeTests: XCTestCase {
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
             app.launch()
-            XCTAssertTrue(app.staticTexts["account.name"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 10))
             let image = XCTAttachment(screenshot: app.screenshot())
             image.name = "account-reviewed-\(theme)"; image.lifetime = .keepAlways; add(image)
             XCTAssertFalse(app.buttons["来电与短信"].exists)
@@ -363,7 +363,7 @@ final class ThemeSmokeTests: XCTestCase {
                 } else if page == "lines" {
                     XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 10))
                 } else {
-                    let marker = ["home": "home.title", "dial": "dial.number", "messages": "messages.title", "account": "account.name"][page]!
+                    let marker = ["home": "home.title", "dial": "dial.number", "messages": "messages.title", "account": "account.security"][page]!
                     XCTAssertTrue(app.descendants(matching: .any)[marker].waitForExistence(timeout: 10))
                     for label in ["通话", "联系人", "拨号键盘", "消息", "我的"] { XCTAssertTrue(app.tabBars.buttons[label].exists) }
                 }
@@ -432,8 +432,8 @@ final class ThemeSmokeTests: XCTestCase {
         app.launchArguments = ["-cloud-v2-theme", "light"]
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
         app.launch()
-        XCTAssertTrue(app.buttons["账号安全"].waitForExistence(timeout: 10))
-        app.buttons["账号安全"].tap()
+        XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 10))
+        app.buttons["account.security"].tap()
         XCTAssertTrue(app.navigationBars["账号与安全"].waitForExistence(timeout: 5))
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "此设备会话")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["此设备会话"].waitForExistence(timeout: 5))
@@ -442,7 +442,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["账号与安全"].exists)
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["account.name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["拨号键盘"].exists)
     }
     @MainActor func testLoginAcrossAppearanceModes() throws {

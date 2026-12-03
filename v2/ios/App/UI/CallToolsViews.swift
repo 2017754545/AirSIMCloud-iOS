@@ -90,11 +90,11 @@ private struct CallQualityDetails: View {
                 NativeValueRow(title: "本机音频模式", value: "\(audio.hardwareMode) · 重启 \(audio.hardwareRestarts) 次")
                 NativeValueRow(title: "音频输出", value: audio.outputName)
             }
-            Section("缓冲") {
+            Section {
                 NativeValueRow(title: "采集缓冲丢弃", value: "\(audio.capturedSampleDrops) 采样")
                 NativeValueRow(title: "发送缓冲丢弃", value: "\(audio.uplinkQueueDrops) 帧")
                 NativeValueRow(title: "播放缺帧", value: "\(audio.outputMissingSamples) 采样")
-            } footer: {
+            } header: { Text("缓冲") } footer: {
                 Text("计数覆盖当前通话阶段。延迟为此 iPhone 到云端的往返时间；抖动根据收到音频帧的间隔计算。以上指标不代表运营商网络的丢包率或端到端语音延迟。")
             }
             Section { Button("重新连接音频") { audio.reconnect() }.buttonStyle(.borderless) }
