@@ -23,10 +23,14 @@ private final class CallRecordingWriter: @unchecked Sendable {
     private var handles: [FileHandle]
     private let created = Date()
     private let began: TimeInterval
+    private let writePCM: @Sendable (FileHandle, Data) throws -> Void
+    private let onFailure: @Sendable () -> Void
     private var segments: [String?] = [nil, nil]
     private var positions: [UInt64] = [0, 0]
-    init(url: URL, began: TimeInterval) throws {
+    init(url: URL, began: TimeInterval, writePCM: @escaping @Sendable (FileHandle, Data) throws -> Void,
+         onFailure: @escaping @Sendable () -> Void) throws {
         self.url = url; self.began = began
+        self.writePCM = writePCM; self.onFailure = onFailure
         let paths = ["local", "remote"].map { url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\($0).pcm") }
         raw = paths
         var opened: [FileHandle] = []
@@ -42,7 +46,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
     func append(_ data: Data, remote: Bool, segment: String, at arrival: TimeInterval) {
         lock.lock()
         guard accepting else { lock.unlock(); return }
-        guard queued < 1_500 else { partial = true; accepting = false; lock.unlock(); return }
+        guard queued < 1_500 else { lock.unlock(); fail(); return }
         queued += 1; lock.unlock()
         queue.async { [self] in
             defer { lock.lock(); queued -= 1; lock.unlock() }
@@ -54,10 +58,14 @@ private final class CallRecordingWriter: @unchecked Sendable {
             }
             do {
                 try handles[channel].seek(toOffset: positions[channel])
-                try handles[channel].write(contentsOf: data)
+                try writePCM(handles[channel], data)
                 positions[channel] += UInt64(data.count)
-            } catch { lock.lock(); partial = true; accepting = false; lock.unlock() }
+            } catch { fail() }
         }
+    }
+    private func fail() {
+        lock.lock(); let notify = !partial; partial = true; accepting = false; lock.unlock()
+        if notify { onFailure() }
     }
     func finish(_ completion: @escaping @Sendable (Bool, Bool) -> Void) {
         lock.lock(); accepting = false; lock.unlock()
@@ -110,9 +118,12 @@ private final class CallRecordingWriter: @unchecked Sendable {
     private var activeURL: URL?
     private let directory: URL
     private let clock: @Sendable () -> TimeInterval
-    init(directory: URL? = nil, clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    private let writePCM: @Sendable (FileHandle, Data) throws -> Void
+    init(directory: URL? = nil, clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         writePCM: @escaping @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }) {
         self.directory = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
         self.clock = clock
+        self.writePCM = writePCM
     }
     func start() {
         guard !recording, !saving else { return }
@@ -122,7 +133,12 @@ private final class CallRecordingWriter: @unchecked Sendable {
             var folder = directory
             var values = URLResourceValues(); values.isExcludedFromBackup = true; try folder.setResourceValues(values)
             let url = directory.appendingPathComponent(UUID().uuidString + ".caf")
-            writer = try CallRecordingWriter(url: url, began: clock())
+            writer = try CallRecordingWriter(url: url, began: clock(), writePCM: writePCM) { [weak self] in
+                Task { @MainActor in
+                    guard let self, self.activeURL == url, self.recording else { return }
+                    self.stop()
+                }
+            }
             activeURL = url; startedAt = Date(); recording = true; message = nil
         } catch { writer = nil; message = "无法开始录音，请检查本机存储空间" }
     }

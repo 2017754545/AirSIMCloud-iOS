@@ -22,6 +22,69 @@ import Synchronization
         }
         return predicate()
     }
+    func testLateDialSubmissionCannotClearReplacementLoginCallOrRecording() async throws {
+        for account in ["account-a", "account-b"] {
+            let run = UUID().uuidString, gate = DialSubmissionGate()
+            SnapshotProtocol.install(run) { gate.receive($0) }
+            defer { gate.release(); SnapshotProtocol.remove(run) }
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            try coordinator.restore(credential("old"))
+            let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+                configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+            store.requestMicrophonePermission = { true }
+            store.prepareCallAudio = {}
+            store.beginSystemCall = { request in _ = await request.perform() }
+            let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "SIM 1", carrierLabel: "",
+                displayNumber: "", callCapable: true, smsCapable: true)
+            let gateway = GatewayDTO(gatewayId: "g", kind: "u30air", online: true, capabilities: ["media"], lines: [line])
+            let route = LineSelection(gateway: gateway, line: line)
+            store.gateways = [gateway]
+            let pending = Task { await store.dial(peer: "12345", route: route) }
+            let began = await eventually { gate.pending }
+            XCTAssertTrue(began)
+            try coordinator.acceptLogin(credential("replacement", account: account))
+            let replacement = PendingDial(id: UUID(), peer: "67890", route: route)
+            store.pendingDial = replacement
+            let call = CallDTO(gatewayId: "g", callId: "replacement-call", generation: 1, actualLineId: "sim-1",
+                state: "active", peer: "67890", startedAt: 0)
+            store.presentedCall = call
+            store.audio.update(call: call, auth: coordinator.credentials, gateway: gateway)
+            store.audio.startRecording()
+            XCTAssertTrue(store.audio.recordingPending)
+            gate.release()
+            await pending.value
+            XCTAssertEqual(store.pendingDial?.id, replacement.id, "A late rejected dial belongs only to its original login and operation")
+            XCTAssertEqual(store.presentedCall?.id, call.id)
+            XCTAssertTrue(store.audio.recordingPending, "The old request must not stop the replacement call's audio tools")
+            XCTAssertNil(store.errorMessage)
+            store.audio.endCall()
+        }
+    }
+    func testLateSystemCallStartFailureDoesNotEnterFallbackForReplacementLogin() async throws {
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(credential("old"))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator)
+        store.requestMicrophonePermission = { true }; store.prepareCallAudio = {}
+        var completion: CheckedContinuation<Void, Error>?
+        store.beginSystemCall = { _ in try await withCheckedThrowingContinuation { completion = $0 } }
+        let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "SIM 1", carrierLabel: "",
+            displayNumber: "", callCapable: true, smsCapable: true)
+        let gateway = GatewayDTO(gatewayId: "g", kind: "u30air", online: true, capabilities: [], lines: [line])
+        let route = LineSelection(gateway: gateway, line: line)
+        store.gateways = [gateway]
+        let pending = Task { await store.dial(peer: "12345", route: route) }
+        let began = await eventually { completion != nil }
+        XCTAssertTrue(began)
+        try coordinator.acceptLogin(credential("replacement"))
+        let replacement = PendingDial(id: UUID(), peer: "67890", route: route)
+        store.pendingDial = replacement
+        let reply = try XCTUnwrap(completion)
+        reply.resume(throwing: URLError(.cancelled))
+        await pending.value
+        XCTAssertEqual(store.pendingDial?.id, replacement.id)
+        XCTAssertNil(store.callInterfaceMessage, "A stale CallKit error cannot activate foreground audio for the replacement login")
+        XCTAssertNil(store.errorMessage)
+    }
     func testNewLoginStartsSnapshotWithoutWaitingForOldLogin() async throws {
         let run = UUID().uuidString, gate = SnapshotGate(holding: ["old"])
         SnapshotProtocol.install(run) { gate.receive($0) }
@@ -345,6 +408,21 @@ private final class MediaBoundaryScenario: @unchecked Sendable {
             return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "completed"]))
         }
         return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "failed"]))
+    }
+}
+
+private final class DialSubmissionGate: Sendable {
+    private let request = Mutex<SnapshotProtocol?>(nil)
+    var pending: Bool { request.withLock { $0 != nil } }
+    func receive(_ value: SnapshotProtocol) {
+        guard value.request.httpMethod == "POST", value.request.url?.path == "/v2/commands" else {
+            value.finish(object: ["error": "unexpected-dial-test-request"], status: 503); return
+        }
+        request.withLock { $0 = value }
+    }
+    func release() {
+        let value = request.withLock { current in let result = current; current = nil; return result }
+        value?.finish(object: ["error": "fixture-late-dial-response"], status: 503)
     }
 }
 

@@ -12,13 +12,16 @@ import sys
 audio = Path('v2/ios/App/Platform/CloudAudioController.swift')
 runtime = Path('v2/ios/App/Platform/CloudRuntime.swift')
 store = Path('v2/ios/App/CloudStore.swift')
-original = {p: p.read_bytes() for p in [audio, runtime, store]}
+recording = Path('v2/ios/App/Platform/CloudCallRecording.swift')
+original = {p: p.read_bytes() for p in [audio, runtime, store, recording]}
 expected = {
     'AudioSessionBoundaryTests/testOrdinaryCredentialRotationKeepsRecordingForTheSameCall()',
     'CallMuteBoundaryTests/testMutePersistsWithinOneCallButNeverLeaksIntoTheNextCall()',
     'PushRegistrationTests/testNewTokensArrivingDuringAnOlderRegistrationAreNotLost()',
     'PushRegistrationTests/testReplacementLoginRegistersLatestTokensWithItsOwnAccount()',
     'IncomingEventTests/testPreviouslyAcknowledgedIncomingEventResolvesWithoutDrainingBacklog()',
+    'SessionBoundaryTests/testLateDialSubmissionCannotClearReplacementLoginCallOrRecording()',
+    'RecordingFailureTests/testPCMWriteFailureStopsVisibleRecordingAndPreservesWrittenAudio()',
 }
 try:
     source = audio.read_text()
@@ -39,7 +42,13 @@ try:
     lookup = '        if let eventId { return await resolveIncomingEvent(eventId) }\n'
     assert source.count(lookup) == 1
     # Restore the old pending-only lookup: an already acknowledged incoming hint disappears.
-    store.write_text(source.replace(lookup, ''))
+    source = source.replace(lookup, '')
+    ownership = '            guard self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }\n'
+    assert source.count(ownership) == 1
+    store.write_text(source.replace(ownership, ''))
+    source = recording.read_text()
+    assert source.count('        if notify { onFailure() }') == 1
+    recording.write_text(source.replace('        if notify { onFailure() }', '        if notify { _ = onFailure }'))
     help_text = subprocess.check_output(['xcodebuild', '-help'], stderr=subprocess.STDOUT)
     Path('build/audit-baseline-xcodebuild-help.txt').write_bytes(help_text)
     assert b'-collect-test-diagnostics' in help_text

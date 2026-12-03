@@ -53,6 +53,11 @@ struct PendingDial: Identifiable {
     var phase = "正在准备呼叫"
     var cancellationRequested = false
 }
+struct SystemCallRequest: Sendable {
+    let id: UUID
+    let peer: String
+    let perform: @MainActor @Sendable () async -> Bool
+}
 @Observable @MainActor final class CloudStore {
     let sessionCoordinator: CloudSessionCoordinator
     var credentials: SessionCredentials? { sessionCoordinator.credentials }
@@ -75,6 +80,10 @@ struct PendingDial: Identifiable {
     @ObservationIgnored var requestMicrophonePermission: @MainActor () async -> Bool = {
         await AVAudioApplication.requestRecordPermission()
     }
+    @ObservationIgnored var prepareCallAudio: @MainActor () throws -> Void
+    @ObservationIgnored var beginSystemCall: @MainActor (SystemCallRequest) async throws -> Void = { request in
+        try await CloudRuntime.shared.callKit.start(id: request.id, peer: request.peer, perform: request.perform)
+    }
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     var loadingContacts = false
     var contactMessage: String?
@@ -94,7 +103,9 @@ struct PendingDial: Identifiable {
         self.sessionCoordinator = sessionCoordinator
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
-        audio = CloudAudioController(api: api)
+        let audio = CloudAudioController(api: api)
+        self.audio = audio
+        prepareCallAudio = { try audio.prepare() }
         sessionCoordinator.renew = { try await client.refreshSession($0) }
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
@@ -326,19 +337,20 @@ struct PendingDial: Identifiable {
               pendingDial?.cancellationRequested == false else {
             if pendingDial?.id == id { pendingDial = nil }; return
         }
-        do { try audio.prepare() }
+        do { try prepareCallAudio() }
         catch { pendingDial = nil; errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
         let operation = id.uuidString.lowercased()
         outgoingID = id; outgoingGateway = route.gateway.id; outgoingLine = route.line.id
         pendingDial?.phase = "正在提交拨号请求"
         callInterfaceMessage = nil
-        let perform: @MainActor () async -> Bool = { [weak self] in
+        let perform: @MainActor @Sendable () async -> Bool = { [weak self] in
             guard let self, self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
             if self.cancelOutgoingID == id {
                 self.outgoingID = nil; self.pendingDial = nil; self.cancelOutgoingID = nil
                 self.audio.endCall(); return false
             }
             let accepted = await self.submit(kind: "dial", route: route, payload: ["peer": number], operationId: operation)
+            guard self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
             if !accepted { self.outgoingID = nil; self.pendingDial = nil; self.audio.endCall() }
             else {
                 self.pendingDial?.phase = "等待网关确认"
@@ -346,13 +358,15 @@ struct PendingDial: Identifiable {
             }
             return accepted
         }
-        do { try await callKit.start(id: id, peer: number, perform: perform) }
+        do { try await beginSystemCall(SystemCallRequest(id: id, peer: number, perform: perform)) }
         catch {
+            guard outgoingID == id, credentials?.identity == auth.identity else { return }
             // Reuse the exact operation if the system UI cannot accept the transaction.
             callInterfaceMessage = "系统通话界面暂不可用，请保持应用在前台"
             do { try audio.enableForegroundAudio() }
             catch { outgoingID = nil; pendingDial = nil; errorMessage = "无法启用应用内通话音频"; return }
-            if !(await perform()) { outgoingID = nil }
+            let accepted = await perform()
+            if !accepted, outgoingID == id, credentials?.identity == auth.identity { outgoingID = nil }
         }
     }
     private var cancelOutgoingID: UUID?
@@ -376,6 +390,8 @@ struct PendingDial: Identifiable {
                       self.outgoingID == id else { return }
                 do {
                     let result = try await self.api.get(CommandResponse.self, path: "commands/\(id.uuidString.lowercased())", auth: auth)
+                    guard !Task.isCancelled, self.credentials?.identity == auth.identity,
+                          self.outgoingID == id else { return }
                     if ["failed", "expired", "cancelled"].contains(result.state) {
                         self.callKit.end(id, reason: .failed)
                         self.audio.endCall()
@@ -391,11 +407,15 @@ struct PendingDial: Identifiable {
                         return
                     }
                 } catch {
+                    guard !Task.isCancelled, self.credentials?.identity == auth.identity,
+                          self.outgoingID == id else { return }
                     // A lost response does not mean a failed call; keep the same operation ID.
                     self.statusMessage = "正在确认本次拨号结果"
                 }
             }
-            self?.statusMessage = "拨号结果尚未确认，请检查云端连接后刷新"
+            guard let self, !Task.isCancelled, self.credentials?.identity == auth.identity,
+                  self.outgoingID == id else { return }
+            self.statusMessage = "拨号结果尚未确认，请检查云端连接后刷新"
         }
     }
     func callbackRoute(_ call: CallDTO) -> LineSelection? {

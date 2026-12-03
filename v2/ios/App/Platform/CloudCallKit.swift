@@ -102,7 +102,9 @@ import Foundation
             action.fail(); end(action.callUUID, reason: .failed); onStartFailed?(action.callUUID); return
         }
         Task { @MainActor in
-            if await perform() {
+            let accepted = await perform()
+            guard muteRegistry.contains(action.callUUID) else { action.fail(); return }
+            if accepted {
                 self.provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: Date())
                 action.fulfill()
             } else {
