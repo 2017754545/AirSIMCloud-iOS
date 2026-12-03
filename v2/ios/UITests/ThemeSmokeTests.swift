@@ -1,6 +1,34 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testNativeContactCardsAndCallHistoryAcrossPalettes() {
+        for theme in ["light", "dark"] {
+            for page in ["contact", "call-detail"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-cloud-v2-theme", theme]
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launch()
+                XCTAssertTrue(app.buttons["信息"].waitForExistence(timeout: 10))
+                XCTAssertTrue(app.buttons["呼叫"].isHittable)
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "native-card-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+                app.buttons["信息"].tap()
+                XCTAssertTrue(app.navigationBars["新短信"].waitForExistence(timeout: 5))
+                XCTAssertEqual(app.textFields["sms.recipient"].value as? String, "13800000000")
+                app.buttons["取消"].tap()
+                let history = app.buttons[page == "contact" ? "contact.history" : "call.detail.history"]
+                for _ in 0..<4 { if history.isHittable { break }; app.swipeUp() }
+                XCTAssertTrue(history.isHittable); history.tap()
+                XCTAssertTrue(app.navigationBars["通话记录"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.staticTexts["还没有通话记录"].exists)
+                XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+                let historyShot = XCTAttachment(screenshot: app.screenshot())
+                historyShot.name = "native-history-\(page)-\(theme)"; historyShot.lifetime = .keepAlways; add(historyShot)
+                app.navigationBars.buttons.firstMatch.tap()
+                app.terminate()
+            }
+        }
+    }
     @MainActor func testAppearancePickerOffersOnlyTwoPalettesAndSystem() {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"

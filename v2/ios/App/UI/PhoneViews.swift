@@ -234,28 +234,46 @@ struct CallDetailView: View {
     @State private var choosing = false
     @State private var route: LineSelection?
     @State private var callbackSelection: LineSelection?
+    @State private var composing = false
     @Environment(\.palette) private var p
     var body: some View {
         List {
             Section {
-                VStack(spacing: 16) {
-                    CloudAvatar(name: store.displayName(call.peer), size: 88)
-                    Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
-                }.frame(maxWidth: .infinity).padding(.vertical, 16)
-            }.listRowBackground(Color.clear)
+                VStack(spacing: 12) {
+                    NativeContactHeader(name: store.displayName(call.peer), number: call.peer)
+                    HStack(spacing: 12) {
+                        NativeContactAction(title: "信息", symbol: "message.fill") { composing = true }
+                        NativeContactAction(title: "呼叫", symbol: "phone.fill", action: callback)
+                    }
+                }.padding(.bottom, 4)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
             Section {
-                LabeledContent("号码", value: call.peer)
-                LabeledContent("原线路", value: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
-                LabeledContent("时间", value: cloudDate(call.startedAt))
-            }
+                NativePhoneNumberRow(number: call.peer, action: callback)
+            }.listRowBackground(p.card)
             Section {
-                Button("使用原线路回拨", systemImage: "phone.fill") {
-                    if let original = store.callbackRoute(call) { Task { await store.dial(peer: call.peer, route: original) } }
-                    else { choosing = true }
+                NativeCallHistoryRow(call: call).accessibilityIdentifier("call.detail.summary")
+                NavigationLink {
+                    ContactCallHistoryView(store: store, name: store.displayName(call.peer), numbers: [call.peer])
+                } label: { Text("通话记录") }
+                    .accessibilityIdentifier("call.detail.history")
+            }.listRowBackground(p.card)
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("原通话线路").font(.subheadline)
+                    Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                        .font(.body).foregroundStyle(p.subtle).fixedSize(horizontal: false, vertical: true)
+                }
+            } footer: { Text("回拨使用原设备与 SIM；原线路不可用时需重新选择") }
+                .listRowBackground(p.card)
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $composing) {
+                NavigationStack {
+                    ComposeSMSView(store: store, initialPeer: call.peer)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { composing = false } } }
                 }
             }
-        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
-            .navigationTitle("通话详情").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $choosing, onDismiss: {
                 if let selected = callbackSelection {
                     callbackSelection = nil
@@ -268,5 +286,9 @@ struct CallDetailView: View {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { choosing = false } } }
                 }
             }
+    }
+    private func callback() {
+        if let original = store.callbackRoute(call) { Task { await store.dial(peer: call.peer, route: original) } }
+        else { choosing = true }
     }
 }

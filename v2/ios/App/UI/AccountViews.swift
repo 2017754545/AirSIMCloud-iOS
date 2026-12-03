@@ -370,26 +370,28 @@ struct ContactDetailView: View {
     var body: some View {
         List {
             Section {
-                VStack(spacing: 20) {
-                    CloudAvatar(name: contact.name, size: 96)
-                    Text(contact.name).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
-                    HStack(spacing: 16) {
-                        Button { choose(.phone) } label: { Label("呼叫", systemImage: "phone.fill").frame(maxWidth: .infinity, minHeight: 44) }
-                        Button { choose(.message) } label: { Label("信息", systemImage: "message.fill").frame(maxWidth: .infinity, minHeight: 44) }
-                    }.buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(contact.numbers.isEmpty)
-                }.frame(maxWidth: .infinity).padding(.vertical, 16)
+                VStack(spacing: 12) {
+                    NativeContactHeader(name: contact.name)
+                    HStack(spacing: 12) {
+                        NativeContactAction(title: "信息", symbol: "message.fill") { choose(.message) }
+                        NativeContactAction(title: "呼叫", symbol: "phone.fill") { choose(.phone) }
+                    }.disabled(contact.numbers.isEmpty)
+                }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
             Section {
                 ForEach(contact.numbers, id: \.self) { number in
-                    Button { perform(.phone, number: number) } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("电话").font(.caption).foregroundStyle(p.text)
-                            Text(number).font(.title3).foregroundStyle(p.tint)
-                        }.padding(.vertical, 4)
-                    }.contextMenu { Button("复制号码", systemImage: "doc.on.doc") { UIPasteboard.general.string = number } }
+                    NativePhoneNumberRow(number: number) { perform(.phone, number: number) }
                 }
                 if contact.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
+            }.listRowBackground(p.card)
+            Section {
+                NavigationLink {
+                    ContactCallHistoryView(store: store, name: contact.name, numbers: contact.numbers)
+                } label: { Text("通话记录") }
+                    .accessibilityIdentifier("contact.history")
             } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
+                .listRowBackground(p.card)
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
