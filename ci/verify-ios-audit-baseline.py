@@ -33,7 +33,12 @@ try:
     source = source.replace(old, '''        guard !registering else { return }
         registrationPending = true''')
     runtime.write_text(source)
-    command = ['xcodebuild', '-project', 'v2/ios/AirSIMCloudV2.xcodeproj', '-scheme', 'AirSIMCloudV2',
+    help_text = subprocess.check_output(['xcodebuild', '-help'], stderr=subprocess.STDOUT)
+    Path('build/audit-baseline-xcodebuild-help.txt').write_bytes(help_text)
+    assert b'-collect-test-diagnostics' in help_text
+    # These four failures are intentional. Do not spend ten minutes collecting
+    # a simulator sysdiagnose before the restored candidate can be tested.
+    command = ['xcodebuild', '-collect-test-diagnostics', 'never', '-project', 'v2/ios/AirSIMCloudV2.xcodeproj', '-scheme', 'AirSIMCloudV2',
         '-destination', 'platform=iOS Simulator,id=' + sys.argv[1],
         '-derivedDataPath', 'build/ios-simulator', '-resultBundlePath', 'build/audit-baseline.xcresult']
     command += ['-only-testing:AirSIMCloudV2Tests/' + x.removesuffix('()') for x in sorted(expected)]
