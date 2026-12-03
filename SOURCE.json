@@ -1,5 +1,5 @@
 {
-  "source_revision": "2336f830634dae18284e33357a029568f400b24e",
+  "source_revision": "41e3510b8a450788ab70262efac6e990815393bf",
   "build": "200122",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -45,7 +45,7 @@
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
     "v2/ios/UITests/ThemeSmokeTests.swift": "e0b089c5ea8bda9e7cf106c155f73b6ced3e857a265023c5526a4378c26480c7",
-    "v2/ios/project.yml": "9e73ffbc07d4e56138bec003d056f9b37c4ed5ca56840c9b4912fcffbe6ad531",
+    "v2/ios/project.yml": "7099880fcd6753719aa0694b080bd30e930052e83a72db4fea9d464e3fdd6a77",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450",
     "v2/ios/App/Platform/CallHardwareIO.h": "3f7fa5c47e14360c1b7d60a0440529d5ad5dee6b9b9ad518094c78ba832719dc",
