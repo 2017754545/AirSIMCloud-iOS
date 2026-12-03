@@ -49,12 +49,34 @@ final class ThemeSmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
         app.launch()
-        app.tabBars.buttons["联系人"].tap()
+        XCTAssertTrue(app.tabBars.buttons["联系人"].waitForExistence(timeout: 10)); app.tabBars.buttons["联系人"].tap()
         app.buttons["contact.contact"].tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "13800000000")).firstMatch.tap()
         XCTAssertTrue(app.buttons["dial.call"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["dial.number"].label, "13800000000")
         XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+    }
+    @MainActor func testMyTabKeepsPreviousSecondaryAndTertiaryMenus() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        app.launch()
+        let my = app.tabBars.buttons["我的"]
+        XCTAssertTrue(my.waitForExistence(timeout: 10)); my.tap()
+        XCTAssertFalse(app.tabBars.buttons["搜索"].exists)
+        let security = app.buttons["account.security"]
+        XCTAssertTrue(security.waitForExistence(timeout: 5)); security.tap()
+        XCTAssertTrue(app.navigationBars["账号与安全"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "此设备会话")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["此设备会话"].waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-my-tertiary-session"; shot.lifetime = .keepAlways; add(shot)
+        app.navigationBars.buttons.firstMatch.tap(); app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["account.permissions"].exists)
+        for id in ["account.appearance", "account.connection", "account.help"] {
+            let entry = app.buttons[id]
+            for _ in 0..<5 { if entry.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(entry.isHittable, id)
+            entry.tap(); app.navigationBars.buttons.firstMatch.tap()
+        }
     }
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {

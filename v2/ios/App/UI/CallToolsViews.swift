@@ -102,13 +102,13 @@ struct RecordingsView: View {
     @State private var playing: String?
     @State private var deleting: CallRecording?
     var body: some View {
-        CloudPage(title: "通话录音") {
+        NativeSettingsPage(title: "通话录音") {
             Label("保存在此 iPhone，不上传云端", systemImage: "iphone").font(.subheadline).foregroundStyle(p.subtle)
             if recorder.recordings.isEmpty {
                 EmptyCloudView(title: "还没有录音", message: "接通后在通话页面手动开启，结束后可在这里回放和分享", symbol: "waveform")
             }
             ForEach(recorder.recordings) { recording in
-                CloudCard {
+                Section {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             VStack(alignment: .leading, spacing: 6) {

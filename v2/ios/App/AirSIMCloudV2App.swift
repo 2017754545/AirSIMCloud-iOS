@@ -103,6 +103,19 @@ struct CloudPage<Content: View>: View {
             .toolbarBackground(.visible, for: .navigationBar, .tabBar)
     }
 }
+// Shared native settings container for the secondary and tertiary account pages.
+struct NativeSettingsPage<Content: View>: View {
+    @Environment(\.palette) private var p
+    let title: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        Form { content }
+            .environment(\.nativeSettings, true)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(p.background)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+}
 struct LoginView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p

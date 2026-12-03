@@ -56,7 +56,9 @@ extension Color {
         green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255, opacity: 1) }
 }
 private struct PaletteKey: EnvironmentKey { static let defaultValue = CloudTheme.system.palette }
+private struct NativeSettingsKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    var nativeSettings: Bool { get { self[NativeSettingsKey.self] } set { self[NativeSettingsKey.self] = newValue } }
     var palette: Palette { get { self[PaletteKey.self] } set { self[PaletteKey.self] = newValue } }
 }
 struct CloudCard<Content: View>: View {
@@ -69,6 +71,7 @@ struct CloudCard<Content: View>: View {
 }
 struct CloudRow: View {
     @Environment(\.palette) private var p
+    @Environment(\.nativeSettings) private var nativeSettings
     let title: String
     var symbol: String = "chevron.right"
     var value: String = ""
@@ -88,7 +91,7 @@ struct CloudRow: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             if disclosure { Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundStyle(p.subtle) }
-        }.padding(.vertical, 12).frame(minHeight: 52).contentShape(Rectangle())
+        }.padding(.vertical, nativeSettings ? 4 : 12).frame(minHeight: nativeSettings ? 36 : 52).contentShape(Rectangle())
     }
 }
 struct EmptyCloudView: View {

@@ -64,7 +64,7 @@ struct AccountView: View {
                     CloudRow(title: "关于", symbol: "info.circle", disclosure: false)
                 }
             }
-        }.scrollContentBackground(.hidden).background(p.background).navigationTitle("我的").task { if !store.previewMode { await account.loadProfile(store) } }
+        }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("我的").task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
 struct AppearanceView: View {
@@ -91,10 +91,10 @@ struct AppearanceView: View {
 struct DevicesView: View {
     @Bindable var store: CloudStore
     var body: some View {
-        CloudPage(title: "设备状态") {
+        NativeSettingsPage(title: "设备状态") {
             if store.gateways.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "请检查私人服务端的设备授权与网关配对状态", symbol: "iphone") }
             ForEach(store.gateways) { gateway in
-                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { CloudCard { CloudRow(title: gateway.name, symbol: "iphone", value: gateway.online ? "在线" : "离线") } }
+                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { CloudRow(title: gateway.name, symbol: "iphone", value: gateway.online ? "在线" : "离线", disclosure: false) }
             }
         }.refreshable { await store.refresh() }
     }
@@ -103,16 +103,16 @@ struct GatewayDetailView: View {
     @Bindable var store: CloudStore
     let gatewayID: String
     var body: some View {
-        CloudPage(title: "设备与 SIM 信息") {
+        NativeSettingsPage(title: "设备与 SIM 信息") {
             if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
-                CloudCard {
+                Section {
                     CloudRow(title: "设备", symbol: "iphone", value: gateway.name, disclosure: false)
                     CloudRow(title: "云端状态", symbol: "cloud", value: gateway.online ? "在线" : "离线", disclosure: false)
                     CloudRow(title: "设备类型", symbol: "network", value: gateway.kind == "u30air" ? "U30 Air" : "Android 网关", disclosure: false)
                     CloudRow(title: "最近上报", symbol: "clock", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报", disclosure: false)
                 }
                 ForEach(gateway.lines) { line in
-                    CloudCard {
+                    Section {
                         CloudRow(title: "SIM \(line.slotIndex + 1)", symbol: "simcard", value: line.numberText, disclosure: false)
                         CloudRow(title: "运营商", symbol: "antenna.radiowaves.left.and.right", value: line.carrierName.isEmpty ? "运营商未上报" : line.carrierName, disclosure: false)
                         CloudRow(title: "电话", symbol: "phone", value: line.callCapable ? "可用" : "不可用", disclosure: false)
@@ -128,8 +128,8 @@ struct GatewayDetailView: View {
 struct SessionDetailView: View {
     let store: CloudStore
     var body: some View {
-        CloudPage(title: "此设备会话") {
-            CloudCard {
+        NativeSettingsPage(title: "此设备会话") {
+            Section {
                 CloudRow(title: "设备", symbol: "iphone", value: "iPhone", disclosure: false)
                 CloudRow(title: "到期时间", symbol: "clock", value: store.credentials.map { cloudDate($0.session.absoluteExpiresAt) } ?? "尚未确认", disclosure: false)
                 CloudRow(title: "保持登录", symbol: "key", value: store.credentials?.refreshExpiresAt != nil ? "已开启" : "未开启", disclosure: false)
@@ -150,8 +150,8 @@ struct ConnectionView: View {
     @State private var elapsed: Double?
     @State private var succeeded = false
     var body: some View {
-        CloudPage(title: "检查云端连接") {
-            CloudCard {
+        NativeSettingsPage(title: "检查云端连接") {
+            Section {
                 CloudRow(title: "云端地址", symbol: "cloud", value: "airsim.bg5ipl.top", disclosure: false)
                 CloudRow(title: "传输加密", symbol: "lock.shield", value: "HTTPS", disclosure: false)
                 CloudRow(title: "最近同步", symbol: "clock", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步", disclosure: false)
@@ -166,12 +166,12 @@ struct ConnectionView: View {
                     checking = false
                 }
             } label: {
-                HStack { if checking { ProgressView().tint(.white) }; Text(checking ? "正在检查连接…" : "检查连接") }
-            }.buttonStyle(PrimaryCloudButton()).disabled(checking).accessibilityIdentifier("connection.check")
+                HStack { if checking { ProgressView() }; Text(checking ? "正在检查连接…" : "检查连接") }
+            }.buttonStyle(.borderless).disabled(checking).accessibilityIdentifier("connection.check")
             if let result {
                 Label(result, systemImage: succeeded ? "checkmark.circle" : "exclamationmark.circle")
                     .foregroundStyle(succeeded ? p.positive : p.negative).accessibilityIdentifier("connection.result")
-                CloudCard {
+                Section {
                     CloudRow(title: "检查时间", symbol: "clock", value: checkedAt.map { $0.formatted(date: .omitted, time: .standard) } ?? "", disclosure: false)
                     CloudRow(title: "同步耗时", symbol: "arrow.left.arrow.right", value: elapsed.map { String(format: "%.0f ms", $0) } ?? "", disclosure: false)
                     CloudRow(title: "在线网关", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) / \(store.gateways.count)", disclosure: false)
@@ -183,11 +183,11 @@ struct ConnectionView: View {
 }
 struct HelpView: View {
     var body: some View {
-        CloudPage(title: "帮助中心") {
-            CloudCard {
-                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和验证器当前六位代码。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { CloudRow(title: "登录与账号", symbol: "person") }
-                NavigationLink { GuideView(title: "电话与选卡", text: "拨号前选择设备和 SIM。最近通话回拨使用记录中的原网关与 SIM；原线路不可用时，请明确选择其他线路，不会自动借用另一张卡。") } label: { CloudRow(title: "电话与选卡", symbol: "phone") }
-                NavigationLink { GuideView(title: "短信与通知", text: "短信通过所选网关的 SIM 发送。系统接受发送不代表对方收到。允许系统通知后，收到的新短信可显示提醒。") } label: { CloudRow(title: "短信与通知", symbol: "message") }
+        NativeSettingsPage(title: "帮助中心") {
+            Section {
+                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和验证器当前六位代码。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { CloudRow(title: "登录与账号", symbol: "person", disclosure: false) }
+                NavigationLink { GuideView(title: "电话与选卡", text: "拨号前选择设备和 SIM。最近通话回拨使用记录中的原网关与 SIM；原线路不可用时，请明确选择其他线路，不会自动借用另一张卡。") } label: { CloudRow(title: "电话与选卡", symbol: "phone", disclosure: false) }
+                NavigationLink { GuideView(title: "短信与通知", text: "短信通过所选网关的 SIM 发送。系统接受发送不代表对方收到。允许系统通知后，收到的新短信可显示提醒。") } label: { CloudRow(title: "短信与通知", symbol: "message", disclosure: false) }
             }
         }
     }
@@ -195,12 +195,12 @@ struct HelpView: View {
 struct GuideView: View {
     let title: String
     let text: String
-    var body: some View { CloudPage(title: title) { Text(text).font(.body).lineSpacing(6) }.navigationBarTitleDisplayMode(.inline) }
+    var body: some View { NativeSettingsPage(title: title) { Text(text).font(.body).lineSpacing(6) }.navigationBarTitleDisplayMode(.inline) }
 }
 struct AboutView: View {
     var body: some View {
-        CloudPage(title: "关于") {
-            CloudCard {
+        NativeSettingsPage(title: "关于") {
+            Section {
                 CloudRow(title: "AirSIM", symbol: "phone.connection", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))", disclosure: false)
                 CloudRow(title: "用途", symbol: "person", value: "私人云电话与短信", disclosure: false)
             }
@@ -215,8 +215,8 @@ struct NotificationSettingsView: View {
     @State private var microphone = "检查中"
     @State private var speech = "检查中"
     var body: some View {
-        CloudPage(title: "通知与系统权限") {
-            CloudCard {
+        NativeSettingsPage(title: "通知与系统权限") {
+            Section {
                 CloudRow(title: "通知", symbol: "bell", value: notifications, disclosure: false)
                 CloudRow(title: "麦克风", symbol: "mic", value: microphone, disclosure: false)
                 CloudRow(title: "语音识别", symbol: "waveform", value: speech, disclosure: false)
@@ -231,11 +231,11 @@ struct NotificationSettingsView: View {
                     } catch { notifications = "暂时无法获取权限" }
                     await updatePermissions()
                 }
-            }.buttonStyle(PrimaryCloudButton())
+            }.buttonStyle(.borderless)
             Button("允许通话使用麦克风") {
                 Task { _ = await AVAudioApplication.requestRecordPermission(); await updatePermissions() }
-            }.buttonStyle(PrimaryCloudButton())
-            Button("打开系统设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(PrimaryCloudButton())
+            }.buttonStyle(.borderless)
+            Button("打开系统设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless)
         }.navigationBarTitleDisplayMode(.inline).task { await updatePermissions() }
             .onChange(of: phase) { _, value in if value == .active { Task { await updatePermissions() } } }
     }
