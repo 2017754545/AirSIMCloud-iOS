@@ -35,6 +35,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testEmptySMSAndContactSearchShowOneMatchingState
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSFullBodySheetReturnsToThreadAcrossSixThemes) ;;
+  permissions) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests/LaunchPermissionsTests) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;

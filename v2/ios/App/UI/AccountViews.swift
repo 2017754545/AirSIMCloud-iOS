@@ -175,7 +175,7 @@ struct HelpView: View {
     var body: some View {
         CloudPage(title: "帮助中心") {
             CloudCard {
-                NavigationLink { GuideView(title: "登录与账号", text: "使用私人服务端提供的账号、成员 ID 和设备 ID 登录，并输入密码及验证器当前六位代码。设备 ID 标识此客户端；账号授权决定可使用的网关与 SIM。") } label: { CloudRow(title: "登录与账号", symbol: "person") }
+                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和验证器当前六位代码。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { CloudRow(title: "登录与账号", symbol: "person") }
                 NavigationLink { GuideView(title: "电话与选卡", text: "拨号前选择设备和 SIM。最近通话回拨使用记录中的原网关与 SIM；原线路不可用时，请明确选择其他线路，不会自动借用另一张卡。") } label: { CloudRow(title: "电话与选卡", symbol: "phone") }
                 NavigationLink { GuideView(title: "短信与通知", text: "短信通过所选网关的 SIM 发送。系统接受发送不代表对方收到。允许系统通知后，收到的新短信可显示提醒。") } label: { CloudRow(title: "短信与通知", symbol: "message") }
             }

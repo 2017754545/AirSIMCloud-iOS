@@ -28,9 +28,24 @@ import SwiftUI
                 .environment(\.palette, theme.palette).tint(theme.palette.tint)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .preferredColorScheme(theme.scheme)
-                .task { if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() } }
-                .onChange(of: phase) { _, value in if value == .active { Task { await store.synchronizeEvents() } } }
+                .task {
+                    await requestLaunchPermissions()
+                    if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() }
+                }
+                .onChange(of: phase) { _, value in
+                    if value == .active {
+                        Task { await requestLaunchPermissions(); await store.synchronizeEvents() }
+                    }
+                }
         }
+    }
+    private func requestLaunchPermissions() async {
+        guard !store.previewMode else { return }
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["XCTestConfigurationFilePath"] != nil && environment["AIRSIM_TEST_LAUNCH_PERMISSIONS"] != "1" { return }
+        #endif
+        await CloudLaunchPermissions.shared.requestIfNeeded()
     }
 }
 struct CloudRootView: View {
