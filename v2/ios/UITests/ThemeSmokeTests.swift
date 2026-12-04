@@ -10,7 +10,11 @@ final class ThemeSmokeTests: XCTestCase {
             let notification = app.buttons["notification.\(kind)"]
             XCTAssertTrue(notification.waitForExistence(timeout: 10)); notification.tap()
             if kind == "sms" { XCTAssertTrue(app.buttons["thread.contact"].waitForExistence(timeout: 10)) }
-            if kind == "call" { XCTAssertTrue(app.buttons["call.detail.history"].waitForExistence(timeout: 10)) }
+            if kind == "call" {
+                let history = app.buttons["call.detail.history"]
+                for _ in 0..<4 { if history.isHittable { break }; app.swipeUp() }
+                XCTAssertTrue(history.isHittable)
+            }
             if kind == "voicemail" { XCTAssertTrue(app.navigationBars["语音留言"].waitForExistence(timeout: 10)) }
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "notification-\(kind)-detail"; shot.lifetime = .keepAlways; add(shot)
             app.terminate()
@@ -595,7 +599,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.launchArguments = ["-cloud-v2-theme", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["call.state"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["call.timer"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["call.options"].isHittable)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "call-largest-text"; screenshot.lifetime = .keepAlways; add(screenshot)

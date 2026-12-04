@@ -155,7 +155,7 @@ struct VoicemailDetailView: View {
             if let error { Section { Text(error).foregroundStyle(.secondary) } }
         }.navigationTitle("语音留言").navigationBarTitleDisplayMode(.inline)
             .task {
-                guard let auth = store.credentials else { return }
+                guard !store.previewMode, let auth = store.credentials else { return }
                 do { url = try await store.voicemail.files.audio(memo, owner: auth.owner) }
                 catch { self.error = error.localizedDescription }
             }

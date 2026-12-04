@@ -96,6 +96,8 @@ import Synchronization
     func testVoicemailOpensExactGatewayMemoAndNeverAnotherMemo() async throws {
         let store = CloudStore(loadSession:false)
         store.sessionCoordinator.usePreview(login())
+        // Finish the login's disk load before installing the in-memory routing fixture.
+        await store.voicemail.waitForSync()
         let item = VoicemailItem(id: "memo", callId:"c", actualLineId:"sim-2", peer:"13800000000", sha256:String(repeating:"a",count:64), generation:2,createdAt:1000,duration:1,bytes:16044,partial:false)
         store.voicemail.messages = [.init(gatewayId:"other",item:item,receiptId:"r1",acknowledged:true),.init(gatewayId:"g",item:item,receiptId:"r2",acknowledged:true)]
         let data = try JSONSerialization.data(withJSONObject:event(type:"voicemail.received"))

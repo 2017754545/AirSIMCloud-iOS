@@ -123,6 +123,7 @@ struct ScreenshotHost: View {
         var payload = CloudEventDTO.Payload(callId: call.callId, generation: call.generation,
             actualLineId: kind == "sms" ? message.actualLineId : call.actualLineId, deliveryId: message.deliveryId)
         if kind == "voicemail" {
+            await store.voicemail.waitForSync()
             let item = VoicemailItem(id: "12345678-1234-4123-8123-123456789abc", callId: call.callId,
                 actualLineId: call.actualLineId, peer: call.peer, sha256: String(repeating: "a", count: 64),
                 generation: call.generation, createdAt: Date().timeIntervalSince1970 * 1000, duration: 1, bytes: 16044, partial: false)

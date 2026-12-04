@@ -70,14 +70,14 @@ struct ActiveCallView: View {
                             if display.state == "active", let since = display.activeAt {
                                 Text(Date(timeIntervalSince1970: since / 1000), style: .timer)
                                     .font(.system(.title2, design: .default, weight: .medium)).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.timer")
-                            } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary) }
+                            } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary).accessibilityIdentifier("call.state") }
                             Text(store.displayName(display.peer)).font(.system(.largeTitle, design: .default, weight: .semibold))
                                 .multilineTextAlignment(.center).textSelection(.enabled)
                             if store.displayName(display.peer) != display.peer { Text(display.peer).font(.title2).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.peer") }
                             PhoneLocationLabel(number: display.peer, font: .title3.weight(.medium))
                             Text(lineCaption(store, gateway: display.gatewayId, line: display.lineId))
                                 .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
-                        }.padding(.top, 58).accessibilityIdentifier("call.state")
+                        }.padding(.top, 58)
                         Spacer(minLength: 24)
                         if store.audio.interpreter.enabled {
                             transcript(title: "对方", source: store.audio.interpreter.remoteText,
