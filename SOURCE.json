@@ -1,5 +1,5 @@
 {
-  "source_revision": "b7c3dcaf4eb5856c9c8aa505343e9cec56399f41",
+  "source_revision": "e4a8e9587f2d04e077010ad05055acd9be65de1d",
   "build": "200133",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -44,7 +44,7 @@
     "v2/ios/Sources/AirSIMMedia/MediaFrameCipher.swift": "afd68133bb4e223aad6a6e2d100bca77aeba885ac696456f76a97c05d533b153",
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
-    "v2/ios/UITests/ThemeSmokeTests.swift": "959a61eaa1b5a4d41b99f2761db52cffe376220b839395a4f4a7ebf5059d0c9e",
+    "v2/ios/UITests/ThemeSmokeTests.swift": "cf594e6e8b9d8248bd24403be97d7db4422033ac600f6e8d92d8c687437c97d6",
     "v2/ios/project.yml": "9b45e060ff22e3f237b0b27889c407b89cc1113041f18e38d2cf2c830aa2b1f9",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450",

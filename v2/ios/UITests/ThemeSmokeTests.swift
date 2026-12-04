@@ -8,7 +8,7 @@ final class ThemeSmokeTests: XCTestCase {
                 app.launchArguments = ["-cloud-v2-theme", theme]
                 app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
                 app.launch()
-                XCTAssertTrue(app.staticTexts["北京 · 中国移动"].firstMatch.waitForExistence(timeout: 10), page)
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "北京 · 中国移动")).firstMatch.waitForExistence(timeout: 10), page)
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "offline-location-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
                 app.terminate()
