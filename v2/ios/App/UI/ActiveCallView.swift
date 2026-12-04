@@ -21,6 +21,7 @@ struct PendingDialView: View {
                 .frame(width: 112, height: 112).background(p.card, in: Circle())
             Text(store.displayName(pending.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
             if store.displayName(pending.peer) != pending.peer { Text(pending.peer).font(.title3).foregroundStyle(p.subtle) }
+            PhoneLocationLabel(number: pending.peer)
             ProgressView().tint(p.tint)
             Text(pending.phase).font(.subheadline).foregroundStyle(p.tint).accessibilityIdentifier("dial.pending")
             Text("\(pending.route.gateway.name) · SIM \(pending.route.line.slotIndex + 1) · \(pending.route.line.caption)")
@@ -94,6 +95,7 @@ struct ActiveCallView: View {
                             Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold))
                                 .multilineTextAlignment(.center).textSelection(.enabled)
                             if store.displayName(call.peer) != call.peer { Text(call.peer).font(.title3).foregroundStyle(p.subtle) }
+                            PhoneLocationLabel(number: call.peer)
                             Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
                                 .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
                         }.padding(.top, 28).accessibilityIdentifier("call.state")

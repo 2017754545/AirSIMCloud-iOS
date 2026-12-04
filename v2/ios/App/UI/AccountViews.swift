@@ -226,7 +226,9 @@ struct AboutView: View {
             Section {
                 NativeValueRow(title: "AirSIM", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
+                NativeValueRow(title: "离线号段库", value: "497,210 条")
             }
+            Section {} footer: { Text("归属地与运营商按号段库匹配，不代表实时位置；携号转网后运营商可能不同") }
             Section {} footer: { Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption) }
         }.navigationBarTitleDisplayMode(.inline)
     }
@@ -329,7 +331,10 @@ struct ContactsView: View {
                 Section(group.key) {
                     ForEach(group.contacts) { contact in
                         Button { selectedContact = contact } label: {
-                            Text(contact.name).font(.body.weight(.medium)).padding(.vertical, 4)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(contact.name).font(.body.weight(.medium))
+                                if contact.numbers.count == 1, let number = contact.numbers.first { PhoneLocationLabel(number: number) }
+                            }.padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("contact.\(contact.id)")
                     }

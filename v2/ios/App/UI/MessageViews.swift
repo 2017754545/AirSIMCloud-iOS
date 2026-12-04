@@ -25,6 +25,7 @@ struct MessagesView: View {
                                     .font(.caption).foregroundStyle(p.subtle)
                             }
                             Text(message.body).font(.subheadline).foregroundStyle(p.secondary).lineLimit(2)
+                            PhoneLocationLabel(number: message.peer)
                             Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
                                 .font(.caption2).foregroundStyle(p.subtle).lineLimit(1)
                         }
@@ -116,6 +117,12 @@ struct MessageThreadView: View {
             }
             .background(p.card).foregroundStyle(p.text)
             .navigationTitle(store.displayName(message.peer)).navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if PhoneLocationDirectory.shared?.lookup(message.peer) != nil {
+                    PhoneLocationLabel(number: message.peer).padding(.vertical, 4)
+                        .frame(maxWidth: .infinity).background(p.background)
+                }
+            }
             .toolbar(.visible, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {

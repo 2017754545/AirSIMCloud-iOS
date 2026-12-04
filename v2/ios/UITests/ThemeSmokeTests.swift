@@ -1,6 +1,20 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testOfflineLocationAppearsInPhoneContactAndSMS() {
+        for theme in ["light", "dark"] {
+            for page in ["dial", "call", "thread", "contact", "call-detail"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-cloud-v2-theme", theme]
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launch()
+                XCTAssertTrue(app.staticTexts["北京 · 中国移动"].firstMatch.waitForExistence(timeout: 10), page)
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "offline-location-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+                app.terminate()
+            }
+        }
+    }
     @MainActor func testNativeContactCardsAndCallHistoryAcrossPalettes() {
         for theme in ["light", "dark"] {
             for page in ["contact", "call-detail"] {

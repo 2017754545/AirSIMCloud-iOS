@@ -308,8 +308,19 @@ struct SystemCallRequest: Sendable {
         selectedCallLine = route
     }
     func displayName(_ number: String) -> String {
-        let normalized = number.filter(\.isNumber)
-        return contacts.first { $0.numbers.contains { $0.filter(\.isNumber) == normalized } }?.name ?? number
+        guard let canonical = PhoneNumberText.dialable(number) else { return number }
+        let normalized = PhoneLocationDirectory.mobile(canonical) ?? canonical
+        return contacts.first { contact in
+            !contact.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && contact.numbers.contains {
+                guard let value = PhoneNumberText.dialable($0) else { return false }
+                return (PhoneLocationDirectory.mobile(value) ?? value) == normalized
+            }
+        }?.name ?? number
+    }
+    func systemCallerName(_ number: String) -> String {
+        let name = displayName(number)
+        guard let location = PhoneLocationDirectory.shared?.lookup(number) else { return name }
+        return "\(name) · \(location.description)"
     }
     func dial(peer: String? = nil, route: LineSelection? = nil) async {
         if !previewMode { CloudRuntime.shared.cancelDiagnostics() }

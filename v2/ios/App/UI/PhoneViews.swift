@@ -28,6 +28,7 @@ struct HomeView: View {
                                 .foregroundStyle(call.terminalReason == "missed" ? p.negative : p.text)
                             Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
                                 .font(.caption).foregroundStyle(p.subtle).lineLimit(1)
+                            PhoneLocationLabel(number: call.peer)
                         }
                         Spacer(minLength: 4)
                         Text(Date(timeIntervalSince1970: call.startedAt / 1000), format: .dateTime.month().day())
@@ -149,6 +150,7 @@ struct DialView: View {
                             .lineLimit(1).minimumScaleFactor(0.4).frame(minHeight: 44).accessibilityIdentifier("dial.number")
                         let name = store.displayName(store.dialedNumber)
                         Text(name == store.dialedNumber ? " " : name).font(.subheadline).foregroundStyle(p.tint)
+                        PhoneLocationLabel(number: store.dialedNumber)
                     }.frame(maxWidth: .infinity)
                     PhoneKeypad(keySize: keySize) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
                     HStack(spacing: 24) {

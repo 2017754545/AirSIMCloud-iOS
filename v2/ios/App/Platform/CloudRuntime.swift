@@ -84,7 +84,7 @@ import CryptoKit
             guard let store, store.credentials != nil else { callKit.end(id, reason: .failed); return }
             let call = await store.synchronizeEvents(eventId: eventId)
             if let call, ["incoming", "connecting", "active"].contains(call.state) {
-                callKit.bindIncoming(call, to: id, name: store.displayName(call.peer))
+                callKit.bindIncoming(call, to: id, name: store.systemCallerName(call.peer))
                 // Bind the system answer controls before draining historical events.
                 await store.synchronizeEvents()
             }

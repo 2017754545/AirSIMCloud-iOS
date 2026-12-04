@@ -47,9 +47,20 @@ struct NativePhoneNumberRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("电话").font(.subheadline).foregroundStyle(p.text)
                 Text(number).font(.body).foregroundStyle(p.tint)
+                PhoneLocationLabel(number: number)
             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 2)
         }.contextMenu {
             Button("复制号码", systemImage: "doc.on.doc") { UIPasteboard.general.string = number }
+        }
+    }
+}
+
+struct PhoneLocationLabel: View {
+    let number: String
+    var body: some View {
+        if let location = PhoneLocationDirectory.shared?.lookup(number) {
+            Text(location.description).font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("phone.location")
         }
     }
 }
@@ -60,9 +71,9 @@ struct ContactCallHistoryView: View {
     let numbers: [String]
     @Environment(\.palette) private var p
     private var calls: [CallDTO] {
-        let peers = Set(numbers.compactMap(PhoneNumberText.dialable))
+        let peers = Set(numbers.compactMap { PhoneLocationDirectory.mobile($0) ?? PhoneNumberText.dialable($0) })
         return store.calls.filter { call in
-            PhoneNumberText.dialable(call.peer).map { peers.contains($0) } ?? false
+            (PhoneLocationDirectory.mobile(call.peer) ?? PhoneNumberText.dialable(call.peer)).map { peers.contains($0) } ?? false
         }.sorted { $0.startedAt > $1.startedAt }
     }
     var body: some View {
