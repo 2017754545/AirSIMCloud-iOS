@@ -162,7 +162,11 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        Task { await CloudRuntime.shared.store?.synchronizeEvents(); completionHandler() }
+        let voicemail = response.notification.request.content.userInfo["event"] as? String == "voicemail.received"
+        Task {
+            if voicemail, let store = CloudRuntime.shared.store { store.tab = 3; store.openVoicemailInbox = true }
+            await CloudRuntime.shared.store?.synchronizeEvents(); completionHandler()
+        }
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {

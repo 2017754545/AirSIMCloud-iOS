@@ -75,6 +75,7 @@ struct SystemCallRequest: Sendable {
     @ObservationIgnored private var preferredSMSLineID: String?
     var dialedNumber = ""
     var tab = 0
+    var openVoicemailInbox = false
     var busy = false
     var errorMessage: String?
     var statusMessage: String?
@@ -242,6 +243,7 @@ struct SystemCallRequest: Sendable {
     }
     private func clearRuntimeState() {
         voicemail.reset()
+        openVoicemailInbox = false
         snapshotRequest?.task.cancel(); snapshotRequest = nil
         audio.endCall()
         callKit.endAll()
@@ -584,6 +586,11 @@ struct SystemCallRequest: Sendable {
                 }
                 // Only acknowledge call transitions after matching the authoritative history.
                 if event.event.hasPrefix("call."), matchingCall == nil { continue }
+                if event.event == "voicemail.received" {
+                    await voicemail.waitForSync()
+                    guard credentials?.identity == auth.identity else { return nil }
+                    if !voicemail.messages.contains(where: { $0.gatewayId == event.gatewayId && $0.item.id == event.payload.itemId }) { continue }
+                }
                 if event.event.hasPrefix("sms."), !messages.contains(where: {
                     $0.gatewayId == event.gatewayId && $0.deliveryId == event.payload.deliveryId && $0.actualLineId == event.payload.actualLineId
                 }) { continue }

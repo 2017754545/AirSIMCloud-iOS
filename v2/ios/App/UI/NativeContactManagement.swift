@@ -64,7 +64,7 @@ struct NativeContactManagementSection: View {
             }
             if loading { ProgressView("正在读取联系人") }
         }.disabled(loading)
-            .sheet(item: $editor, onDismiss: { Task { await store.loadContacts() } }) { value in
+            .sheet(item: $editor, onDismiss: { if !store.previewMode { Task { await store.loadContacts() } } }) { value in
                 NativeContactEditor(value: value) { editor = nil }
                     .ignoresSafeArea(.container, edges: .bottom)
             }

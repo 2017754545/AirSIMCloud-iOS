@@ -75,6 +75,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeLineMenuAndContactMessageKeepAirSIMRouting
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testMyTabKeepsPreviousSecondaryAndTertiaryMenus
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVoicemailAndNativeContactFormsAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;

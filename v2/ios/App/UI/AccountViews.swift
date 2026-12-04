@@ -66,7 +66,9 @@ struct AccountView: View {
                     NativeSettingsLabel(title: "关于", symbol: "info.circle", color: .gray)
                 }
             }
-        }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("我的").task { if !store.previewMode { await account.loadProfile(store) } }
+        }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("我的")
+            .navigationDestination(isPresented: $store.openVoicemailInbox) { VoicemailInboxView(store: store) }
+            .task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
 struct AppearanceView: View {

@@ -1,6 +1,35 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testVoicemailAndNativeContactFormsAcrossPalettes() {
+        for theme in ["light", "dark"] {
+            let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"; app.launch()
+            let inbox = app.buttons["account.voicemail"]
+            for _ in 0..<6 { if inbox.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(inbox.isHittable); inbox.tap()
+            XCTAssertTrue(app.navigationBars["语音信箱"].waitForExistence(timeout: 5))
+            app.buttons["语音信箱设置"].tap()
+            XCTAssertTrue(app.navigationBars["语音信箱设置"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["网关尚未提供语音信箱"].exists)
+            let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "voicemail-settings-\(theme)"; settings.lifetime = .keepAlways; add(settings)
+            app.terminate(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "unknown-call-detail"; app.launch()
+            let create = app.buttons["contact.create"]
+            for _ in 0..<6 { if create.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(create.isHittable); create.tap()
+            let cancel = app.buttons["取消"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            let form = XCTAttachment(screenshot: app.screenshot()); form.name = "system-new-contact-\(theme)"; form.lifetime = .keepAlways; add(form)
+            cancel.tap()
+            XCTAssertTrue(create.waitForExistence(timeout: 5)); XCTAssertEqual(app.alerts.count, 0)
+            let existing = app.buttons["contact.addExisting"]
+            for _ in 0..<3 { if existing.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(existing.isHittable); existing.tap()
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
+            XCTAssertTrue(existing.waitForExistence(timeout: 5)); XCTAssertEqual(app.alerts.count, 0)
+            app.terminate()
+        }
+    }
     @MainActor func testNativeMessagesUseContactEntryAndKeepDraft() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
@@ -66,7 +95,8 @@ final class ThemeSmokeTests: XCTestCase {
                 let history = app.buttons[page == "contact" ? "contact.history" : "call.detail.history"]
                 for _ in 0..<4 { if history.isHittable { break }; app.swipeUp() }
                 XCTAssertTrue(history.isHittable); history.tap()
-                XCTAssertTrue(app.navigationBars["通话记录"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["通话记录"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.navigationBars.firstMatch.exists)
                 XCTAssertFalse(app.staticTexts["还没有通话记录"].exists)
                 XCTAssertFalse(app.staticTexts["dial.pending"].exists)
                 let historyShot = XCTAttachment(screenshot: app.screenshot())

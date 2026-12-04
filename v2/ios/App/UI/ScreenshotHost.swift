@@ -37,6 +37,7 @@ struct ScreenshotHost: View {
             }
         }
         switch page {
+        case "unknown-call-detail": store.contacts = []
         case "delayed-dial": store.statusMessage = "请求已提交，等待网关确认"
         case "dial-no-default": store.selectedCallLine = nil; store.tab = 1
         case "empty-home": store.calls = []
@@ -95,7 +96,7 @@ struct ScreenshotHost: View {
             else if page == "appearance" { NavigationStack { AppearanceView() } }
             else if page == "contacts" || page == "empty-contacts" { NavigationStack { ContactsView(store: store) } }
             else if page == "contact" { NavigationStack { ContactDetailView(store: store, contact: store.contacts[0]) } }
-            else if page == "call-detail" { NavigationStack { CallDetailView(store: store, call: store.calls[0]) } }
+            else if page == "call-detail" || page == "unknown-call-detail" { NavigationStack { CallDetailView(store: store, call: store.calls[0]) } }
             else if page == "security" { NavigationStack { AccountSecurityView(store: store) } }
             else if page == "members" { NavigationStack { MembersView(store: store) } }
             else if page == "password" { NavigationStack { ChangePasswordView(store: store) } }

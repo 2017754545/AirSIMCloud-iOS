@@ -127,6 +127,7 @@ struct CloudEventDTO: Decodable, Sendable {
         let generation: Int?
         let actualLineId: String?
         let deliveryId: String?
+        var itemId: String? = nil
     }
 }
 struct CloudAcknowledgement: Decodable, Sendable {}

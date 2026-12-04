@@ -16,8 +16,8 @@ struct VoicemailItem: Codable, Sendable, Identifiable, Equatable {
     var valid: Bool {
         Self.uuid(id) && sha256.count == 64 && sha256.allSatisfy { "0123456789abcdef".contains($0) }
             && bytes > 44 && bytes <= 1_920_044 && bytes % 2 == 0
-            && generation > 0 && !callId.isEmpty && !actualLineId.isEmpty && peer.utf8.count <= 256
-            && createdAt.isFinite && createdAt > 0 && duration.isFinite && duration > 0 && duration <= 120
+            && generation > 0 && !callId.isEmpty && callId.utf8.count <= 128 && !actualLineId.isEmpty && actualLineId.utf8.count <= 128 && !peer.isEmpty && peer.utf8.count <= 256
+            && createdAt.isFinite && createdAt >= 946_684_800_000 && createdAt <= 4_102_444_800_000 && duration.isFinite && duration > 0 && duration <= 120
             && abs(duration - Double(bytes - 44) / 16_000) < 0.001
     }
     static func uuid(_ text: String) -> Bool {
@@ -139,6 +139,10 @@ actor VoicemailFiles {
         if FileManager.default.fileExists(atPath: metadata.path) {
             let memo = try JSONDecoder().decode(LocalVoicemail.self, from: Data(contentsOf: metadata))
             guard memo.gatewayId == gateway, memo.item == item, VoicemailItem.uuid(memo.receiptId) else { throw VoicemailFailure.invalid }
+            // A previous attempt may have renamed the index but failed its directory sync.
+            let handle = try FileHandle(forWritingTo: wav)
+            do { try handle.synchronize(); try handle.close() } catch { try? handle.close(); throw error }
+            try save(memo, in: directory)
             return memo
         }
         // A crash after the WAV rename and before index commit can be recovered safely.
@@ -242,6 +246,9 @@ private extension Data {
             defer { if self.epoch == epoch { self.syncing = false; self.task = nil } }
             do {
                 let local = try await self.files.load(auth.owner); try self.check(auth); self.messages = local
+                let available = Set(gateways.map(\.id))
+                self.gatewayErrors = self.gatewayErrors.filter { available.contains($0.key) }
+                self.policies = self.policies.filter { available.contains($0.key) }
                 for gateway in gateways where gateway.capabilities.contains("voicemail") {
                     try self.check(auth)
                     guard gateway.online else { self.gatewayErrors[gateway.id] = "网关离线，待上线后继续同步"; continue }
@@ -277,8 +284,10 @@ private extension Data {
                         try self.check(auth); self.gatewayErrors[gateway.id] = error.localizedDescription
                     }
                 }
-                let local = try await self.files.load(auth.owner); try self.check(auth); self.messages = local
-                self.status = self.gatewayErrors.isEmpty ? "已同步；网关仅在此 iPhone 保存并校验成功后删除原件" : "部分网关尚未同步，原件保留在网关"
+                let refreshed = try await self.files.load(auth.owner); try self.check(auth); self.messages = refreshed
+                self.status = gateways.contains { $0.capabilities.contains("voicemail") }
+                    ? (self.gatewayErrors.isEmpty ? "已同步；网关仅在此 iPhone 保存并校验成功后删除原件" : "部分网关尚未同步，原件保留在网关")
+                    : "当前网关尚未提供语音信箱，本机已有留言会保留"
             } catch {
                 if self.identity == auth.identity { self.status = error.localizedDescription }
             }

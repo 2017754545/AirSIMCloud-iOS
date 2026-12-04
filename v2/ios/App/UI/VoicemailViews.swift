@@ -42,8 +42,10 @@ struct VoicemailSettingsView: View {
             ForEach(gateways) { gateway in
                 Section(gateway.name) { VoicemailGatewaySettings(store: store, gateway: gateway) }
             }
-            Section("来电提示语") {
+            Section {
                 Text("您好，您拨打的用户暂时无法接听。请在提示音后留言，留言结束后请挂机。")
+            } header: {
+                Text("来电提示语")
             } footer: {
                 Text("网关确认接通后播放提示语和提示音，再录制对方的留言，最长 2 分钟。iPhone 离线时，网关保留留言；iPhone 上线并保存、校验成功后才删除网关原件。")
             }
@@ -115,7 +117,7 @@ struct VoicemailDetailView: View {
     @State private var deleting = false
     @Environment(\.dismiss) private var dismiss
     private var current: LocalVoicemail { store.voicemail.messages.first { $0.id == memo.id } ?? memo }
-    private var callActive: Bool { store.calls.contains { $0.state != "ended" } || store.pendingDial != nil }
+    private var callActive: Bool { store.calls.contains { $0.state != "ended" && !$0.isVoicemail } || store.pendingDial != nil }
     var body: some View {
         Form {
             Section {
