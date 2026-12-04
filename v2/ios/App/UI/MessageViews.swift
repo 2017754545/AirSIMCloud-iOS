@@ -16,30 +16,34 @@ struct MessagesView: View {
             ForEach(filtered) { message in
                 NavigationLink { MessageThreadView(store: store, message: message, initialMessageID: searchTerm.isEmpty ? nil : message.id) } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        CloudAvatar(name: store.displayName(message.peer))
-                        VStack(alignment: .leading, spacing: 5) {
+                        NativeContactAvatar(size: 46).padding(.top, 4)
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(store.displayName(message.peer)).font(.body.weight(.semibold)).foregroundStyle(p.text)
                                 Spacer(minLength: 4)
                                 Text(Date(timeIntervalSince1970: message.occurredAt / 1000), format: .dateTime.month().day())
                                     .font(.caption).foregroundStyle(p.subtle)
                             }
-                            Text(message.body).font(.subheadline).foregroundStyle(p.secondary).lineLimit(2)
-                            PhoneLocationLabel(number: message.peer)
-                            Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
-                                .font(.caption2).foregroundStyle(p.subtle).lineLimit(1)
+                            (Text(routeTag(message)).font(.caption2).foregroundColor(p.subtle) +
+                             Text("  " + message.body).foregroundColor(p.subtle))
+                                .font(.subheadline).lineLimit(2)
                         }
                     }.padding(.vertical, 6)
                 }.listRowBackground(p.card)
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
-            .navigationTitle("短信").accessibilityIdentifier("messages.title")
+            .navigationTitle("信息").accessibilityIdentifier("messages.title")
             .searchable(text: $query, prompt: "搜索姓名、号码或内容")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("新短信")
                 }
             }.refreshable { await store.refresh() }
+    }
+    private func routeTag(_ message: SMSDTO) -> String {
+        guard let gateway = store.gateways.first(where: { $0.id == message.gatewayId }),
+              let line = gateway.lines.first(where: { $0.id == message.actualLineId }) else { return "原线路" }
+        return line.displayLabel.isEmpty ? "SIM \(line.slotIndex + 1)" : line.displayLabel
     }
 }
 private struct ConversationScrollMetrics: Equatable {
@@ -116,27 +120,24 @@ struct MessageThreadView: View {
                 }
             }
             .background(p.card).foregroundStyle(p.text)
-            .navigationTitle(store.displayName(message.peer)).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if PhoneLocationDirectory.shared?.lookup(message.peer) != nil {
-                    PhoneLocationLabel(number: message.peer).padding(.vertical, 4)
-                        .frame(maxWidth: .infinity).background(p.background)
-                }
+                VStack(spacing: 6) {
+                    Button { showingContact = true } label: {
+                        VStack(spacing: 0) {
+                            NativeContactAvatar(size: 60)
+                            HStack(spacing: 5) {
+                                Text(store.displayName(message.peer)).font(.headline).lineLimit(1)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(p.subtle)
+                            }.foregroundStyle(p.text).padding(.horizontal, 14).padding(.vertical, 6).nativeMessageSurface()
+                        }
+                    }.buttonStyle(.plain).accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
+                    PhoneLocationLabel(number: message.peer)
+                }.padding(.bottom, 10).frame(maxWidth: .infinity).background(.bar)
             }
             .toolbar(.visible, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Button { showingContact = true } label: {
-                        VStack(spacing: 2) {
-                            CloudAvatar(name: store.displayName(message.peer), size: 32)
-                            HStack(spacing: 3) {
-                                Text(store.displayName(message.peer)).font(.caption.weight(.semibold)).lineLimit(1)
-                                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
-                            }.foregroundStyle(.primary)
-                        }
-                    }.accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Text(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
@@ -161,9 +162,7 @@ struct MessageThreadView: View {
             if outgoing { Spacer(minLength: 56) }
             Text(item.body).font(.body).foregroundStyle(outgoing ? .white : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(outgoing ? Color(uiColor: .systemGreen) : p.input,
-                    in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: outgoing ? 20 : 5,
-                        bottomTrailingRadius: outgoing ? 5 : 20, topTrailingRadius: 20))
+                .background(outgoing ? Color(uiColor: .systemGreen) : p.input, in: SMSBubbleShape(outgoing: outgoing))
                 .contextMenu {
                     Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
                     Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
@@ -172,10 +171,16 @@ struct MessageThreadView: View {
         }
     }
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            TextField("短信", text: $text, axis: .vertical).lineLimit(1...5).focused($composerFocused).padding(.horizontal, 14).padding(.vertical, 10)
-                .background(p.card, in: RoundedRectangle(cornerRadius: 22))
-                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(p.separator, lineWidth: 1))
+        HStack(alignment: .bottom, spacing: 10) {
+            Menu {
+                Button("联系人详情", systemImage: "person.crop.circle") { showingContact = true }
+                Button("复制号码", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.peer }
+                NavigationLink("设备与 SIM 信息") { GatewayDetailView(store: store, gatewayID: message.gatewayId) }
+            } label: { Image(systemName: "plus").font(.system(size: 24)).frame(width: 44, height: 44).nativeCallSurface() }
+                .accessibilityLabel("对话选项")
+            HStack(alignment: .bottom, spacing: 4) {
+            TextField("信息 · 短信", text: $text, axis: .vertical).lineLimit(1...5).focused($composerFocused)
+                .accessibilityIdentifier("thread.composer").padding(.leading, 16).padding(.vertical, 12)
             Button {
                 guard let route = store.smsLines.first(where: { $0.gateway.id == message.gatewayId && $0.line.id == message.actualLineId }) else {
                     store.errorMessage = "原短信线路已不可用，请在新短信页面选择线路"; return
@@ -184,7 +189,22 @@ struct MessageThreadView: View {
                 Task { if await store.sendSMS(draft), text == draft.text { text = "" } }
             } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(minWidth: 44, minHeight: 44) }
             .disabled(text.isEmpty || store.busy).accessibilityLabel("发送短信")
-        }.padding(.horizontal, 16).padding(.vertical, 8).background(.bar)
+            }.padding(.trailing, 4).nativeMessageSurface()
+        }.padding(.horizontal, 16).padding(.vertical, 8).nativeCallGroup()
+    }
+}
+
+private struct SMSBubbleShape: Shape {
+    let outgoing: Bool
+    func path(in rect: CGRect) -> Path {
+        var path = Path(roundedRect: rect.insetBy(dx: 4, dy: 0), cornerRadius: 20)
+        let x = outgoing ? rect.maxX : rect.minX
+        let direction: CGFloat = outgoing ? -1 : 1
+        path.move(to: CGPoint(x: x + direction * 10, y: rect.maxY - 18))
+        path.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x + direction * 5, y: rect.maxY - 3))
+        path.addQuadCurve(to: CGPoint(x: x + direction * 22, y: rect.maxY - 7), control: CGPoint(x: x + direction * 10, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 struct MessageBodySheet: View {

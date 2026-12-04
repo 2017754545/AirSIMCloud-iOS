@@ -376,11 +376,11 @@ struct ContactDetailView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    NativeContactHeader(name: contact.name)
-                    HStack(spacing: 12) {
+                    NativeContactHeader(name: contact.name, number: contact.numbers.count == 1 ? contact.numbers[0] : "")
+                    HStack(spacing: 28) {
                         NativeContactAction(title: "信息", symbol: "message.fill") { choose(.message) }
                         NativeContactAction(title: "呼叫", symbol: "phone.fill") { choose(.phone) }
-                    }.disabled(contact.numbers.isEmpty)
+                    }.frame(maxWidth: .infinity).nativeCallGroup().disabled(contact.numbers.isEmpty)
                 }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
@@ -397,7 +397,7 @@ struct ContactDetailView: View {
                     .accessibilityIdentifier("contact.history")
             } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
                 .listRowBackground(p.card)
-        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
                 let selectedAction = choosingAction

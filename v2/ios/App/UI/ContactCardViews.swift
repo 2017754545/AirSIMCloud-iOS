@@ -4,20 +4,43 @@ import SwiftUI
 struct NativeContactHeader: View {
     let name: String
     var number = ""
+    var lineLabel = ""
     @Environment(\.palette) private var p
     var body: some View {
-        VStack(spacing: 12) {
-            if PhoneNumberText.dialable(name) != nil {
-                Image(systemName: "person.fill").font(.system(size: 44, weight: .regular))
-                    .foregroundStyle(p.subtle).frame(width: 100, height: 100).background(p.input, in: Circle())
-                    .accessibilityHidden(true)
-            } else { CloudAvatar(name: name, size: 100) }
-            Text(name).font(.system(.largeTitle, design: .default, weight: .regular))
+        VStack(spacing: 14) {
+            NativeContactAvatar(size: 240).padding(.bottom, 16)
+            if !lineLabel.isEmpty {
+                Label(lineLabel, systemImage: "simcard").font(.subheadline).foregroundStyle(p.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Text(name).font(.system(.largeTitle, design: .default, weight: .semibold))
                 .multilineTextAlignment(.center).textSelection(.enabled)
             if !number.isEmpty && number != name {
                 Text(number).font(.subheadline).foregroundStyle(p.subtle)
             }
-        }.frame(maxWidth: .infinity).padding(.top, 8).padding(.bottom, 12)
+            PhoneLocationLabel(number: number.isEmpty ? name : number)
+        }.frame(maxWidth: .infinity).padding(.top, 20).padding(.bottom, 16)
+    }
+}
+
+// A neutral contact poster, shared by Phone and Messages when no photo is available.
+struct NativeContactAvatar: View {
+    var size: CGFloat = 48
+    var body: some View {
+        Image(systemName: "person.fill").resizable().scaledToFit()
+            .frame(width: size * 0.64, height: size * 0.72).offset(y: size * 0.13)
+            .frame(width: size, height: size).foregroundStyle(.white)
+            .background(LinearGradient(colors: [Color(hex: 0xa9bddb), Color(hex: 0x737fab)],
+                startPoint: .top, endPoint: .bottom), in: Circle())
+            .clipShape(Circle()).accessibilityHidden(true)
+    }
+}
+
+struct NativeContactBackdrop: View {
+    @Environment(\.palette) private var p
+    var body: some View {
+        LinearGradient(colors: [p.tint.opacity(0.12), p.background], startPoint: .top, endPoint: .bottom)
+            .background(p.background).ignoresSafeArea()
     }
 }
 
@@ -28,12 +51,9 @@ struct NativeContactAction: View {
     @Environment(\.palette) private var p
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                Image(systemName: symbol).font(.system(size: 21, weight: .regular))
-                Text(title).font(.caption)
-            }.foregroundStyle(p.tint).frame(maxWidth: .infinity, minHeight: 66)
-                .background(p.card, in: RoundedRectangle(cornerRadius: 14))
-                .contentShape(RoundedRectangle(cornerRadius: 14))
+            Image(systemName: symbol).font(.system(size: 27, weight: .regular))
+                .foregroundStyle(p.tint).frame(width: 68, height: 68).nativeCallSurface()
+                .contentShape(Circle())
         }.buttonStyle(.plain).accessibilityLabel(title)
     }
 }

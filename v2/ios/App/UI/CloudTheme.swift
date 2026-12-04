@@ -199,6 +199,18 @@ private struct NativeCallGroup: ViewModifier {
         #endif
     }
 }
+private struct NativeMessageSurface: ViewModifier {
+    @Environment(\.palette) private var p
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
+        } else { content.background(p.card, in: RoundedRectangle(cornerRadius: 26)) }
+        #else
+        content.background(p.card, in: RoundedRectangle(cornerRadius: 26))
+        #endif
+    }
+}
 private struct NativeTabBehavior: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         #if compiler(>=6.2)
@@ -223,6 +235,7 @@ private struct NativeSectionIndex: ViewModifier {
 extension View {
     func nativeCallSurface(tint: Color? = nil) -> some View { modifier(NativeCallSurface(tint: tint)) }
     func nativeCallGroup() -> some View { modifier(NativeCallGroup()) }
+    func nativeMessageSurface() -> some View { modifier(NativeMessageSurface()) }
     func nativeTabBehavior() -> some View { modifier(NativeTabBehavior()) }
     func nativeSectionIndex(_ label: String) -> some View { modifier(NativeSectionIndex(label: label)) }
 }

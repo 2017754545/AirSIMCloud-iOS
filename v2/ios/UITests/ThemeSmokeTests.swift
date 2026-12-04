@@ -1,6 +1,32 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testNativeMessagesUseContactEntryAndKeepDraft() {
+        for theme in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages"
+            app.launch()
+            XCTAssertTrue(app.navigationBars["信息"].waitForExistence(timeout: 10))
+            let listShot = XCTAttachment(screenshot: app.screenshot())
+            listShot.name = "native-messages-list-\(theme)"; listShot.lifetime = .keepAlways; add(listShot)
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "在忙吗，晚点联系你")).firstMatch.tap()
+            let contact = app.buttons["thread.contact"]
+            XCTAssertTrue(contact.waitForExistence(timeout: 5)); XCTAssertTrue(contact.isHittable)
+            XCTAssertTrue(app.buttons["对话选项"].isHittable)
+            let threadShot = XCTAttachment(screenshot: app.screenshot())
+            threadShot.name = "native-messages-thread-\(theme)"; threadShot.lifetime = .keepAlways; add(threadShot)
+            let composer = app.textFields["thread.composer"]
+            XCTAssertTrue(composer.isHittable); composer.tap(); composer.typeText("draft retained")
+            // Opening a contact must preserve the in-progress SMS and remain inside AirSIM.
+            contact.tap()
+            XCTAssertTrue(app.buttons["信息"].waitForExistence(timeout: 5))
+            app.buttons["完成"].tap()
+            XCTAssertEqual(composer.value as? String, "draft retained")
+            XCTAssertFalse(app.staticTexts["dial.pending"].exists)
+            app.terminate()
+        }
+    }
     @MainActor func testOfflineLocationAppearsInPhoneContactAndSMS() {
         for theme in ["light", "dark"] {
             for page in ["dial", "call", "thread", "contact", "call-detail"] {

@@ -242,11 +242,12 @@ struct CallDetailView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    NativeContactHeader(name: store.displayName(call.peer), number: call.peer)
-                    HStack(spacing: 12) {
+                    NativeContactHeader(name: store.displayName(call.peer), number: call.peer,
+                        lineLabel: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                    HStack(spacing: 28) {
                         NativeContactAction(title: "信息", symbol: "message.fill") { composing = true }
                         NativeContactAction(title: "呼叫", symbol: "phone.fill", action: callback)
-                    }
+                    }.frame(maxWidth: .infinity).nativeCallGroup()
                 }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
@@ -268,7 +269,7 @@ struct CallDetailView: View {
                 }
             } footer: { Text("回拨使用原设备与 SIM；原线路不可用时需重新选择") }
                 .listRowBackground(p.card)
-        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $composing) {
                 NavigationStack {
