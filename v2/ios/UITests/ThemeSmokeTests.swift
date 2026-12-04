@@ -39,6 +39,7 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertTrue(create.isHittable); create.tap()
             let cancel = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "取消", "Cancel")).firstMatch
             XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "Native contact editor must contain editable fields")
             let form = XCTAttachment(screenshot: app.screenshot()); form.name = "system-new-contact-\(theme)"; form.lifetime = .keepAlways; add(form)
             cancel.tap()
             XCTAssertTrue(create.waitForExistence(timeout: 5)); XCTAssertEqual(app.alerts.count, 0)

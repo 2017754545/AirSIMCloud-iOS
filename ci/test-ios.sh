@@ -91,6 +91,10 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened) ;;
+  contacts) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVoicemailAndNativeContactFormsAcrossPalettes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation) ;;
   unit) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   boundary) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests) ;;
   route) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/RouteBindingTests -only-testing:AirSIMCloudV2Tests/CloudContractTests) ;;
@@ -132,6 +136,11 @@ Path('build/build-info.json').write_text(json.dumps({'public_commit':os.environ.
 PY
 if [ "${AIRSIM_AUDIT_BASELINE:-0}" = "1" ]; then
   python3 ci/verify-ios-audit-baseline.py "$DEVICE_ID"
+fi
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "contacts" ]; then
+  # Only the disposable simulator receives this grant. The app requests real
+  # user authorization before presenting a system contact editor on an iPhone.
+  xcrun simctl privacy "$DEVICE_ID" grant contacts com.starryxhs.airsim
 fi
 python3 ci/sample-native-hangs.py "$DEVICE_ID" &
 SAMPLE_PID=$!

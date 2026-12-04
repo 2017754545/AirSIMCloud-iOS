@@ -42,16 +42,33 @@ private actor ContactEditorLoader {
     var addingNumber: String?
     var error: String?
     var loading = false
+    private func authorize() async throws {
+        if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
+            _ = try await CNContactStore().requestAccess(for: .contacts)
+        }
+        let status = CNContactStore.authorizationStatus(for: .contacts)
+        guard status == .authorized || status == .limited else {
+            throw CocoaError(.userCancelled)
+        }
+    }
     func create(numbers: [String]) {
-        let contact = CNMutableContact()
-        contact.phoneNumbers = numbers.map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
-        editor = EditableContact(contact: contact.copy() as! CNContact, existing: false)
+        guard !loading else { return }; loading = true
+        Task {
+            defer { loading = false }
+            do {
+                try await authorize()
+                let contact = CNMutableContact()
+                contact.phoneNumbers = numbers.map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
+                editor = EditableContact(contact: contact.copy() as! CNContact, existing: false)
+            } catch { self.error = "请在系统设置中允许 VOXORA 访问联系人，再新建联系人。" }
+        }
     }
     func open(_ identifier: String, adding number: String?) {
         loading = true
         Task {
             defer { loading = false }
             do {
+                try await authorize()
                 let value = try await ContactEditorLoader().load(identifier: identifier, adding: number, keys: .init(value: CNContactViewController.descriptorForRequiredKeys()))
                 editor = EditableContact(contact: value.contact, existing: true)
             } catch { self.error = "请检查此联系人的访问权限；未更改通讯录中的任何内容。" }
