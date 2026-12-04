@@ -1,0 +1,100 @@
+name: Cloud V2 iOS App
+
+on:
+  workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: 'all: light/dark/system appearance matrix; focused: unit and UI regression; navigation: unit and app navigation; unit: all unit tests; boundary: session/media regression'
+        type: choice
+        default: all
+        options: [all, focused, navigation, unit, boundary]
+  push:
+    branches: [main]
+    paths: ['v2/ios/**', '!v2/ios/distribution/**', '!v2/ios/tools/**', '!v2/ios/*.md', '.github/workflows/ios-v2.yml']
+  pull_request:
+    paths: ['v2/ios/**', '!v2/ios/distribution/**', '!v2/ios/tools/**', '!v2/ios/*.md', '.github/workflows/ios-v2.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Render existing AirSIM brand icon
+        run: |
+          command -v rsvg-convert >/dev/null || brew install librsvg
+          cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+      - name: Test domain
+        run: swift test --package-path v2/ios --parallel
+      - name: Test package signing policy
+        run: python3 v2/ios/tools/test-package-policy.py
+      - name: Generate project
+        run: cd v2/ios && xcodegen generate
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-v2-device" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-v2-device.log
+      - name: Package compile artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-package/Payload"
+          cp -R "$RUNNER_TEMP/ios-v2-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app" "$RUNNER_TEMP/ios-package/Payload/"
+          cd "$RUNNER_TEMP/ios-package" && zip -qry "$GITHUB_WORKSPACE/AirSIMCloudV2-BUILD-ONLY-unsigned.ipa" Payload
+      - name: Test iPhone app and UI
+        run: |
+          set -o pipefail
+          DEVICE_ID=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].values.flatten.find{|x| x["name"].start_with?("iPhone")}; abort "No iPhone simulator" unless d; puts d["udid"]')
+          TEST_SELECTION=()
+          if [ "${{ inputs.validation_scope }}" = "boundary" ]; then
+            TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests/SessionBoundaryTests)
+          elif [ "${{ inputs.validation_scope }}" = "unit" ]; then
+            TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests)
+          elif [ "${{ inputs.validation_scope }}" = "navigation" ]; then
+            TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls)
+          elif [ "${{ inputs.validation_scope }}" = "focused" ]; then
+            TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls)
+          fi
+          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath "$RUNNER_TEMP/ios-v2-simulator" \
+            -resultBundlePath "$GITHUB_WORKSPACE/ThemeSmoke.xcresult" "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-v2-simulator.log
+      - name: Export original UI screenshots
+        if: always()
+        run: |
+          if [ -d ThemeSmoke.xcresult ]; then
+            xcrun xcresulttool export attachments --path ThemeSmoke.xcresult --output-path ThemeScreenshots
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: AirSIMCloud-V2-iOS-review
+          path: |
+            ThemeScreenshots/**/*.png
+            ThemeScreenshots/manifest.json
+            AirSIMCloudV2-BUILD-ONLY-unsigned.ipa
+            ios-v2-device.log
+            ios-v2-simulator.log
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: AirSIMCloud-V2-iOS-check
+          path: |
+            AirSIMCloudV2-BUILD-ONLY-unsigned.ipa
+            ThemeSmoke.xcresult
+            ios-v2-device.log
+            ios-v2-simulator.log
+          if-no-files-found: warn
+          retention-days: 7
