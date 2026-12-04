@@ -75,7 +75,7 @@ import CryptoKit
     func incoming(eventId: String, completion: @escaping (Error?) -> Void) {
         cancelDiagnostics()
         let id = Self.callUUID(eventId)
-        callKit.reportIncoming(id: id, name: "AirSIM 来电", completion: completion)
+        callKit.reportIncoming(id: id, name: "VOXORA 来电", completion: completion)
         Task {
             for _ in 0..<20 {
                 if store?.credentials != nil { break }
@@ -147,7 +147,7 @@ private struct PushRegistrationRequest: Encodable, Sendable {
               let event = payload.dictionaryPayload["event"] as? String,
               ["call.incoming", "diagnostic.incoming"].contains(event) else {
             let id = UUID()
-            CloudRuntime.shared.callKit.reportIncoming(id: id, name: "AirSIM 来电") { _ in
+            CloudRuntime.shared.callKit.reportIncoming(id: id, name: "VOXORA 来电") { _ in
                 CloudRuntime.shared.callKit.end(id, reason: .failed); completion()
             }
             return

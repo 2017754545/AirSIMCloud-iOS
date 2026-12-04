@@ -18,7 +18,7 @@ struct SoftwareUpdateView: View {
         case "update_available": "有可用更新"
         case "manual_required": "此版本需要重新安装"
         case "not_published": "暂未发布此设备的更新"
-        default: "检查 AirSIM 的可用更新"
+        default: "检查 VOXORA 的可用更新"
         }
     }
     var body: some View {
@@ -31,7 +31,7 @@ struct SoftwareUpdateView: View {
                     .disabled(checking || store.credentials == nil).accessibilityIdentifier("updates.check")
             }
             if let release = result?.release, result?.state == "update_available" || result?.state == "manual_required" {
-                Section("AirSIM \(release.version) (\(release.build))") {
+                Section("VOXORA \(release.version) (\(release.build))") {
                     ForEach(Array(release.notes.enumerated()), id: \.offset) { _, note in Text(note) }
                 }
             }
@@ -45,14 +45,14 @@ struct SoftwareUpdateView: View {
             }
             if let message { Section { Text(message).foregroundStyle(.secondary) } }
         }.navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("安装 AirSIM 更新？", isPresented: $confirm, titleVisibility: .visible) {
+            .confirmationDialog("安装 VOXORA 更新？", isPresented: $confirm, titleVisibility: .visible) {
                 Button("继续安装") {
                     guard canInstall, let result, let url = result.installURL,
                           let expiry = result.expiresAt, expiry > Date() else { message = "安装链接已过期，请重新检查更新"; return }
                     openURL(url) { accepted in if !accepted { message = "系统未打开安装请求，请重新检查更新后再试" } }
                 }
                 Button("取消", role: .cancel) {}
-            } message: { Text("iOS 将显示安装确认，安装期间 AirSIM 可能会关闭。") }
+            } message: { Text("iOS 将显示安装确认，安装期间 VOXORA 可能会关闭。") }
             .onDisappear { task?.cancel(); task = nil }
             .onChange(of: store.credentials?.identity) { _, _ in task?.cancel(); result = nil; message = nil }
     }

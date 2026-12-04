@@ -38,7 +38,7 @@ jobs:
       - name: Generate project
         run: |
           set -euo pipefail
-          rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           cd v2/ios && xcodegen generate
       - name: Build iPhone Release
         run: |

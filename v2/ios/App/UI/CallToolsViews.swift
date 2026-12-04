@@ -3,45 +3,50 @@ import AVFAudio
 
 struct InterpretationView: View {
     @Bindable var audio: CloudAudioController
-    @Environment(\.palette) private var p
     @State private var text = ""
+    @State private var remote = true
+    private var source: String { remote ? audio.interpreter.remoteText : audio.interpreter.localText }
+    private var translation: String { remote ? audio.interpreter.remoteTranslation : audio.interpreter.localTranslation }
     var body: some View {
-        NativeSettingsPage(title: "同声传译") {
+        Form {
             Section {
-                Toggle(isOn: Binding(get: { audio.interpreter.enabled }, set: { enabled in
+                Toggle("同声传译", isOn: Binding(get: { audio.interpreter.enabled }, set: { enabled in
                     if enabled { Task { await audio.startInterpretation() } } else { audio.stopInterpretation() }
-                })) { Text(audio.interpreter.requesting ? "正在准备语音识别" : "中英同声传译") }
-                    .disabled(!audio.canUseTools || audio.interpreter.requesting)
+                })).disabled(!audio.canUseTools || audio.interpreter.requesting)
+                    .accessibilityIdentifier("interpretation.enabled")
+                if audio.interpreter.requesting { ProgressView("正在准备语音识别") }
+                LabeledContent("我的语言", value: "中文（简体）")
+                LabeledContent("对方语言", value: "英语")
                 Toggle("自动播放译文", isOn: Binding(get: { audio.interpreter.voiceEnabled }, set: { audio.interpreter.voiceEnabled = $0 }))
                     .disabled(!audio.interpreter.enabled)
             } footer: {
-                Text("对方英语译为中文在本机播放；你的中文译为英语发送给对方。关闭自动播放后，仅显示文字。首次使用可能需要下载语言资源。")
+                Text("手动开启后识别双方语音。对方的英语译为中文在本机播放；你的中文译为英语发送给对方。首次使用可能需要下载语言资源。")
             }
-            if !audio.running { Section { Label(audio.status, systemImage: "waveform").foregroundStyle(.secondary) } }
-            translationSection(title: "对方 · English → 中文", source: audio.interpreter.remoteText,
-                translation: audio.interpreter.remoteTranslation, prompt: "等待对方说话", remote: true)
-            translationSection(title: "我方 · 中文 → English", source: audio.interpreter.localText,
-                translation: audio.interpreter.localTranslation, prompt: "等待你说话", remote: false)
-            Section("输入中文，翻译后发声") {
+            Section {
+                Picker("查看译文", selection: $remote) { Text("对方").tag(true); Text("我方").tag(false) }.pickerStyle(.segmented)
+                    .accessibilityIdentifier("interpretation.lane")
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(source.isEmpty ? (remote ? "等待对方说话" : "等待你说话") : source)
+                        .font(.body).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(translation.isEmpty ? "译文将显示在这里" : translation)
+                        .font(.title2).foregroundStyle(translation.isEmpty ? .secondary : .primary)
+                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.vertical, 12)
+                Button(remote ? "播放中文" : "向对方播放英语", systemImage: "speaker.wave.2") { audio.speak(translation, toRemote: !remote) }
+                    .disabled(translation.isEmpty || !audio.canUseTools || (!remote && audio.muted))
+                Button("拷贝译文", systemImage: "doc.on.doc") { UIPasteboard.general.string = translation }
+                    .disabled(translation.isEmpty)
+            } header: { Text(remote ? "英语 → 中文" : "中文 → 英语") }
+            Section {
                 TextField("输入你想说的话", text: $text, axis: .vertical).lineLimit(3...6)
                     .accessibilityIdentifier("interpretation.input")
-                Button("翻译为英语") { audio.interpreter.translateTyped(text) }.buttonStyle(.borderless)
+                Button("翻译为英语", systemImage: "translate") { audio.interpreter.translateTyped(text) }
                     .disabled(!audio.canUseTools || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            if let message = audio.interpreter.message { Section {} footer: { Text(message) } }
-        }.onChange(of: audio.interpreter.voiceEnabled) { _, enabled in if !enabled { audio.cancelSpeech() } }
-    }
-    private func translationSection(title: String, source: String, translation: String, prompt: String, remote: Bool) -> some View {
-        Section(title) {
-            Text(source.isEmpty ? prompt : source).foregroundStyle(source.isEmpty ? p.subtle : p.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(translation.isEmpty ? "译文将显示在这里" : translation)
-                .foregroundStyle(translation.isEmpty ? p.subtle : p.tint).textSelection(.enabled)
-            if !translation.isEmpty {
-                Button(remote ? "播放中文" : "向对方播放英语", systemImage: "speaker.wave.2") { audio.speak(translation, toRemote: !remote) }
-                    .buttonStyle(.borderless).disabled(!audio.canUseTools || (!remote && audio.muted))
-            }
-        }
+            } header: { Text("文字翻译") } footer: { Text("输入中文，翻译后可向对方播放。") }
+            if let message = audio.interpreter.message { Section { Label(message, systemImage: "info.circle").foregroundStyle(.secondary) } }
+            if !audio.running { Section { Label(audio.status, systemImage: "waveform").foregroundStyle(.secondary) } }
+        }.navigationTitle("同声传译").navigationBarTitleDisplayMode(.inline)
+            .onChange(of: audio.interpreter.voiceEnabled) { _, enabled in if !enabled { audio.cancelSpeech() } }
     }
 }
 

@@ -5,7 +5,7 @@ import CoreTransferable
 import UniformTypeIdentifiers
 
 // System contact forms perform the actual save, with the user's Done/Cancel controls.
-private struct EditableContact: Identifiable {
+fileprivate struct EditableContact: Identifiable {
     let id = UUID()
     let contact: CNContact
     let existing: Bool
@@ -35,54 +35,19 @@ private actor ContactEditorLoader {
         return Value(contact: mutable.copy() as! CNContact)
     }
 }
-struct NativeContactManagementSection: View {
-    @Bindable var store: CloudStore
-    let name: String
-    let numbers: [String]
-    var contactID: String? = nil
-    @State private var editor: EditableContact?
-    @State private var picking = false
-    @State private var pickedIdentifier: String?
-    @State private var error: String?
-    @State private var loading = false
-    var body: some View {
-        Section {
-            if let contactID {
-                Button("编辑联系人") { open(contactID, adding: nil) }.accessibilityIdentifier("contact.edit")
-            } else {
-                Button("添加姓名") { create() }.accessibilityIdentifier("contact.addName")
-            }
-        }
-        Section {
-            ShareLink(item: ContactShare(name: contactID == nil ? "" : name, numbers: numbers), preview: SharePreview(name)) {
-                Text("共享联系人")
-            }.accessibilityIdentifier("contact.share")
-            if contactID == nil {
-                Button("新建联系人") { create() }.accessibilityIdentifier("contact.create")
-                Button("添加到现有联系人") { picking = true }.disabled(numbers.isEmpty)
-                    .accessibilityIdentifier("contact.addExisting")
-            }
-            if loading { ProgressView("正在读取联系人") }
-        }.disabled(loading)
-            .sheet(item: $editor, onDismiss: { if !store.previewMode { Task { await store.loadContacts() } } }) { value in
-                NativeContactEditor(value: value) { editor = nil }
-                    .ignoresSafeArea(.container, edges: .bottom)
-            }
-            .sheet(isPresented: $picking, onDismiss: {
-                if let id = pickedIdentifier { pickedIdentifier = nil; open(id, adding: numbers.first) }
-            }) {
-                NativeExistingContactPicker { id in pickedIdentifier = id; picking = false }
-            }
-            .alert("无法打开联系人", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("好", role: .cancel) { error = nil }
-            } message: { Text(error ?? "") }
-    }
-    private func create() {
+@Observable @MainActor final class NativeContactActions {
+    fileprivate var editor: EditableContact?
+    var picking = false
+    var pickedIdentifier: String?
+    var addingNumber: String?
+    var error: String?
+    var loading = false
+    func create(numbers: [String]) {
         let contact = CNMutableContact()
         contact.phoneNumbers = numbers.map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
         editor = EditableContact(contact: contact.copy() as! CNContact, existing: false)
     }
-    private func open(_ identifier: String, adding number: String?) {
+    func open(_ identifier: String, adding number: String?) {
         loading = true
         Task {
             defer { loading = false }
@@ -91,6 +56,55 @@ struct NativeContactManagementSection: View {
                 editor = EditableContact(contact: value.contact, existing: true)
             } catch { self.error = "请检查此联系人的访问权限；未更改通讯录中的任何内容。" }
         }
+    }
+}
+struct NativeContactManagementSection: View {
+    @Bindable var actions: NativeContactActions
+    let name: String
+    let numbers: [String]
+    var contactID: String? = nil
+    var body: some View {
+        Section {
+            if let contactID {
+                Button("编辑联系人") { actions.open(contactID, adding: nil) }.accessibilityIdentifier("contact.edit")
+            } else {
+                Button("添加姓名") { actions.create(numbers: numbers) }.accessibilityIdentifier("contact.addName")
+            }
+        }
+        Section {
+            ShareLink(item: ContactShare(name: contactID == nil ? "" : name, numbers: numbers), preview: SharePreview(name)) {
+                Text("共享联系人")
+            }.accessibilityIdentifier("contact.share")
+            if contactID == nil {
+                Button("新建联系人") { actions.create(numbers: numbers) }.accessibilityIdentifier("contact.create")
+                Button("添加到现有联系人") { actions.addingNumber = numbers.first; actions.picking = true }.disabled(numbers.isEmpty)
+                    .accessibilityIdentifier("contact.addExisting")
+            }
+            if actions.loading { ProgressView("正在读取联系人") }
+        }.disabled(actions.loading)
+    }
+}
+// Present from the stable list root, never from a recyclable Form/Section row.
+struct NativeContactPresentation: ViewModifier {
+    @Bindable var actions: NativeContactActions
+    let store: CloudStore
+    func body(content: Content) -> some View {
+        content.sheet(item: $actions.editor, onDismiss: { if !store.previewMode { Task { await store.loadContacts() } } }) { value in
+            NativeContactEditor(value: value) { actions.editor = nil }
+                .ignoresSafeArea(.container, edges: .bottom)
+        }
+        .sheet(isPresented: $actions.picking, onDismiss: {
+            if let id = actions.pickedIdentifier {
+                actions.pickedIdentifier = nil
+                actions.open(id, adding: actions.addingNumber)
+            }
+            actions.addingNumber = nil
+        }) {
+            NativeExistingContactPicker { id in actions.pickedIdentifier = id; actions.picking = false }
+        }
+        .alert("无法打开联系人", isPresented: Binding(get: { actions.error != nil }, set: { if !$0 { actions.error = nil } })) {
+            Button("好", role: .cancel) { actions.error = nil }
+        } message: { Text(actions.error ?? "") }
     }
 }
 private struct NativeContactEditor: UIViewControllerRepresentable {

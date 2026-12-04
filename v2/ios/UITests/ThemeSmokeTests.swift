@@ -1,6 +1,26 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testVOXORACallControlsAndNativeInterpretation() {
+        for theme in ["light", "dark"] {
+            let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"; app.launch()
+            XCTAssertTrue(app.buttons["call.options"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["更多"].exists)
+            XCTAssertTrue(app.buttons["录音"].exists)
+            XCTAssertFalse(app.buttons["通话录音"].exists)
+            XCTAssertFalse(app.buttons["通话质量"].exists)
+            app.buttons["同声传译"].tap()
+            XCTAssertTrue(app.navigationBars["同声传译"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.segmentedControls["interpretation.lane"].exists)
+            let translation = XCTAttachment(screenshot: app.screenshot()); translation.name = "voxora-interpretation-\(theme)"; translation.lifetime = .keepAlways; add(translation)
+            app.buttons["完成"].tap()
+            app.buttons["call.options"].tap(); app.buttons["通话质量"].tap()
+            XCTAssertTrue(app.navigationBars["通话质量"].waitForExistence(timeout: 5)); app.buttons["完成"].tap()
+            let call = XCTAttachment(screenshot: app.screenshot()); call.name = "voxora-call-\(theme)"; call.lifetime = .keepAlways; add(call)
+            app.terminate()
+        }
+    }
     @MainActor func testVoicemailAndNativeContactFormsAcrossPalettes() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]
@@ -17,7 +37,7 @@ final class ThemeSmokeTests: XCTestCase {
             let create = app.buttons["contact.create"]
             for _ in 0..<6 { if create.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(create.isHittable); create.tap()
-            let cancel = app.buttons["取消"]
+            let cancel = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "取消", "Cancel")).firstMatch
             XCTAssertTrue(cancel.waitForExistence(timeout: 5))
             let form = XCTAttachment(screenshot: app.screenshot()); form.name = "system-new-contact-\(theme)"; form.lifetime = .keepAlways; add(form)
             cancel.tap()
@@ -510,18 +530,19 @@ final class ThemeSmokeTests: XCTestCase {
                 let image = XCTAttachment(screenshot: app.screenshot())
                 image.name = "\(page)-\(theme)"; image.lifetime = .keepAlways; add(image)
                 if page == "call" {
-                    for title in ["更多", "通话质量", "静音", "键盘", "扬声器", "挂断"] { XCTAssertTrue(app.buttons[title].exists) }
-                    app.buttons["更多"].tap()
+                    for title in ["通话选项", "同声传译", "录音", "静音", "键盘", "扬声器", "挂断"] { XCTAssertTrue(app.buttons[title].exists) }
                     XCTAssertTrue(app.buttons["录音"].exists)
                     XCTAssertTrue(app.buttons["同声传译"].exists)
                     app.buttons["同声传译"].tap()
                     XCTAssertTrue(app.navigationBars["同声传译"].waitForExistence(timeout: 5))
                     app.buttons["完成"].tap()
+                    app.buttons["call.options"].tap()
                     app.buttons["通话质量"].tap()
                     XCTAssertTrue(app.navigationBars["通话质量"].waitForExistence(timeout: 5))
                 }
                 if page == "early" { XCTAssertTrue(app.descendants(matching: .any)["call.earlyMedia"].exists) }
                 if page == "about" {
+                    for _ in 0..<8 { if app.buttons["account.updates"].isHittable { break }; app.swipeUp() }
                     app.buttons["account.updates"].tap()
                     XCTAssertTrue(app.navigationBars["软件更新"].waitForExistence(timeout: 5))
                     XCTAssertTrue(app.buttons["updates.check"].exists)
@@ -538,8 +559,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["call.state"].waitForExistence(timeout: 10))
-        for _ in 0..<4 { if app.buttons["通话质量"].isHittable { break }; app.swipeUp() }
-        XCTAssertTrue(app.buttons["通话质量"].isHittable)
+        XCTAssertTrue(app.buttons["call.options"].isHittable)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "call-largest-text"; screenshot.lifetime = .keepAlways; add(screenshot)
         XCTAssertTrue(app.buttons["挂断"].isHittable)

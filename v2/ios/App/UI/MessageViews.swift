@@ -50,20 +50,11 @@ private struct MessageSearchToolbar: ViewModifier {
         NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil") }
             .accessibilityLabel("新短信")
     }
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.searchable(text: $query, prompt: "搜索姓名、号码或内容")
-                .toolbar(.visible, for: .bottomBar)
-                .toolbar {
-                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                    ToolbarSpacer(placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) { compose }
-                }
-        } else {
-            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名、号码或内容")
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { compose } }
-        }
+    func body(content: Content) -> some View {
+        content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名、号码或内容")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { compose } }
     }
+
 }
 private struct ConversationScrollMetrics: Equatable {
     let contentHeight: CGFloat
@@ -183,10 +174,14 @@ struct MessageThreadView: View {
         let outgoing = item.direction == "outgoing"
         return HStack {
             if outgoing { Spacer(minLength: 56) }
-            Text(item.body).font(.body).foregroundStyle(outgoing ? .white : p.text)
+            SMSContentText(text: item.body).font(.body).foregroundStyle(outgoing ? .white : p.text)
+                .tint(outgoing ? .white : .blue)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(outgoing ? Color(uiColor: .systemGreen) : p.input, in: SMSBubbleShape(outgoing: outgoing))
                 .contextMenu {
+                    ForEach(SMSContent(text: item.body).codes, id: \.self) { code in
+                        Button("拷贝验证码 \(code)", systemImage: "doc.on.doc") { UIPasteboard.general.string = code }
+                    }
                     Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
                     Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
                 }
@@ -245,7 +240,7 @@ struct MessageBodySheet: View {
     var body: some View {
         NavigationStack {
             CloudPage(title: "短信全文") {
-                Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                SMSContentText(text: text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("sms.fullBody")
             }.navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }

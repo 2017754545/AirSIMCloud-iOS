@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main struct AirSIMCloudV2App: App {
+@main struct VOXORACloudV2App: App {
     @UIApplicationDelegateAdaptor(CloudAppDelegate.self) private var appDelegate
     @State private var store: CloudStore
     @AppStorage("cloud-v2-theme") private var themeName = "system"
@@ -68,7 +68,7 @@ struct CloudRootView: View {
             if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call).id(call.id) }
             else if let pending = store.pendingDial { PendingDialView(store: store, pending: pending) }
         }
-        .alert("AirSIM", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+        .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
         .overlay(alignment: .top) {
@@ -133,15 +133,11 @@ struct LoginView: View {
     @State private var totp = ""
     @State private var rememberDevice = false
     var body: some View {
-        NativeSettingsPage(title: "AirSIM") {
+        NativeSettingsPage(title: "VOXORA") {
             Section {
                 VStack(spacing: 16) {
-                    Image(systemName: "phone.fill").font(.system(size: 32)).foregroundStyle(.white)
-                        .frame(width: 72, height: 72).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18))
-                        .accessibilityHidden(true)
-                    Text("登录 AirSIM").font(.title2.weight(.semibold))
-                    Text("通过已授权的网关，使用你的号码通话和收发短信")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    VOXORABrandHeader()
+                    Text("登录 VOXORA").font(.title2.weight(.semibold))
                 }.frame(maxWidth: .infinity).padding(.vertical, 24)
             }.listRowBackground(Color.clear)
             Section {

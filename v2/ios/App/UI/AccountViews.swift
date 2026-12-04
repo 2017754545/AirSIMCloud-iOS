@@ -229,8 +229,9 @@ struct AboutView: View {
     @Bindable var store: CloudStore
     var body: some View {
         NativeSettingsPage(title: "关于") {
+            VOXORAIntroduction()
             Section {
-                NativeValueRow(title: "AirSIM", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
+                NativeValueRow(title: "VOXORA", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
                 NativeValueRow(title: "离线号段库", value: "497,210 条")
                 NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
@@ -365,6 +366,7 @@ private struct ContactMessageDraft: Identifiable {
 private enum ContactAction: Equatable { case phone, message }
 struct ContactDetailView: View {
     @Bindable var store: CloudStore
+    @State private var contactActions = NativeContactActions()
     let contact: LocalContact
     private var resolved: LocalContact { store.contacts.first { $0.id == contact.id } ?? contact }
     @State private var detailTab = 0
@@ -413,11 +415,12 @@ struct ContactDetailView: View {
                     ContactCallHistoryView(store: store, name: resolved.name, numbers: resolved.numbers)
                 } label: { Text("通话记录") }
                     .accessibilityIdentifier("contact.history")
-            } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
+            } footer: { Text("轻点号码，在拨号键盘确认后使用 VOXORA 拨打") }
                 .listRowBackground(p.card)
-            NativeContactManagementSection(store: store, name: resolved.name, numbers: resolved.numbers, contactID: resolved.id)
+            NativeContactManagementSection(actions: contactActions, name: resolved.name, numbers: resolved.numbers, contactID: resolved.id)
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
+            .modifier(NativeContactPresentation(actions: contactActions, store: store))
             .navigationTitle(headerVisible ? "" : resolved.name).navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
                 let selectedAction = choosingAction

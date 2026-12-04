@@ -231,6 +231,7 @@ struct PhoneKeypad: View {
 }
 struct CallDetailView: View {
     @Bindable var store: CloudStore
+    @State private var contactActions = NativeContactActions()
     @State private var detailTab = 0
     @State private var headerVisible = true
     let call: CallDTO
@@ -277,10 +278,11 @@ struct CallDetailView: View {
                 }
             } footer: { Text("回拨使用原设备与 SIM；原线路不可用时需重新选择") }
                 .listRowBackground(p.card)
-            NativeContactManagementSection(store: store, name: store.displayName(call.peer), numbers: [call.peer],
+            NativeContactManagementSection(actions: contactActions, name: store.displayName(call.peer), numbers: [call.peer],
                 contactID: store.contacts.first { $0.numbers.contains { (PhoneLocationDirectory.mobile($0) ?? PhoneNumberText.dialable($0)) == (PhoneLocationDirectory.mobile(call.peer) ?? PhoneNumberText.dialable(call.peer)) } }?.id)
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
+            .modifier(NativeContactPresentation(actions: contactActions, store: store))
             .navigationTitle(headerVisible ? "" : store.displayName(call.peer)).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $composing) {
                 NavigationStack {
