@@ -9,7 +9,7 @@ enum PhoneContactLookup {
             let permission = CNContactStore.authorizationStatus(for: .contacts)
             guard permission == .authorized || permission == .limited else { return nil }
             let keys = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]
-            let predicate = CNContactStore.predicateForContacts(matching: CNPhoneNumber(stringValue: number))
+            let predicate = CNContact.predicateForContacts(matching: CNPhoneNumber(stringValue: number))
             guard let contacts = try? CNContactStore().unifiedContacts(matching: predicate, keysToFetch: keys) else { return nil }
             return contacts.compactMap { CNContactFormatter.string(from: $0, style: .fullName) }
                 .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
