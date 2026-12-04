@@ -34,17 +34,35 @@ struct MessagesView: View {
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
             .navigationTitle("信息").accessibilityIdentifier("messages.title")
-            .searchable(text: $query, prompt: "搜索姓名、号码或内容")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("新短信")
-                }
-            }.refreshable { await store.refresh() }
+            .modifier(MessageSearchToolbar(store: store, query: $query))
+            .refreshable { await store.refresh() }
     }
     private func routeTag(_ message: SMSDTO) -> String {
         guard let gateway = store.gateways.first(where: { $0.id == message.gatewayId }),
               let line = gateway.lines.first(where: { $0.id == message.actualLineId }) else { return "原线路" }
         return line.displayLabel.isEmpty ? "SIM \(line.slotIndex + 1)" : line.displayLabel
+    }
+}
+private struct MessageSearchToolbar: ViewModifier {
+    let store: CloudStore
+    @Binding var query: String
+    private var compose: some View {
+        NavigationLink { ComposeSMSView(store: store) } label: { Image(systemName: "square.and.pencil") }
+            .accessibilityLabel("新短信")
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.searchable(text: $query, prompt: "搜索姓名、号码或内容")
+                .toolbar(.visible, for: .bottomBar)
+                .toolbar {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                    ToolbarSpacer(placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) { compose }
+                }
+        } else {
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名、号码或内容")
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { compose } }
+        }
     }
 }
 private struct ConversationScrollMetrics: Equatable {
@@ -141,6 +159,7 @@ struct MessageThreadView: View {
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
+            .toolbar(.hidden, for: .bottomBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
