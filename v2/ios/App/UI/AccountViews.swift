@@ -42,6 +42,9 @@ struct AccountView: View {
                 NavigationLink { NotificationSettingsView() } label: {
                     NativeSettingsLabel(title: "通知与系统权限", symbol: "hand.raised", color: .red)
                 }.accessibilityIdentifier("account.permissions")
+                NavigationLink { VoicemailInboxView(store: store) } label: {
+                    NativeSettingsLabel(title: "语音信箱", symbol: "recordingtape", value: "保存在此 iPhone", color: .blue)
+                }.accessibilityIdentifier("account.voicemail")
                 NavigationLink { RecordingsView(store: store) } label: {
                     NativeSettingsLabel(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone", color: .orange)
                 }
@@ -361,6 +364,9 @@ private enum ContactAction: Equatable { case phone, message }
 struct ContactDetailView: View {
     @Bindable var store: CloudStore
     let contact: LocalContact
+    private var resolved: LocalContact { store.contacts.first { $0.id == contact.id } ?? contact }
+    @State private var detailTab = 0
+    @State private var headerVisible = true
     @Environment(\.palette) private var p
     @Environment(\.dismiss) private var dismiss
     @State private var choosingAction: ContactAction?
@@ -372,39 +378,48 @@ struct ContactDetailView: View {
         else { messageDraft = ContactMessageDraft(peer: peer) }
     }
     private func choose(_ action: ContactAction) {
-        if contact.numbers.count == 1, let number = contact.numbers.first { perform(action, number: number) }
+        if resolved.numbers.count == 1, let number = resolved.numbers.first { perform(action, number: number) }
         else { choosingAction = action }
     }
     var body: some View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    NativeContactHeader(name: contact.name, number: contact.numbers.count == 1 ? contact.numbers[0] : "")
+                    NativeContactHeader(name: resolved.name, number: resolved.numbers.count == 1 ? resolved.numbers[0] : "")
+                        .onScrollVisibilityChange(threshold: 0.2) { headerVisible = $0 }
                     HStack(spacing: 28) {
                         NativeContactAction(title: "信息", symbol: "message.fill") { choose(.message) }
                         NativeContactAction(title: "呼叫", symbol: "phone.fill") { choose(.phone) }
-                    }.frame(maxWidth: .infinity).nativeCallGroup().disabled(contact.numbers.isEmpty)
+                    }.frame(maxWidth: .infinity).nativeCallGroup().disabled(resolved.numbers.isEmpty)
                 }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
             Section {
-                ForEach(contact.numbers, id: \.self) { number in
+                Picker("联系人内容", selection: $detailTab) { Text("详细信息").tag(0); Text("语音留言").tag(1) }.pickerStyle(.segmented)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            if detailTab == 1 {
+                Section { VoicemailContactRows(store: store, numbers: resolved.numbers) }
+            } else {
+            Section {
+                ForEach(resolved.numbers, id: \.self) { number in
                     NativePhoneNumberRow(number: number) { perform(.phone, number: number) }
                 }
-                if contact.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
+                if resolved.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
             }.listRowBackground(p.card)
             Section {
                 NavigationLink {
-                    ContactCallHistoryView(store: store, name: contact.name, numbers: contact.numbers)
+                    ContactCallHistoryView(store: store, name: resolved.name, numbers: resolved.numbers)
                 } label: { Text("通话记录") }
                     .accessibilityIdentifier("contact.history")
             } footer: { Text("轻点号码，在拨号键盘确认后使用 AirSIM 拨打") }
                 .listRowBackground(p.card)
+            NativeContactManagementSection(store: store, name: resolved.name, numbers: resolved.numbers, contactID: resolved.id)
+            }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
-            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(headerVisible ? "" : resolved.name).navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
                 let selectedAction = choosingAction
-                ForEach(contact.numbers, id: \.self) { number in
+                ForEach(resolved.numbers, id: \.self) { number in
                     Button(number) { if let action = selectedAction { choosingAction = nil; perform(action, number: number) } }
                 }
                 Button("取消", role: .cancel) { choosingAction = nil }

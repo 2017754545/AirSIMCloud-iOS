@@ -83,7 +83,8 @@ import CryptoKit
             }
             guard let store, let owner = store.credentials?.identity else { callKit.end(id, reason: .failed); return }
             let call = await store.synchronizeEvents(eventId: eventId)
-            if let call, ["incoming", "connecting", "active"].contains(call.state) {
+            if let call, call.isVoicemail { callKit.end(id, reason: .answeredElsewhere) }
+            else if let call, ["incoming", "connecting", "active"].contains(call.state) {
                 guard self.store === store, store.credentials?.identity == owner else { callKit.end(id, reason: .failed); return }
                 callKit.bindIncoming(call, to: id, name: store.systemCallerName(call.peer))
                 Task {
@@ -169,6 +170,7 @@ private struct PushRegistrationRequest: Encodable, Sendable {
             guard let store = CloudRuntime.shared.store, store.credentials != nil else { completionHandler(.noData); return }
             let previous = store.lastSync
             await store.synchronizeEvents()
+            await store.voicemail.waitForSync()
             completionHandler(store.lastSync != previous ? .newData : .failed)
         }
     }

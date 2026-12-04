@@ -231,6 +231,8 @@ struct PhoneKeypad: View {
 }
 struct CallDetailView: View {
     @Bindable var store: CloudStore
+    @State private var detailTab = 0
+    @State private var headerVisible = true
     let call: CallDTO
     @State private var choosing = false
     @State private var route: LineSelection?
@@ -243,6 +245,7 @@ struct CallDetailView: View {
                 VStack(spacing: 12) {
                     NativeContactHeader(name: store.displayName(call.peer), number: call.peer,
                         lineLabel: lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                        .onScrollVisibilityChange(threshold: 0.2) { headerVisible = $0 }
                     HStack(spacing: 28) {
                         NativeContactAction(title: "信息", symbol: "message.fill") { composing = true }
                         NativeContactAction(title: "呼叫", symbol: "phone.fill", action: callback)
@@ -250,6 +253,12 @@ struct CallDetailView: View {
                 }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+            Section {
+                Picker("联系人内容", selection: $detailTab) { Text("详细信息").tag(0); Text("语音留言").tag(1) }.pickerStyle(.segmented)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            if detailTab == 1 {
+                Section { VoicemailContactRows(store: store, numbers: [call.peer]) }
+            } else {
             Section {
                 NativePhoneNumberRow(number: call.peer, action: callback)
             }.listRowBackground(p.card)
@@ -268,8 +277,11 @@ struct CallDetailView: View {
                 }
             } footer: { Text("回拨使用原设备与 SIM；原线路不可用时需重新选择") }
                 .listRowBackground(p.card)
+            NativeContactManagementSection(store: store, name: store.displayName(call.peer), numbers: [call.peer],
+                contactID: store.contacts.first { $0.numbers.contains { (PhoneLocationDirectory.mobile($0) ?? PhoneNumberText.dialable($0)) == (PhoneLocationDirectory.mobile(call.peer) ?? PhoneNumberText.dialable(call.peer)) } }?.id)
+            }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
-            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(headerVisible ? "" : store.displayName(call.peer)).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $composing) {
                 NavigationStack {
                     ComposeSMSView(store: store, initialPeer: call.peer)

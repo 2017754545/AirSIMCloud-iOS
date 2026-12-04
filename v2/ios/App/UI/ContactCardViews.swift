@@ -104,12 +104,11 @@ struct ContactCallHistoryView: View {
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(calls) { call in
-                NavigationLink { CallDetailView(store: store, call: call) } label: {
-                    NativeCallHistoryRow(call: call)
-                }
+                NativeCallHistoryRow(call: call)
             }.listRowBackground(p.card)
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
-            .navigationTitle("通话记录").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { VStack(spacing: 2) { Text(name).font(.headline); Text("通话记录").font(.subheadline).foregroundStyle(.secondary) } } }
     }
 }
 
@@ -117,6 +116,7 @@ struct NativeCallHistoryRow: View {
     let call: CallDTO
     @Environment(\.palette) private var p
     private var status: String {
+        if call.isVoicemail { return "语音留言" }
         if call.terminalReason == "missed" { return "未接来电" }
         if call.activeAt != nil { return "已接通" }
         return call.state == "ended" ? "未接通" : "通话进行中"
@@ -127,13 +127,14 @@ struct NativeCallHistoryRow: View {
         return Duration.seconds((end - active) / 1000).formatted(.time(pattern: .minuteSecond))
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(call.direction == "incoming" ? "来电" : call.direction == "outgoing" ? "去电" : "通话").foregroundStyle(p.text)
+                Text(duration ?? status).font(.subheadline).foregroundStyle(call.terminalReason == "missed" ? p.negative : p.subtle)
+            }
+            Spacer(minLength: 12)
             Text(Date(timeIntervalSince1970: call.startedAt / 1000), format: .dateTime.month().day().hour().minute())
-                .font(.body).foregroundStyle(p.text)
-            HStack(alignment: .firstTextBaseline) {
-                Text(status).foregroundStyle(call.terminalReason == "missed" ? p.negative : p.subtle)
-                if let duration { Text(duration).monospacedDigit().foregroundStyle(p.subtle) }
-            }.font(.subheadline)
-        }.padding(.vertical, 4)
+                .font(.body).foregroundStyle(p.subtle).multilineTextAlignment(.trailing)
+        }.padding(.vertical, 8)
     }
 }

@@ -92,6 +92,9 @@ struct CallDTO: Decodable, Sendable, Identifiable, Hashable {
     var activeAt: Double?
     var endedAt: Double?
     var terminalReason: String?
+    var direction: String? = nil
+    var handling: String? = nil
+    var isVoicemail: Bool { handling == "voicemail" }
     var commandCall: CommandCall { .init(callId: callId, generation: generation, actualLineId: actualLineId) }
     func matchesDial(command: UUID, gateway: String?, line: String?) -> Bool {
         gatewayId == gateway && callId == command.uuidString.lowercased() && generation == 1 && actualLineId == line

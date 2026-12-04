@@ -67,7 +67,8 @@ import Foundation
     func synchronize(_ snapshots: [CallDTO]) {
         for (id, previous) in Array(calls) {
             guard let current = snapshots.first(where: { $0.id == previous.id }) else { continue }
-            if current.state == "ended" { end(id, reason: .remoteEnded) }
+            if current.isVoicemail { end(id, reason: .answeredElsewhere) }
+            else if current.state == "ended" { end(id, reason: .remoteEnded) }
             else { calls[id] = current }
         }
     }

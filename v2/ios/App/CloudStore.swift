@@ -62,6 +62,7 @@ struct SystemCallRequest: Sendable {
 @Observable @MainActor final class CloudStore {
     let sessionCoordinator: CloudSessionCoordinator
     var credentials: SessionCredentials? { sessionCoordinator.credentials }
+    let voicemail: CloudVoicemail
     var gateways: [GatewayDTO] = []
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
@@ -109,6 +110,7 @@ struct SystemCallRequest: Sendable {
         self.sessionCoordinator = sessionCoordinator
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
+        voicemail = CloudVoicemail(api: client)
         let audio = CloudAudioController(api: api)
         self.audio = audio
         prepareCallAudio = { try audio.prepare() }
@@ -239,6 +241,7 @@ struct SystemCallRequest: Sendable {
         return true
     }
     private func clearRuntimeState() {
+        voicemail.reset()
         snapshotRequest?.task.cancel(); snapshotRequest = nil
         audio.endCall()
         callKit.endAll()
@@ -276,7 +279,7 @@ struct SystemCallRequest: Sendable {
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
             let previousCallID = presentedCall?.id
-            let liveCalls = calls.filter { $0.state != "ended" }
+            let liveCalls = calls.filter { $0.state != "ended" && !$0.isVoicemail }
             presentedCall = liveCalls.first { $0.id == previousCallID }
                 ?? liveCalls.first { call in
                     guard let pending = pendingDial else { return false }
@@ -299,6 +302,7 @@ struct SystemCallRequest: Sendable {
                 if call.state == "ended" { self.outgoingID = nil }
             }
             callKit.synchronize(calls)
+            voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
             return true
         } catch {
