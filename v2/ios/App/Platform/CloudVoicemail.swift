@@ -226,13 +226,13 @@ private extension Data {
     var gatewayErrors: [String: String] = [:]
     var syncing = false
     var status = "留言保存在此 iPhone"
-    let files = VoicemailFiles()
+    let files: VoicemailFiles
     @ObservationIgnored private let api: CloudAPI
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var identity: String?
     @ObservationIgnored private var owner: SessionOwner?
     @ObservationIgnored private var epoch = UUID()
-    init(api: CloudAPI) { self.api = api }
+    init(api: CloudAPI, files: VoicemailFiles = VoicemailFiles()) { self.api = api; self.files = files }
     func reset() {
         epoch = UUID(); task?.cancel(); task = nil; identity = nil; owner = nil; messages = []; policies = [:]; gatewayErrors = [:]; syncing = false
     }
@@ -287,7 +287,7 @@ private extension Data {
                 let refreshed = try await self.files.load(auth.owner); try self.check(auth); self.messages = refreshed
                 self.status = gateways.contains { $0.capabilities.contains("voicemail") }
                     ? (self.gatewayErrors.isEmpty ? "已同步；网关仅在此 iPhone 保存并校验成功后删除原件" : "部分网关尚未同步，原件保留在网关")
-                    : "当前网关尚未提供语音信箱，本机已有留言会保留"
+                    : (gateways.isEmpty ? "本机留言可离线播放；联网后继续同步" : "当前网关尚未提供语音信箱，本机已有留言会保留")
             } catch {
                 if self.identity == auth.identity { self.status = error.localizedDescription }
             }

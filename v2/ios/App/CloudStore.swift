@@ -125,6 +125,7 @@ struct SystemCallRequest: Sendable {
                 if old?.accessToken == next.accessToken { return }
                 self.audio.update(call: self.presentedCall, auth: next,
                     gateway: self.gateways.first { $0.id == self.presentedCall?.gatewayId })
+                self.voicemail.synchronize(auth: next, gateways: self.gateways)
             }
         }
         guard loadSession else { return }

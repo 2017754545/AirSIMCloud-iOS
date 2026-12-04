@@ -98,6 +98,19 @@ import CryptoKit
         let files = VoicemailFiles(root: root), (item, _) = fixture()
         do { _ = try await files.begin(owner: owner, gateway: "gateway-test", item: item); XCTFail("Unwritable storage accepted") } catch {}
     }
+    func testAlreadyDownloadedVoicemailRestoresWithoutGatewayOrNetwork() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let files = VoicemailFiles(root: root), (item, wav) = fixture(); let memo = try await commit(files, item: item, wav: wav)
+        try await files.acknowledged(memo, owner: owner)
+        let auth = SessionCredentials(accessToken: "offline-fixture", session: LoginSession(sessionId: "offline-session",
+            accountId: owner.accountId, principalId: owner.principalId, deviceId: owner.deviceId, absoluteExpiresAt: 4_000_000_000_000))
+        let inbox = CloudVoicemail(api: CloudAPI(), files: files)
+        inbox.synchronize(auth: auth, gateways: []); await inbox.waitForSync()
+        XCTAssertEqual(inbox.messages.count, 1); XCTAssertEqual(inbox.messages[0].receiptId, memo.receiptId)
+        XCTAssertTrue(inbox.status.contains("离线播放")); XCTAssertFalse(inbox.syncing)
+        inbox.reset(); XCTAssertTrue(inbox.messages.isEmpty)
+        let retained = try await files.load(owner); XCTAssertEqual(retained.count, 1)
+    }
     func testItemIdentityAndGatewayHandlingAreExplicit() {
         let (item, _) = fixture(); XCTAssertTrue(item.valid)
         XCTAssertFalse(VoicemailItem.uuid("../../outside")); XCTAssertFalse(VoicemailItem.uuid(item.id.uppercased()))
