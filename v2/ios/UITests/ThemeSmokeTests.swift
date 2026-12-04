@@ -16,7 +16,7 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertTrue(app.buttons["对话选项"].isHittable)
             let threadShot = XCTAttachment(screenshot: app.screenshot())
             threadShot.name = "native-messages-thread-\(theme)"; threadShot.lifetime = .keepAlways; add(threadShot)
-            let composer = app.textFields["thread.composer"]
+            let composer = app.textFields["thread.composer"].exists ? app.textFields["thread.composer"] : app.textViews["thread.composer"]
             XCTAssertTrue(composer.isHittable); composer.tap(); composer.typeText("draft retained")
             // Opening a contact must preserve the in-progress SMS and remain inside AirSIM.
             contact.tap()
@@ -114,6 +114,7 @@ final class ThemeSmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
         app.launch()
+        XCTAssertFalse(app.staticTexts["AirSIM 通话"].exists)
         XCTAssertTrue(app.buttons["键盘"].waitForExistence(timeout: 10)); app.buttons["键盘"].tap()
         for digit in ["1", "0", "#", "*"] { app.buttons["key.\(digit)"].tap() }
         XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
@@ -178,7 +179,11 @@ final class ThemeSmokeTests: XCTestCase {
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
         app.launch()
         let line = app.buttons["dial.line"]
-        XCTAssertTrue(line.waitForExistence(timeout: 10)); line.tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertTrue(line.label.hasSuffix("-SIM1"))
+        XCTAssertFalse(app.staticTexts["请求已提交，等待网关确认"].exists)
+        XCTAssertFalse(app.staticTexts["个人收藏"].exists)
+        line.tap()
         app.buttons["每次拨号时询问"].tap()
         app.buttons["dial.call"].tap()
         XCTAssertTrue(app.navigationBars["设备与号码选择"].waitForExistence(timeout: 5))

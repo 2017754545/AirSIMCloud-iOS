@@ -15,7 +15,6 @@ struct PendingDialView: View {
       GeometryReader { geometry in
        ScrollView {
         VStack(spacing: 24) {
-            Label("AirSIM 通话", systemImage: "waveform").font(.subheadline).foregroundStyle(p.secondary)
             Spacer()
             Image(systemName: "person").font(.system(size: 36, weight: .light))
                 .frame(width: 112, height: 112).background(p.card, in: Circle())
@@ -74,8 +73,6 @@ struct ActiveCallView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 24) {
-                    Label("AirSIM 通话", systemImage: "phone.connection").font(.caption).foregroundStyle(p.subtle)
-                        .padding(.top, 8)
                     if keypadVisible {
                         Spacer(minLength: 16)
                         Text(dtmfInput.isEmpty ? " " : dtmfInput)

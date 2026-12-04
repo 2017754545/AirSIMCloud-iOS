@@ -137,7 +137,7 @@ struct DialView: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(store.selectedCallLine.map { $0.line.displayLabel.isEmpty ? "SIM \($0.line.slotIndex + 1)" : $0.line.displayLabel } ?? "选择号码")
+                            Text(store.selectedCallLine.map { "\($0.gateway.name)-SIM\($0.line.slotIndex + 1)" } ?? "选择号码")
                                 .font(.title3.weight(.medium)).lineLimit(1)
                             Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
                         }.frame(minHeight: 44)
@@ -167,7 +167,6 @@ struct DialView: View {
                                 .frame(width: keySize, height: keySize)
                         }.accessibilityLabel("删除最后一位")
                     }.frame(maxWidth: .infinity)
-                    if let status = store.statusMessage { Text(status).font(.footnote).foregroundStyle(p.subtle) }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 28).padding(.vertical, 12)
                     .frame(maxWidth: 440).frame(minHeight: geometry.size.height).frame(maxWidth: .infinity)

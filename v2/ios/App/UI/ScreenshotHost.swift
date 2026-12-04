@@ -37,6 +37,7 @@ struct ScreenshotHost: View {
             }
         }
         switch page {
+        case "delayed-dial": store.statusMessage = "请求已提交，等待网关确认"
         case "dial-no-default": store.selectedCallLine = nil; store.tab = 1
         case "empty-home": store.calls = []
         case "empty-messages": store.messages = []
