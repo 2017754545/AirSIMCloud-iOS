@@ -40,6 +40,9 @@ struct HomeView: View {
             .navigationTitle("通话").accessibilityIdentifier("home.title")
             .searchable(text: $query, prompt: "搜索联系人或号码")
             .refreshable { await store.refresh() }
+            .navigationDestination(item: $store.openedCall) { call in
+                CallDetailView(store: store, call: call).id(call.id)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

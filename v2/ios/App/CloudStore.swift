@@ -81,6 +81,15 @@ struct SystemCallRequest: Sendable {
     var dialedNumber = ""
     var tab = 0
     var openVoicemailInbox = false
+    var openedMessage: SMSDTO?
+    var openedCall: CallDTO?
+    var openedVoicemail: LocalVoicemail?
+    var callScreenHidden = false
+    var notificationOpening = false
+    @ObservationIgnored var pendingNotification: NotificationTarget?
+    @ObservationIgnored var notificationOwner: SessionOwner?
+    @ObservationIgnored var notificationRevision = UUID()
+    @ObservationIgnored var notificationTask: Task<Void, Never>?
     var busy = false
     var errorMessage: String?
     var statusMessage: String?
@@ -129,9 +138,11 @@ struct SystemCallRequest: Sendable {
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
             guard let self else { return }
-            if next == nil { self.clearRuntimeState() }
+            if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
-                if let old, old.owner != next.owner || old.identity != next.identity { self.clearRuntimeState() }
+                if let old, old.owner != next.owner || old.identity != next.identity {
+                    self.clearRuntimeState(preservingIntentFor: old.owner == next.owner ? next.owner : nil)
+                }
                 self.restoreLinePreferences()
                 if old?.accessToken == next.accessToken { return }
                 self.audio.update(call: self.presentedCall, auth: next,
@@ -251,13 +262,26 @@ struct SystemCallRequest: Sendable {
     }
     @discardableResult
     func clearLocalSession() -> Bool {
+        notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID()
+        pendingNotification = nil; notificationOwner = nil; externalDial = nil
         do { try sessionCoordinator.clear() }
         catch { errorMessage = error.localizedDescription; return false }
         return true
     }
-    private func clearRuntimeState() {
+    private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
+        let queuedNotification = owner.flatMap { expected in
+            pendingNotification.flatMap { target in
+                (notificationOwner == nil || notificationOwner == expected) && target.permits(expected) ? target : nil
+            }
+        }
+        let queuedDial = owner.flatMap { expected in
+            externalDial.flatMap { $0.owner == expected && Date().timeIntervalSince($0.receivedAt) < 120 ? $0 : nil }
+        }
         voicemail.reset()
         openVoicemailInbox = false
+        notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID(); pendingNotification = queuedNotification
+        notificationOwner = queuedNotification == nil ? nil : owner
+        notificationOpening = false; openedMessage = nil; openedCall = nil; openedVoicemail = nil; callScreenHidden = false
         snapshotRequest?.task.cancel(); snapshotRequest = nil
         audio.endCall()
         callKit.endAll()
@@ -265,7 +289,7 @@ struct SystemCallRequest: Sendable {
         commandTask?.cancel(); commandTask = nil
         outgoingID = nil; outgoingGateway = nil; outgoingLine = nil
         pendingDial = nil
-        externalDial = nil; choosingExternalLine = false
+        externalDial = queuedDial; choosingExternalLine = false
         cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
         resolvedContactNames = [:]
@@ -305,6 +329,7 @@ struct SystemCallRequest: Sendable {
                 ?? liveCalls.first { $0.state == "active" }
                 ?? liveCalls.first
             // Establish the logical audio call before applying any mute queued by CallKit.
+            if presentedCall?.id != previousCallID { callScreenHidden = false }
             audio.update(call: presentedCall, auth: credentials, gateway: gateways.first { $0.id == presentedCall?.gatewayId })
             if let outgoingID, let call = calls.first(where: {
                 // Both gateway implementations use the dial command ID as the call ID.
@@ -322,6 +347,7 @@ struct SystemCallRequest: Sendable {
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
             if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
+            if pendingNotification != nil { processPendingNotification() }
             return true
         } catch {
             if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
@@ -416,6 +442,7 @@ struct SystemCallRequest: Sendable {
         guard let auth = credentials, !busy else { return }
         guard outgoingID == nil, pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
         let id = UUID()
+        callScreenHidden = false
         pendingDial = PendingDial(id: id, peer: number, route: route)
         #if DEBUG
         if previewMode { return }

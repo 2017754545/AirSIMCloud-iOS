@@ -36,6 +36,9 @@ struct MessagesView: View {
             .navigationTitle("信息").accessibilityIdentifier("messages.title")
             .modifier(MessageSearchToolbar(store: store, query: $query))
             .refreshable { await store.refresh() }
+            .navigationDestination(item: $store.openedMessage) { message in
+                MessageThreadView(store: store, message: message, initialMessageID: message.id).id(message.id)
+            }
     }
     private func routeTag(_ message: SMSDTO) -> String {
         guard let gateway = store.gateways.first(where: { $0.id == message.gatewayId }),
@@ -77,7 +80,9 @@ struct MessageThreadView: View {
     private var navigationOverlap: CGFloat { if #available(iOS 26.0, *) { 54 } else { 44 } }
     @FocusState private var composerFocused: Bool
     private var threadMessages: [SMSDTO] {
-        store.messages.filter { $0.threadId == message.threadId }.sorted { $0.occurredAt < $1.occurredAt }
+        var values = store.messages.filter { $0.threadId == message.threadId }
+        if !values.contains(where: { $0.id == message.id }) { values.append(message) }
+        return values.sorted { $0.occurredAt < $1.occurredAt }
     }
     var body: some View {
         ScrollViewReader { proxy in

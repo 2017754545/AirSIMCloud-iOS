@@ -55,7 +55,16 @@ struct ScreenshotHost: View {
     }
     var body: some View {
         Group {
-            if page == "error" || page == "delayed-dial" || page == "dial-no-default" { CloudRootView(store: store) }
+            if page == "notification-routing" {
+                CloudRootView(store: store).safeAreaInset(edge: .top) {
+                    HStack {
+                        ForEach(["sms", "call", "voicemail"], id: \.self) { kind in
+                            Button(kind) { Task { await previewNotification(kind) } }.accessibilityIdentifier("notification.\(kind)")
+                        }
+                    }.font(.caption).frame(maxWidth: .infinity, minHeight: 32).background(.bar)
+                }
+            }
+            else if page == "error" || page == "delayed-dial" || page == "dial-no-default" { CloudRootView(store: store) }
             else if page == "lines" { NavigationStack { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } }
             else if page == "call" || page == "early" {
                 ActiveCallView(store: store, initialCall: store.calls[0])
@@ -107,6 +116,22 @@ struct ScreenshotHost: View {
             else if page == "about" { NavigationStack { AboutView(store: store) } }
             else { CloudTabsView(store: store) }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
+    }
+    private func previewNotification(_ kind: String) async {
+        guard let identity = store.credentials?.identity else { return }
+        let message = store.messages[0], call = store.calls[0]
+        var payload = CloudEventDTO.Payload(callId: call.callId, generation: call.generation,
+            actualLineId: kind == "sms" ? message.actualLineId : call.actualLineId, deliveryId: message.deliveryId)
+        if kind == "voicemail" {
+            let item = VoicemailItem(id: "12345678-1234-4123-8123-123456789abc", callId: call.callId,
+                actualLineId: call.actualLineId, peer: call.peer, sha256: String(repeating: "a", count: 64),
+                generation: call.generation, createdAt: Date().timeIntervalSince1970 * 1000, duration: 1, bytes: 16044, partial: false)
+            store.voicemail.messages = [.init(gatewayId: call.gatewayId, item: item, receiptId: "capture", acknowledged: true)]
+            payload.itemId = item.id
+        }
+        let event = CloudEventDTO(eventId: "capture", gatewayId: kind == "sms" ? message.gatewayId : call.gatewayId,
+            event: kind == "sms" ? "sms.received" : (kind == "call" ? "call.ended" : "voicemail.received"), sequence: 1, payload: payload)
+        await store.openNotificationContent(event, identity: identity)
     }
 }
 #endif

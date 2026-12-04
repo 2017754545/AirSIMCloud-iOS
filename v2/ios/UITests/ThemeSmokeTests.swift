@@ -1,6 +1,21 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testNotificationDestinationsOpenMessageCallAndVoicemailDetails() {
+        for kind in ["sms", "call", "voicemail"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "notification-routing"
+            app.launchArguments = ["-cloud-v2-theme", kind == "call" ? "dark" : "light"]
+            app.launch()
+            let notification = app.buttons["notification.\(kind)"]
+            XCTAssertTrue(notification.waitForExistence(timeout: 10)); notification.tap()
+            if kind == "sms" { XCTAssertTrue(app.buttons["thread.contact"].waitForExistence(timeout: 10)) }
+            if kind == "call" { XCTAssertTrue(app.buttons["call.detail.history"].waitForExistence(timeout: 10)) }
+            if kind == "voicemail" { XCTAssertTrue(app.navigationBars["语音留言"].waitForExistence(timeout: 10)) }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "notification-\(kind)-detail"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testVOXORACallControlsAndNativeInterpretation() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]

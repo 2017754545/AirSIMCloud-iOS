@@ -6,7 +6,21 @@ import CryptoKit
 @MainActor final class CloudRuntime {
     static let shared = CloudRuntime()
     let callKit = CloudCallKit()
-    weak var store: CloudStore?
+    weak var store: CloudStore? {
+        didSet {
+            if let store, let pendingNotification {
+                self.pendingNotification = nil; store.queueNotification(pendingNotification)
+                Task { store.processPendingNotification() }
+            }
+        }
+    }
+    private var pendingNotification: NotificationTarget?
+    @discardableResult
+    func openNotification(_ target: NotificationTarget) -> Bool {
+        if let store { store.queueNotification(target) }
+        else { pendingNotification = target }
+        return true
+    }
     var notificationToken: String?
     var voipToken: String?
     private var registering = false
@@ -162,11 +176,12 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        let voicemail = response.notification.request.content.userInfo["event"] as? String == "voicemail.received"
-        Task {
-            if voicemail, let store = CloudRuntime.shared.store { store.tab = 3; store.openVoicemailInbox = true }
-            await CloudRuntime.shared.store?.synchronizeEvents(); completionHandler()
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let target = NotificationTarget(userInfo: response.notification.request.content.userInfo) {
+            CloudRuntime.shared.openNotification(target)
         }
+        // Accept the handoff immediately; authenticated content resolution continues in the app.
+        completionHandler()
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {

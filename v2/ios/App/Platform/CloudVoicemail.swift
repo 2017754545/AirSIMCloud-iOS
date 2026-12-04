@@ -7,7 +7,7 @@ struct VoicemailPolicy: Codable, Sendable, Equatable {
     var enabled = false
     var ringSeconds = 30
 }
-struct VoicemailItem: Codable, Sendable, Identifiable, Equatable {
+struct VoicemailItem: Codable, Sendable, Identifiable, Hashable {
     let id, callId, actualLineId, peer, sha256: String
     let generation: Int
     let createdAt, duration: Double
@@ -26,7 +26,7 @@ struct VoicemailItem: Codable, Sendable, Identifiable, Equatable {
         return parts.count == 5 && parts[2].first == "4" && "89ab".contains(parts[3].first ?? " ")
     }
 }
-struct LocalVoicemail: Codable, Sendable, Identifiable {
+struct LocalVoicemail: Codable, Sendable, Identifiable, Hashable {
     var id: String { gatewayId + "/" + item.id }
     let gatewayId: String
     let item: VoicemailItem

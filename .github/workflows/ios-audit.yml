@@ -58,10 +58,13 @@ jobs:
           path: |
             build/*.ipa
             build/ThemeSmoke.xcresult
+            build/Unit.xcresult
             build/screenshots
             build/simulator-identity.json
             build/build-info.json
             build/tests-summary.json
+            build/unit-tests-summary.json
+            build/ui-tests-summary.json
             build/audit-baseline*
             build/hang-samples
             build/test-diagnostics
@@ -71,5 +74,6 @@ jobs:
             package-policy.log
             ios-device.log
             ios-simulator.log
+            ios-unit.log
           retention-days: 7
           if-no-files-found: error

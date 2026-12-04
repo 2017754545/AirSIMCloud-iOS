@@ -97,6 +97,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation) ;;
   call-feedback) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNotificationDestinationsOpenMessageCallAndVoicemailDetails
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialWithoutDefaultChoosesBeforePreparingCall
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVOXORACallControlsAndNativeInterpretation
@@ -155,7 +156,34 @@ python3 ci/sample-native-hangs.py "$DEVICE_ID" &
 SAMPLE_PID=$!
 trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT
 set +e
+UNIT_RESULT=0
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ]; then
+  xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+    -parallel-testing-enabled NO \
+    -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
+    -resultBundlePath build/Unit.xcresult -only-testing:AirSIMCloudV2Tests CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-unit.log
+  UNIT_RESULT=${PIPESTATUS[0]}
+  set -e
+  xcrun xcresulttool get test-results summary --path build/Unit.xcresult > build/unit-tests-summary.json
+  kill "$SAMPLE_PID" 2>/dev/null || true
+  wait "$SAMPLE_PID" 2>/dev/null || true
+  # The unit-test host uses real system CallKit/Siri frameworks. Release its
+  # simulator process and assertions before starting the separate UI-test host.
+  xcrun simctl terminate "$DEVICE_ID" com.starryxhs.airsim 2>/dev/null || true
+  xcrun simctl shutdown "$DEVICE_ID"
+  xcrun simctl boot "$DEVICE_ID"
+  xcrun simctl bootstatus "$DEVICE_ID" -b
+  python3 ci/sample-native-hangs.py "$DEVICE_ID" &
+  SAMPLE_PID=$!
+  UI_SELECTION=()
+  for selection in "${TEST_SELECTION[@]}"; do
+    if [ "$selection" != '-only-testing:AirSIMCloudV2Tests' ]; then UI_SELECTION+=("$selection"); fi
+  done
+  TEST_SELECTION=("${UI_SELECTION[@]}")
+  set +e
+fi
 xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+  -parallel-testing-enabled NO \
   -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
   -resultBundlePath build/ThemeSmoke.xcresult "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-simulator.log
 RESULT=${PIPESTATUS[0]}
@@ -167,5 +195,10 @@ if [ -d build/ThemeSmoke.xcresult ]; then
   xcrun xcresulttool export attachments --path build/ThemeSmoke.xcresult --output-path build/screenshots || echo 'Screenshot export failed; original xcresult is retained'
   xcrun xcresulttool export diagnostics --path build/ThemeSmoke.xcresult --output-path build/test-diagnostics || echo 'Native diagnostics remain in xcresult'
   xcrun xcresulttool get test-results summary --path build/ThemeSmoke.xcresult > build/tests-summary.json || true
+fi
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ]; then
+  cp build/tests-summary.json build/ui-tests-summary.json
+  python3 ci/merge-ios-test-summaries.py build/unit-tests-summary.json build/ui-tests-summary.json build/tests-summary.json
+  if [ "$UNIT_RESULT" -ne 0 ]; then RESULT=$UNIT_RESULT; fi
 fi
 exit "$RESULT"

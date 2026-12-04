@@ -28,6 +28,9 @@ struct VoicemailInboxView: View {
             .accessibilityIdentifier("voicemail.inbox")
             .task { if !store.previewMode { await store.refresh() } }
             .refreshable { await store.refresh(); await store.voicemail.waitForSync() }
+            .navigationDestination(item: $store.openedVoicemail) { memo in
+                VoicemailDetailView(store: store, memo: memo).id(memo.id)
+            }
     }
 }
 struct VoicemailSettingsView: View {

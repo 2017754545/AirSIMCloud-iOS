@@ -71,13 +71,15 @@ struct CloudRootView: View {
         .foregroundStyle(p.text)
         .onChange(of: store.busy) { _, busy in
             if !busy && store.externalDial != nil { Task { await store.processExternalDial() } }
+            if !busy { store.processPendingNotification() }
         }
         .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil || store.pendingDial != nil)") {
             if phase == .active || store.presentedCall != nil || store.pendingDial != nil { await store.observeEvents() }
         }
-        .fullScreenCover(isPresented: Binding(get: { store.pendingDial != nil || store.presentedCall != nil },
-            set: { if !$0 { store.presentedCall = nil } })) {
+        .fullScreenCover(isPresented: Binding(get: { !store.callScreenHidden && (store.pendingDial != nil || store.presentedCall != nil) },
+            set: { if !$0 { store.callScreenHidden = true } })) {
             ActiveCallView(store: store, initialCall: store.presentedCall, initialPending: store.pendingDial)
+                .id(store.presentedCall?.id ?? store.pendingDial?.id.uuidString ?? "none")
         }
         .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
@@ -91,7 +93,14 @@ struct CloudRootView: View {
             Button("取消", role: .cancel) { store.cancelExternalDial() }
         }
         .overlay(alignment: .top) {
-            if store.busy { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel("正在处理") }
+            if store.busy || store.notificationOpening { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel(store.notificationOpening ? "正在打开通知" : "正在处理") }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if store.callScreenHidden && (store.presentedCall != nil || store.pendingDial != nil) {
+                Button { store.callScreenHidden = false } label: {
+                    Label("返回通话", systemImage: "phone.fill").frame(maxWidth: .infinity, minHeight: 44)
+                }.background(.bar).accessibilityIdentifier("call.return")
+            }
         }
     }
 }
