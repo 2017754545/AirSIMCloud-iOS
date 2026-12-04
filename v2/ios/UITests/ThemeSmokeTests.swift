@@ -278,10 +278,10 @@ final class ThemeSmokeTests: XCTestCase {
         shot.name = "connection-check-feedback"; shot.lifetime = .keepAlways; add(shot)
     }
     @MainActor func testCallMetadataRemainsReadableAcrossPalettes() {
-        for theme in ["light", "deep"] {
+        for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
-            app.launchEnvironment["AIRSIM_UI_THEME"] = theme
+            app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
             let location = app.staticTexts["phone.location"]
             XCTAssertTrue(location.waitForExistence(timeout: 10))
@@ -591,7 +591,7 @@ final class ThemeSmokeTests: XCTestCase {
         let dial = app.buttons["dial.call"]
         for _ in 0..<4 { if dial.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(dial.isHittable); dial.tap()
-        let cancel = app.buttons["dial.cancelPending"]
+        let cancel = app.buttons["call.hangup"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 2)); XCTAssertTrue(cancel.isHittable)
         let pending = XCTAttachment(screenshot: app.screenshot())
         pending.name = "pending-largest-text"; pending.lifetime = .keepAlways; add(pending)
