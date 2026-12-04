@@ -24,6 +24,12 @@ private struct ContactShare: Transferable, Sendable {
 private actor ContactEditorLoader {
     struct Value: @unchecked Sendable { let contact: CNContact }
     struct Keys: @unchecked Sendable { let value: any CNKeyDescriptor }
+    func save(_ value: Value, existing: Bool) throws {
+        guard let contact = value.contact.mutableCopy() as? CNMutableContact else { throw CocoaError(.validationMissingMandatoryProperty) }
+        let request = CNSaveRequest()
+        if existing { request.update(contact) } else { request.add(contact, toContainerWithIdentifier: nil) }
+        try CNContactStore().execute(request)
+    }
     func load(identifier: String, adding number: String?, keys: Keys) throws -> Value {
         let contact = try CNContactStore().unifiedContact(withIdentifier: identifier,
             keysToFetch: [keys.value])
@@ -117,45 +123,152 @@ struct NativeContactPresentation: ViewModifier {
             }
             actions.addingNumber = nil
         }) {
-            NativeExistingContactPicker { id in actions.pickedIdentifier = id; actions.picking = false }
+            NativeExistingContactPicker(store: store) { id in actions.pickedIdentifier = id; actions.picking = false }
         }
         .alert("无法打开联系人", isPresented: Binding(get: { actions.error != nil }, set: { if !$0 { actions.error = nil } })) {
             Button("好", role: .cancel) { actions.error = nil }
         } message: { Text(actions.error ?? "") }
     }
 }
-private struct NativeContactEditor: UIViewControllerRepresentable {
-    let value: EditableContact
-    let completed: () -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(completed: completed) }
-    func makeUIViewController(context: Context) -> UINavigationController {
-        let editor = value.existing ? CNContactViewController(for: value.contact) : CNContactViewController(forNewContact: value.contact)
-        editor.contactStore = CNContactStore(); editor.delegate = context.coordinator
-        editor.allowsActions = false; editor.allowsEditing = true
-        let navigation = UINavigationController(rootViewController: editor)
-        if value.existing { editor.setEditing(true, animated: false) }
-        return navigation
+struct ContactEditDraft {
+    struct Entry: Identifiable {
+        var id = UUID()
+        var nativeID: String? = nil
+        var label: String
+        var value: String
     }
-    func updateUIViewController(_ controller: UINavigationController, context: Context) {}
-    @MainActor final class Coordinator: NSObject, @preconcurrency CNContactViewControllerDelegate {
-        let completed: () -> Void
-        init(completed: @escaping () -> Void) { self.completed = completed }
-        func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?) { completed() }
+    var givenName, middleName, familyName, nickname, organization, jobTitle: String
+    var phones: [Entry]
+    var emails: [Entry]
+    init(contact: CNContact) {
+        givenName = contact.isKeyAvailable(CNContactGivenNameKey) ? contact.givenName : ""
+        middleName = contact.isKeyAvailable(CNContactMiddleNameKey) ? contact.middleName : ""
+        familyName = contact.isKeyAvailable(CNContactFamilyNameKey) ? contact.familyName : ""
+        nickname = contact.isKeyAvailable(CNContactNicknameKey) ? contact.nickname : ""
+        organization = contact.isKeyAvailable(CNContactOrganizationNameKey) ? contact.organizationName : ""
+        jobTitle = contact.isKeyAvailable(CNContactJobTitleKey) ? contact.jobTitle : ""
+        phones = contact.isKeyAvailable(CNContactPhoneNumbersKey) ? contact.phoneNumbers.map {
+            Entry(nativeID: $0.identifier, label: $0.label ?? CNLabelPhoneNumberMobile, value: $0.value.stringValue)
+        } : []
+        emails = contact.isKeyAvailable(CNContactEmailAddressesKey) ? contact.emailAddresses.map {
+            Entry(nativeID: $0.identifier, label: $0.label ?? CNLabelOther, value: $0.value as String)
+        } : []
+    }
+    var hasContent: Bool {
+        [givenName,middleName,familyName,nickname,organization,jobTitle].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            || (phones + emails).contains { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+    func applying(to original: CNContact) -> CNMutableContact {
+        let contact = original.mutableCopy() as! CNMutableContact
+        contact.givenName = givenName; contact.middleName = middleName; contact.familyName = familyName
+        contact.nickname = nickname; contact.organizationName = organization; contact.jobTitle = jobTitle
+        let priorPhones = original.isKeyAvailable(CNContactPhoneNumbersKey) ? original.phoneNumbers : []
+        let priorEmails = original.isKeyAvailable(CNContactEmailAddressesKey) ? original.emailAddresses : []
+        contact.phoneNumbers = phones.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map { entry in
+            let value = CNPhoneNumber(stringValue: entry.value.trimmingCharacters(in: .whitespacesAndNewlines))
+            return priorPhones.first { $0.identifier == entry.nativeID }?.settingLabel(entry.label).settingValue(value)
+                ?? CNLabeledValue(label: entry.label, value: value)
+        }
+        contact.emailAddresses = emails.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map { entry in
+            let value = entry.value.trimmingCharacters(in: .whitespacesAndNewlines) as NSString
+            return priorEmails.first { $0.identifier == entry.nativeID }?.settingLabel(entry.label).settingValue(value)
+                ?? CNLabeledValue(label: entry.label, value: value)
+        }
+        return contact
     }
 }
-private struct NativeExistingContactPicker: UIViewControllerRepresentable {
-    let selected: (String?) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(selected: selected) }
-    func makeUIViewController(context: Context) -> CNContactPickerViewController {
-        let picker = CNContactPickerViewController(); picker.delegate = context.coordinator
-        picker.predicateForSelectionOfContact = NSPredicate(value: true)
-        return picker
+private struct NativeContactEditor: View {
+    let value: EditableContact
+    let completed: () -> Void
+    @State private var draft: ContactEditDraft
+    @State private var saving = false
+    @State private var error: String?
+    private let labels = [CNLabelPhoneNumberMobile,CNLabelHome,CNLabelWork,CNLabelPhoneNumberMain,CNLabelPhoneNumberiPhone,CNLabelOther]
+    init(value: EditableContact, completed: @escaping () -> Void) {
+        self.value = value; self.completed = completed
+        _draft = State(initialValue: ContactEditDraft(contact: value.contact))
     }
-    func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
-    @MainActor final class Coordinator: NSObject, @preconcurrency CNContactPickerDelegate {
-        let selected: (String?) -> Void
-        init(selected: @escaping (String?) -> Void) { self.selected = selected }
-        func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) { selected(contact.identifier) }
-        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { selected(nil) }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("姓氏", text: $draft.familyName).textContentType(.familyName)
+                    TextField("名字", text: $draft.givenName).textContentType(.givenName)
+                    TextField("中间名", text: $draft.middleName).textContentType(.middleName)
+                    TextField("昵称", text: $draft.nickname).textContentType(.nickname)
+                }
+                Section {
+                    TextField("公司", text: $draft.organization).textContentType(.organizationName)
+                    TextField("职位", text: $draft.jobTitle).textContentType(.jobTitle)
+                }
+                Section("电话") {
+                    ForEach($draft.phones) { $phone in
+                        HStack {
+                            Picker("号码标签", selection: $phone.label) {
+                                ForEach(labels.contains(phone.label) ? labels : labels + [phone.label], id: \.self) { label in
+                                    Text(CNLabeledValue<NSString>.localizedString(forLabel: label)).tag(label)
+                                }
+                            }.labelsHidden().frame(maxWidth: 105)
+                            TextField("电话号码", text: $phone.value).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                        }
+                    }.onDelete { draft.phones.remove(atOffsets: $0) }
+                    Button("添加电话", systemImage: "plus.circle.fill") { draft.phones.append(.init(label: CNLabelPhoneNumberMobile, value: "")) }
+                }
+                Section("电子邮件") {
+                    ForEach($draft.emails) { $email in
+                        TextField("电子邮件", text: $email.value).keyboardType(.emailAddress)
+                            .textContentType(.emailAddress).textInputAutocapitalization(.never)
+                    }.onDelete { draft.emails.remove(atOffsets: $0) }
+                    Button("添加电子邮件", systemImage: "plus.circle.fill") { draft.emails.append(.init(label: CNLabelOther, value: "")) }
+                }
+                if saving { Section { ProgressView("正在保存联系人") } }
+            }.autocorrectionDisabled().disabled(saving)
+                .navigationTitle(value.existing ? "编辑联系人" : "新建联系人").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("取消") { completed() }.disabled(saving) }
+                    ToolbarItem(placement: .confirmationAction) { Button("完成", action: save).disabled(saving || (!value.existing && !draft.hasContent)) }
+                }
+                .alert("无法保存联系人", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                    Button("好", role: .cancel) { error = nil }
+                } message: { Text(error ?? "") }
+        }.interactiveDismissDisabled(saving)
+    }
+    private func save() {
+        saving = true
+        let contact = draft.applying(to: value.contact).copy() as! CNContact
+        Task {
+            defer { saving = false }
+            do { try await ContactEditorLoader().save(.init(contact: contact), existing: value.existing); completed() }
+            catch { self.error = "联系人未能保存，请检查通讯录访问权限后重试。" }
+        }
+    }
+}
+private struct NativeExistingContactPicker: View {
+    @Bindable var store: CloudStore
+    let selected: (String?) -> Void
+    @State private var query = ""
+    private var contacts: [LocalContact] {
+        let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty ? store.contacts : store.contacts.filter {
+            $0.name.localizedCaseInsensitiveContains(key) || $0.numbers.contains { $0.contains(key) }
+        }
+    }
+    var body: some View {
+        NavigationStack {
+            List {
+                if contacts.isEmpty { ContentUnavailableView(query.isEmpty ? "没有可用联系人" : "没有匹配的联系人", systemImage: "person.crop.circle") }
+                ForEach(contacts) { contact in
+                    Button { selected(contact.id) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(contact.name).foregroundStyle(.primary)
+                            if let phone = contact.numbers.first { Text(phone).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+            }.navigationTitle("选择联系人").navigationBarTitleDisplayMode(.inline)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名或号码")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { selected(nil) } } }
+                .task { if !store.previewMode { await store.loadContacts() } }
+        }
     }
 }

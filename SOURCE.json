@@ -1,6 +1,6 @@
 {
-  "source_revision": "797e7fb36bfd2c706845a4a764444c8fd160e03f",
-  "build": "200144",
+  "source_revision": "1e39ed2cca2c513c161b89448a9bbcbc9b903cfd",
+  "build": "200145",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
@@ -45,7 +45,7 @@
     "v2/ios/Tests/AirSIMDomainTests/DomainTests.swift": "2f1a24c6dcbf27b3778dee7df6f120fff429c5f39d087746196e46f9abc322f3",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
     "v2/ios/UITests/ThemeSmokeTests.swift": "d8113ae3f8163cc214964e679e1e0f33aebc074f9c418f0aec7f216d45e2a8f5",
-    "v2/ios/project.yml": "e10ef21ef789d207c04351f2c3a3ef90300d9fe2b6408425ac4dcea69ca72384",
+    "v2/ios/project.yml": "79b55d034171b368f3d0e29ea39060e47e2b9b78e6a91ff965564d7d95d92f55",
     "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
     "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450",
     "v2/ios/App/Platform/CallHardwareIO.h": "55f29751b609db908fb706f55123b915debfa698bbab0385a02c199f4466174f",
@@ -83,7 +83,7 @@
     "v2/ios/AppTests/SoftwareUpdateTests.swift": "42ff7ccbffe727332bf11ed5dff41f0069d44ff5b6b8485d753eee3f4105a787",
     "v2/ios/App/Platform/CloudVoicemail.swift": "f41bdc69f49ef82706e1db5c6183e19a477aeeedf975206902864b7301bab497",
     "v2/ios/App/UI/VoicemailViews.swift": "c820dd7369d7b0cc47e9697ca1616c80ca60cc384b26eaee9005f12dc1c797dc",
-    "v2/ios/App/UI/NativeContactManagement.swift": "bb55bb03ae57295b312237dc7cc12490e812e0f63ff15e90698a434021d5c822",
+    "v2/ios/App/UI/NativeContactManagement.swift": "e934144664a3e00f9cf210e7de1d1738ccb4db6e1aa4065796d1f9936dc6b111",
     "v2/ios/AppTests/VoicemailTests.swift": "85790603b5dcec91758694d36e6f369e0138487b8910d8e8c914b7ebef720bfe",
     "v2/ios/App/Platform/SMSContent.swift": "029967c802940255136db7eb8222bc2e25c4980f24b2c152aa3dbae172b1ccdc",
     "v2/ios/App/UI/SMSContentText.swift": "da9e5da2f845195d30aaf04e8ab4a5470aff569c5a061efdde4a3443536a3aad",
@@ -91,7 +91,8 @@
     "v2/ios/App/UI/VOXORABrand.swift": "e26df01745033f66555fe7cdc6e0bd6572e28c82afdde46e874432bc3d6d4355",
     "v2/ios/Brand/AppIcon.png": "2487562a6b78d986ef7445cd968cb38607e21ef42ba015494b2a041897e55d88",
     "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/Contents.json": "1658686979dd191f3e9c3ef64ff3024999e4ee347b432d4e8d4d109ff685de17",
-    "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/image.png": "2487562a6b78d986ef7445cd968cb38607e21ef42ba015494b2a041897e55d88"
+    "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/image.png": "2487562a6b78d986ef7445cd968cb38607e21ef42ba015494b2a041897e55d88",
+    "v2/ios/AppTests/ContactEditingTests.swift": "019555552752d7d6e96f32f128cf612a4b333e043ad768b1be65250275ff9d27"
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material"
 }
