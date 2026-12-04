@@ -92,6 +92,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened) ;;
   contacts) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVOXORACallControlsAndNativeInterpretation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVoicemailAndNativeContactFormsAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation) ;;

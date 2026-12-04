@@ -1,5 +1,5 @@
 {
-  "source_revision": "a4f62dc2a63efb234a42e4c3cfe7059d3de37268",
+  "source_revision": "797e7fb36bfd2c706845a4a764444c8fd160e03f",
   "build": "200144",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -21,7 +21,7 @@
     "v2/ios/App/Platform/SessionVault.swift": "c47a43d111a28ba49b5c27135e655272a052b301ce8d40ed00a0fd99c2bc6191",
     "v2/ios/App/UI/AccountManagementViews.swift": "a8fac6ed54210ac2ac58be380a85b98ed907915a38d224cf7979bc58e4f0e945",
     "v2/ios/App/UI/AccountViews.swift": "0098171f8cad60420146805204b3167e58f637ed88ff09da2cabcd5bdccfb0a2",
-    "v2/ios/App/UI/ActiveCallView.swift": "8d9724a57603836aa0510f7c639c6efce88e9f7a86ab89f763003c1309962bbf",
+    "v2/ios/App/UI/ActiveCallView.swift": "98e750f76bd804ee97f688852abd313657cfd7971d9074f9ae4df2f7ecdc385d",
     "v2/ios/App/UI/CallToolsViews.swift": "410af0fa3c7dca49330ce2cfada7ec52c39bc8a97b75dc10e2a0ff1e619dedc3",
     "v2/ios/App/UI/CloudTheme.swift": "c1db2136163adb08799616c9be7c9f121d908ad4a8f7087c9b478fc074e805fe",
     "v2/ios/App/UI/MessageViews.swift": "ff294942dfc3d4022f114048f5fc69134f92f54b87b4ba4c2621a1a1dbcf2065",
@@ -67,7 +67,7 @@
     "v2/ios/Tests/AirSIMMediaTests/MediaCanonicalTests.swift": "d1f9944334d3dda6617a9fdc624f61af9e228c159d9e938e8eb897b508fcf298",
     "v2/ios/AppTests/IncomingEventTests.swift": "56f78c371d2de9ead52167101f143f66744392964acefa0323853e5b126f8143",
     "v2/ios/AppTests/RecordingFailureTests.swift": "259b6065f682dbc85dd1cdd1fce833ccc9e628f4db146c0e1ff00dc179ff6e87",
-    "ci/test-ios.sh": "cff799fb301db625b879cea78b710ce10ddcafb9ed85ebe9cae4ed069ee274ab",
+    "ci/test-ios.sh": "8674b2b22d976f7d7f93ccf8cd4105d1b8b12d9c625a4945e0b58b2ec1241bc9",
     "v2/ios/App/UI/ContactCardViews.swift": "beb835c5c7f2cb8fb2d8f331655954fab37a84883ff2a583a19b54096a408664",
     "v2/ios/App/Platform/PhoneLocationDirectory.swift": "1ad89dd7e2943badf707fe3ee617e92dc5f447d51998cdd73602108cd1a66d35",
     "v2/ios/App/Resources/PhoneLocation.bin": "294ffa8e7131ebcd04cf1e6a6701ce5f537ef3127bbf7bb391facf3df3fe7a60",

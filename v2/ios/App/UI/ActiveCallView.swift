@@ -132,7 +132,7 @@ struct ActiveCallView: View {
         }.background {
             LinearGradient(colors: [Color(hex: 0x155a88), Color(hex: 0x394a58), Color(hex: 0x423b35)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
-        }.foregroundStyle(p.text).environment(\.palette, p)
+        }.foregroundStyle(p.text).environment(\.palette, p).preferredColorScheme(.dark)
             .overlay(alignment: .topTrailing) {
                 Menu {
                     Button("通话质量", systemImage: "waveform.path.ecg") { sheet = .quality }
@@ -140,7 +140,7 @@ struct ActiveCallView: View {
                         Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.title3.weight(.semibold))
+                    Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).nativeCallSurface()
                 }.accessibilityLabel("通话选项").accessibilityIdentifier("call.options")
                     .padding(.trailing, 20).padding(.top, 8)
@@ -173,7 +173,8 @@ struct ActiveCallView: View {
                         case .quality: CallQualityView(audio: store.audio)
                         }
                     }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { sheet = nil } } }
-                }.environment(\.palette, appPalette).tint(.blue).presentationDetents([.large]).presentationDragIndicator(.visible)
+                }.environment(\.palette, appPalette).preferredColorScheme(appPalette.ink == 0xffffff ? .dark : .light)
+                    .tint(.blue).presentationDetents([.large]).presentationDragIndicator(.visible)
             }
             .alert("开始通话录音", isPresented: $confirmRecording) {
                 Button("开始录音") { store.audio.startRecording() }
