@@ -28,7 +28,7 @@ struct NativeContactAvatar: View {
     var size: CGFloat = 48
     var body: some View {
         Image(systemName: "person.fill").resizable().scaledToFit()
-            .frame(width: size * 0.64, height: size * 0.72).offset(y: size * 0.13)
+            .frame(width: size * 0.64, height: size * 0.72).offset(y: size * 0.18)
             .frame(width: size, height: size).foregroundStyle(.white)
             .background(LinearGradient(colors: [Color(hex: 0xa9bddb), Color(hex: 0x737fab)],
                 startPoint: .top, endPoint: .bottom), in: Circle())
@@ -77,9 +77,10 @@ struct NativePhoneNumberRow: View {
 
 struct PhoneLocationLabel: View {
     let number: String
+    @Environment(\.palette) private var p
     var body: some View {
         if let location = PhoneLocationDirectory.shared?.lookup(number) {
-            Text(location.description).font(.caption).foregroundStyle(.secondary)
+            Text(location.description).font(.caption).foregroundStyle(p.subtle)
                 .accessibilityIdentifier("phone.location")
         }
     }

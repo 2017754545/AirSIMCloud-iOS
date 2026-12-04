@@ -56,6 +56,7 @@ struct PendingDial: Identifiable {
 struct SystemCallRequest: Sendable {
     let id: UUID
     let peer: String
+    let displayName: String
     let perform: @MainActor @Sendable () async -> Bool
 }
 @Observable @MainActor final class CloudStore {
@@ -65,6 +66,8 @@ struct SystemCallRequest: Sendable {
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
     var contacts: [LocalContact] = []
+    private var resolvedContactNames: [String: String] = [:]
+    @ObservationIgnored var callerNameLookup: @Sendable (String) async -> String? = PhoneContactLookup.name(for:)
     var selectedCallLine: LineSelection? { didSet { if let selectedCallLine { preferredCallLineID = selectedCallLine.id } } }
     var selectedSMSLine: LineSelection? { didSet { if let selectedSMSLine { preferredSMSLineID = selectedSMSLine.id } } }
     @ObservationIgnored private var preferredCallLineID: String?
@@ -82,7 +85,7 @@ struct SystemCallRequest: Sendable {
     }
     @ObservationIgnored var prepareCallAudio: @MainActor () throws -> Void
     @ObservationIgnored var beginSystemCall: @MainActor (SystemCallRequest) async throws -> Void = { request in
-        try await CloudRuntime.shared.callKit.start(id: request.id, peer: request.peer, perform: request.perform)
+        try await CloudRuntime.shared.callKit.start(id: request.id, peer: request.peer, name: request.displayName, perform: request.perform)
     }
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     var loadingContacts = false
@@ -242,6 +245,7 @@ struct SystemCallRequest: Sendable {
         pendingDial = nil
         cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
+        resolvedContactNames = [:]
         selectedCallLine = nil; selectedSMSLine = nil; presentedCall = nil
         preferredCallLineID = nil; preferredSMSLineID = nil
         dialedNumber = ""; lastSync = nil
@@ -283,7 +287,7 @@ struct SystemCallRequest: Sendable {
                 // Both gateway implementations use the dial command ID as the call ID.
                 $0.matchesDial(command: outgoingID, gateway: outgoingGateway, line: outgoingLine)
             }) {
-                callKit.bind(call, to: outgoingID)
+                callKit.bind(call, to: outgoingID, name: systemCallerName(call.peer))
                 pendingDial = nil
                 if cancelOutgoingID == outgoingID, call.state != "ended" {
                     cancelOutgoingID = nil
@@ -315,12 +319,24 @@ struct SystemCallRequest: Sendable {
                 guard let value = PhoneNumberText.dialable($0) else { return false }
                 return (PhoneLocationDirectory.mobile(value) ?? value) == normalized
             }
-        }?.name ?? number
+        }?.name ?? resolvedContactNames[normalized] ?? number
     }
     func systemCallerName(_ number: String) -> String {
         let name = displayName(number)
         guard let location = PhoneLocationDirectory.shared?.lookup(number) else { return name }
         return "\(name) · \(location.description)"
+    }
+    func resolveSystemCallerName(_ number: String) async -> String? {
+        guard let owner = credentials?.identity else { return nil }
+        if displayName(number) == number, let canonical = PhoneNumberText.dialable(number) {
+            let name = await callerNameLookup(number)
+            guard !Task.isCancelled, credentials?.identity == owner else { return nil }
+            if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                resolvedContactNames[PhoneLocationDirectory.mobile(canonical) ?? canonical] = name
+            }
+        }
+        guard credentials?.identity == owner else { return nil }
+        return systemCallerName(number)
     }
     func dial(peer: String? = nil, route: LineSelection? = nil) async {
         if !previewMode { CloudRuntime.shared.cancelDiagnostics() }
@@ -348,6 +364,10 @@ struct SystemCallRequest: Sendable {
               pendingDial?.cancellationRequested == false else {
             if pendingDial?.id == id { pendingDial = nil }; return
         }
+        guard let callerName = await resolveSystemCallerName(number), credentials?.identity == auth.identity,
+              pendingDial?.id == id, pendingDial?.cancellationRequested == false else {
+            if pendingDial?.id == id { pendingDial = nil }; return
+        }
         do { try prepareCallAudio() }
         catch { pendingDial = nil; errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
         let operation = id.uuidString.lowercased()
@@ -369,7 +389,7 @@ struct SystemCallRequest: Sendable {
             }
             return accepted
         }
-        do { try await beginSystemCall(SystemCallRequest(id: id, peer: number, perform: perform)) }
+        do { try await beginSystemCall(SystemCallRequest(id: id, peer: number, displayName: callerName, perform: perform)) }
         catch {
             guard outgoingID == id, credentials?.identity == auth.identity else { return }
             // Reuse the exact operation if the system UI cannot accept the transaction.
@@ -530,6 +550,7 @@ struct SystemCallRequest: Sendable {
                 }
                 return fetched.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             }.value
+            resolvedContactNames = [:]
             contactMessage = contactPermission == .limited ? "当前仅允许访问部分联系人，可添加更多联系人或在系统设置改为完全访问" : nil
         } catch { contactMessage = "读取通讯录失败，请重试或在系统设置检查权限" }
     }

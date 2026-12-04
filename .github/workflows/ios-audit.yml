@@ -9,7 +9,7 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max

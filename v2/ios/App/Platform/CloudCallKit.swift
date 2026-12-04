@@ -29,22 +29,32 @@ import Foundation
         super.init()
         provider.setDelegate(self, queue: .main)
     }
-    func start(id: UUID, peer: String, perform: @escaping @MainActor () async -> Bool) async throws {
+    static func presentation(peer: String? = nil, name: String? = nil, dtmf: Bool = true) -> CXCallUpdate {
+        let update = CXCallUpdate()
+        if let peer { update.remoteHandle = CXHandle(type: .phoneNumber, value: peer) }
+        update.localizedCallerName = name
+        update.hasVideo = false
+        update.supportsDTMF = dtmf
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        return update
+    }
+    func start(id: UUID, peer: String, name: String? = nil, perform: @escaping @MainActor () async -> Bool) async throws {
         muteRegistry.register(id)
         starters[id] = perform
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .phoneNumber, value: peer))
-        do { try await controller.request(CXTransaction(action: action)) }
+        do {
+            try await controller.request(CXTransaction(action: action))
+            if muteRegistry.contains(id) { provider.reportCall(with: id, updated: Self.presentation(peer: peer, name: name)) }
+        }
         catch { starters.removeValue(forKey: id); muteRegistry.remove(id); throw error }
     }
-    func bind(_ call: CallDTO, to id: UUID) {
+    func bind(_ call: CallDTO, to id: UUID, name: String? = nil) {
         guard muteRegistry.contains(id) else { return }
         let previous = calls.updateValue(call, forKey: id)
         if let muted = muteRegistry.bind(id) { onMute?(call, muted) }
-        let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
-        update.hasVideo = false
-        update.supportsDTMF = true
-        provider.reportCall(with: id, updated: update)
+        provider.reportCall(with: id, updated: Self.presentation(peer: call.peer, name: name))
         if call.state == "active" && previous?.state != "active" { provider.reportOutgoingCall(with: id, connectedAt: call.activeAt.map { Date(timeIntervalSince1970: $0 / 1000) }) }
         if call.state == "ended" { end(id, reason: .remoteEnded) }
     }
@@ -52,12 +62,7 @@ import Foundation
         guard muteRegistry.contains(id) else { return }
         calls[id] = call
         if let muted = muteRegistry.bind(id) { onMute?(call, muted) }
-        let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .phoneNumber, value: call.peer)
-        update.localizedCallerName = name
-        update.hasVideo = false
-        update.supportsDTMF = true
-        provider.reportCall(with: id, updated: update)
+        provider.reportCall(with: id, updated: Self.presentation(peer: call.peer, name: name))
     }
     func synchronize(_ snapshots: [CallDTO]) {
         for (id, previous) in Array(calls) {
@@ -69,16 +74,10 @@ import Foundation
     func reportIncoming(id: UUID, name: String, completion: @escaping (Error?) -> Void) {
         muteRegistry.register(id)
         incomingIDs.insert(id)
-        let update = CXCallUpdate()
-        update.localizedCallerName = name
-        update.hasVideo = false
-        update.supportsDTMF = true
-        provider.reportNewIncomingCall(with: id, update: update, completion: completion)
+        provider.reportNewIncomingCall(with: id, update: Self.presentation(name: name), completion: completion)
     }
     func updateIncomingName(_ id: UUID, name: String) {
-        let update = CXCallUpdate(); update.localizedCallerName = name; update.hasVideo = false
-        update.supportsDTMF = false
-        provider.reportCall(with: id, updated: update)
+        provider.reportCall(with: id, updated: Self.presentation(name: name, dtmf: false))
     }
     func end(_ id: UUID, reason: CXCallEndedReason) {
         provider.reportCall(with: id, endedAt: Date(), reason: reason)

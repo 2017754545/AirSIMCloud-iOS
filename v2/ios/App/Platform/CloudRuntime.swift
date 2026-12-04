@@ -81,10 +81,12 @@ import CryptoKit
                 if store?.credentials != nil { break }
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { callKit.end(id, reason: .failed); return }
             }
-            guard let store, store.credentials != nil else { callKit.end(id, reason: .failed); return }
+            guard let store, let owner = store.credentials?.identity else { callKit.end(id, reason: .failed); return }
             let call = await store.synchronizeEvents(eventId: eventId)
             if let call, ["incoming", "connecting", "active"].contains(call.state) {
-                callKit.bindIncoming(call, to: id, name: store.systemCallerName(call.peer))
+                guard let name = await store.resolveSystemCallerName(call.peer),
+                      self.store === store, store.credentials?.identity == owner else { callKit.end(id, reason: .failed); return }
+                callKit.bindIncoming(call, to: id, name: name)
                 // Bind the system answer controls before draining historical events.
                 await store.synchronizeEvents()
             }

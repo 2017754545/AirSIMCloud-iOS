@@ -26,10 +26,11 @@ struct MessagesView: View {
                             }
                             (Text(routeTag(message)).font(.caption2).foregroundColor(p.subtle) +
                              Text("  " + message.body).foregroundColor(p.subtle))
-                                .font(.subheadline).lineLimit(2)
+                                .font(.subheadline).lineLimit(2).accessibilityLabel(message.body)
                         }
                     }.padding(.vertical, 6)
-                }.listRowBackground(p.card)
+                }.listRowBackground(p.card).listRowSeparator(.hidden, edges: .top)
+                    .accessibilityValue(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
             .navigationTitle("信息").accessibilityIdentifier("messages.title")
@@ -64,6 +65,7 @@ struct MessageThreadView: View {
     @State private var showingContact = false
     @State private var atLatest = true
     @State private var hasNewMessages = false
+    private var navigationOverlap: CGFloat { if #available(iOS 26.0, *) { 54 } else { 44 } }
     @FocusState private var composerFocused: Bool
     private var threadMessages: [SMSDTO] {
         store.messages.filter { $0.threadId == message.threadId }.sorted { $0.occurredAt < $1.occurredAt }
@@ -131,11 +133,13 @@ struct MessageThreadView: View {
                                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(p.subtle)
                             }.foregroundStyle(p.text).padding(.horizontal, 14).padding(.vertical, 6).nativeMessageSurface()
                         }
-                    }.buttonStyle(.plain).accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
+                    }.buttonStyle(.plain).frame(maxWidth: 260)
+                        .accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
                     PhoneLocationLabel(number: message.peer)
-                }.padding(.bottom, 10).frame(maxWidth: .infinity).background(.bar)
+                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity).background(p.card)
             }
             .toolbar(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -197,14 +201,22 @@ struct MessageThreadView: View {
 private struct SMSBubbleShape: Shape {
     let outgoing: Bool
     func path(in rect: CGRect) -> Path {
-        var path = Path(roundedRect: rect.insetBy(dx: 4, dy: 0), cornerRadius: 20)
-        let x = outgoing ? rect.maxX : rect.minX
-        let direction: CGFloat = outgoing ? -1 : 1
-        path.move(to: CGPoint(x: x + direction * 10, y: rect.maxY - 18))
-        path.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x + direction * 5, y: rect.maxY - 3))
-        path.addQuadCurve(to: CGPoint(x: x + direction * 22, y: rect.maxY - 7), control: CGPoint(x: x + direction * 10, y: rect.maxY))
+        let width = rect.width, height = rect.height, radius = min(20, min(rect.height / 2, max(0, (rect.width - 8) / 2)))
+        // One continuous contour avoids overlapping subpaths cutting a white notch into the bubble.
+        var path = Path()
+        path.move(to: CGPoint(x: 4 + radius, y: 0))
+        path.addLine(to: CGPoint(x: width - 4 - radius, y: 0))
+        path.addQuadCurve(to: CGPoint(x: width - 4, y: radius), control: CGPoint(x: width - 4, y: 0))
+        path.addLine(to: CGPoint(x: width - 4, y: height - radius))
+        path.addQuadCurve(to: CGPoint(x: width - 4 - radius, y: height), control: CGPoint(x: width - 4, y: height))
+        path.addLine(to: CGPoint(x: min(24, width / 2), y: height))
+        path.addQuadCurve(to: CGPoint(x: 0, y: height), control: CGPoint(x: 12, y: height))
+        path.addQuadCurve(to: CGPoint(x: 6, y: height - 15), control: CGPoint(x: 8, y: height - 2))
+        path.addLine(to: CGPoint(x: 4, y: height - radius))
+        path.addLine(to: CGPoint(x: 4, y: radius))
+        path.addQuadCurve(to: CGPoint(x: 4 + radius, y: 0), control: CGPoint(x: 4, y: 0))
         path.closeSubpath()
-        return path
+        return outgoing ? path.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: width, ty: 0)) : path
     }
 }
 struct MessageBodySheet: View {

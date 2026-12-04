@@ -46,8 +46,15 @@ final class ThemeSmokeTests: XCTestCase {
             for page in ["contact", "call-detail"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
                 app.launch()
+                if page == "contact" {
+                    XCTAssertTrue(app.tabBars.buttons["联系人"].waitForExistence(timeout: 10))
+                    app.tabBars.buttons["联系人"].tap(); app.buttons["contact.contact"].tap()
+                } else {
+                    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "张伟")).firstMatch
+                    XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+                }
                 XCTAssertTrue(app.buttons["信息"].waitForExistence(timeout: 10))
                 XCTAssertTrue(app.buttons["呼叫"].isHittable)
                 let shot = XCTAttachment(screenshot: app.screenshot())
@@ -419,7 +426,7 @@ final class ThemeSmokeTests: XCTestCase {
             let resultsImage = XCTAttachment(screenshot: app.screenshot())
             resultsImage.name = "sms-search-results-\(theme)"; resultsImage.lifetime = .keepAlways; add(resultsImage)
             match.tap()
-            XCTAssertTrue(app.navigationBars["张伟"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["thread.contact"].waitForExistence(timeout: 5))
             expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: match)
             waitForExpectations(timeout: 5)
             XCTAssertFalse(app.staticTexts["历史消息40"].isHittable)
