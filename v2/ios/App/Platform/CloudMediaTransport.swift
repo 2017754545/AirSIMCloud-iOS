@@ -13,16 +13,6 @@ enum CloudMediaError: LocalizedError {
     }
 }
 
-enum MediaActivationReply {
-    static func accepts(_ text: String, id: String) -> Bool {
-        guard text.utf8.count <= 512, let raw = text.data(using: .utf8),
-              let value = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
-              value["v"] as? Int == 2, value["type"] as? String == "media.activate.result",
-              value["id"] as? String == id, let body = value["body"] as? [String: Any] else { return false }
-        return body["state"] as? String == "active"
-    }
-}
-
 private struct MediaStartCommand: Encodable, Sendable {
     let commandId, operationId, gatewayId: String
     let kind = "start_media"
@@ -55,9 +45,6 @@ actor CloudMediaTransport {
     private var sequence: UInt32 = 0
     private var canSend = false
     private var stopped = true
-    private var activationID: String?
-    private var receivePCM: (@MainActor @Sendable (Data) -> Void)?
-    private var mediaFailure: (@MainActor @Sendable (String) -> Void)?
     init(api: CloudAPI) { self.api = api }
 
     func start(call: CallDTO, auth: SessionCredentials, early: Bool,
@@ -66,14 +53,7 @@ actor CloudMediaTransport {
                failed: @escaping @MainActor @Sendable (String) -> Void) async throws {
         let auth = try await api.credentials(for: auth)
         try Task.checkCancellation()
-        if let lease, !early, !canSend, !stopped, lease.call.id == call.id, lease.owner == auth.owner {
-            receivePCM = receive; mediaFailure = failed
-            try await activate(call: call)
-            await ready()
-            return
-        }
         guard lease == nil else { throw CloudMediaError.unavailable }
-        receivePCM = receive; mediaFailure = failed
         if let previous = pendingStop, previous.owner != auth.owner {
             // Its socket and keys are already closed. Never forward another
             // owner's cleanup using the current login, or block its new call.
@@ -141,59 +121,28 @@ actor CloudMediaTransport {
                     while !Task.isCancelled {
                         let message = try await ws.receive()
                         guard let self else { return }
-                        try await self.deliver(message, leaseID: id)
+                        let pcm = try await self.decrypt(message, leaseID: id)
+                        await receive(pcm)
                     }
                 } catch {
                     guard let self, await self.isCurrent(id), !Task.isCancelled else { return }
                     let detail = ws.closeCode.rawValue
                     let message = error is CloudMediaError || error is MediaCipherError
                         ? "下行音频校验失败" : (detail > 0 ? "媒体连接关闭（\(detail)）" : "音频网络连接中断")
-                    await self.reportFailure(message, leaseID: id)
+                    await failed(message)
                     if await self.isCurrent(id) { await self.stop(leaseID: id) }
                 }
             }
             expiry = Task { [weak self] in
                 do { try await Task.sleep(for: .milliseconds(3_590_000)) } catch { return }
                 guard let self, await self.isCurrent(id) else { return }
-                await self.reportFailure("本次音频会话已到期，请重新建立音频连接", leaseID: id)
-                if await self.isCurrent(id) { await self.stop(leaseID: id) }
+                await self.stop(leaseID: id)
+                await failed("本次音频会话已到期，请重新建立音频连接")
             }
         } catch {
             await stop(leaseID: id)
             throw error
         }
-    }
-
-    // The relay authorizes the exact live call before allowing uplink. Preserve
-    // the socket, key and sequence when early audio becomes an active call.
-    private func activate(call: CallDTO) async throws {
-        guard call.state == "active", let socket, let lease, lease.call.id == call.id else { throw CloudMediaError.unavailable }
-        let leaseID = lease.id, requestID = UUID().uuidString.lowercased()
-        activationID = requestID
-        defer { if activationID == requestID { activationID = nil } }
-        let control = try JSONSerialization.data(withJSONObject: ["v": 2, "type": "media.activate", "id": requestID])
-        try await socket.send(.string(String(decoding: control, as: UTF8.self)))
-        for _ in 0..<100 {
-            try Task.checkCancellation()
-            guard isCurrent(leaseID) else { throw CloudMediaError.unavailable }
-            if canSend { return }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        throw CloudMediaError.unconfirmed
-    }
-    private func deliver(_ message: URLSessionWebSocketTask.Message, leaseID: String) async throws {
-        guard isCurrent(leaseID) else { throw CancellationError() }
-        if case .string(let text) = message {
-            guard let activationID, MediaActivationReply.accepts(text, id: activationID) else { throw CloudMediaError.invalidFrame }
-            canSend = true
-            return
-        }
-        let pcm = try decrypt(message, leaseID: leaseID)
-        await receivePCM?(pcm)
-    }
-    private func reportFailure(_ message: String, leaseID: String) async {
-        guard isCurrent(leaseID) else { return }
-        await mediaFailure?(message)
     }
 
     func send(_ pcm: Data) async throws {
@@ -234,7 +183,6 @@ actor CloudMediaTransport {
         if let expected, lease?.id != expected, pendingStop?.id != expected { return }
         let previous = lease
         stopped = true; canSend = false; lease = nil
-        activationID = nil; receivePCM = nil; mediaFailure = nil
         receiver?.cancel(); receiver = nil; expiry?.cancel(); expiry = nil
         socket?.cancel(with: .normalClosure, reason: nil); socket = nil
         network?.invalidateAndCancel(); network = nil

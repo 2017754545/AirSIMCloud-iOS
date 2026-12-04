@@ -42,11 +42,4 @@ import Intents
         XCTAssertEqual(PhoneLocationDirectory.label("+8613800138000"), "北京 · 中国移动")
         XCTAssertNil(PhoneLocationDirectory.label("+12125550100"))
     }
-    func testMediaUpgradeRequiresMatchingSuccessfulServerReply() {
-        let accepted = "{\"v\":2,\"id\":\"request\",\"type\":\"media.activate.result\",\"body\":{\"state\":\"active\"}}"
-        XCTAssertTrue(MediaActivationReply.accepts(accepted, id: "request"))
-        XCTAssertFalse(MediaActivationReply.accepts(accepted, id: "other"))
-        XCTAssertFalse(MediaActivationReply.accepts(accepted.replacingOccurrences(of: "active", with: "early"), id: "request"))
-        XCTAssertFalse(MediaActivationReply.accepts("{}", id: "request"))
-    }
 }
