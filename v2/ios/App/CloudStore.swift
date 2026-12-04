@@ -69,8 +69,13 @@ struct SystemCallRequest: Sendable {
     var contacts: [LocalContact] = []
     private var resolvedContactNames: [String: String] = [:]
     @ObservationIgnored var callerNameLookup: @Sendable (String) async -> String? = PhoneContactLookup.name(for:)
-    var selectedCallLine: LineSelection? { didSet { if let selectedCallLine { preferredCallLineID = selectedCallLine.id } } }
-    var selectedSMSLine: LineSelection? { didSet { if let selectedSMSLine { preferredSMSLineID = selectedSMSLine.id } } }
+    var selectedCallLine: LineSelection? { didSet {
+        if let selectedCallLine { preferredCallLineID = selectedCallLine.id; saveLinePreference(selectedCallLine.id, sms: false) }
+    } }
+    var selectedSMSLine: LineSelection? { didSet {
+        if let selectedSMSLine { preferredSMSLineID = selectedSMSLine.id; saveLinePreference(selectedSMSLine.id, sms: true) }
+    } }
+    @ObservationIgnored private let linePreferences: LinePreferences
     @ObservationIgnored private var preferredCallLineID: String?
     @ObservationIgnored private var preferredSMSLineID: String?
     var dialedNumber = ""
@@ -82,6 +87,10 @@ struct SystemCallRequest: Sendable {
     var lastSync: Date?
     var presentedCall: CallDTO?
     var pendingDial: PendingDial?
+    var externalDial: ExternalDialRequest?
+    var choosingExternalLine = false
+    @ObservationIgnored private var processingExternalDial = false
+    @ObservationIgnored private var lastExternalDial: (peer: String, at: Date)?
     @ObservationIgnored var requestMicrophonePermission: @MainActor () async -> Bool = {
         await AVAudioApplication.requestRecordPermission()
     }
@@ -106,9 +115,10 @@ struct SystemCallRequest: Sendable {
     @ObservationIgnored private var snapshotRequest: SnapshotRequest?
     var previewMode = false
     init(loadSession: Bool = true, sessionCoordinator supplied: CloudSessionCoordinator? = nil,
-         configuration: URLSessionConfiguration? = nil) {
+         configuration: URLSessionConfiguration? = nil, lineDefaults: UserDefaults? = nil) {
         let sessionCoordinator = supplied ?? CloudSessionCoordinator()
         self.sessionCoordinator = sessionCoordinator
+        linePreferences = LinePreferences(defaults: lineDefaults ?? (loadSession ? .standard : nil))
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
         voicemail = CloudVoicemail(api: client)
@@ -122,16 +132,19 @@ struct SystemCallRequest: Sendable {
             if next == nil { self.clearRuntimeState() }
             else if let next {
                 if let old, old.owner != next.owner || old.identity != next.identity { self.clearRuntimeState() }
+                self.restoreLinePreferences()
                 if old?.accessToken == next.accessToken { return }
                 self.audio.update(call: self.presentedCall, auth: next,
                     gateway: self.gateways.first { $0.id == self.presentedCall?.gatewayId })
                 self.voicemail.synchronize(auth: next, gateways: self.gateways)
             }
         }
+        restoreLinePreferences()
         guard loadSession else { return }
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
         catch { errorMessage = error.localizedDescription }
+        restoreLinePreferences()
         callKit.onControl = { [weak self] call, kind, digit in
             guard let self else { return false }
             return await self.controlCall(call, kind: kind, digit: digit)
@@ -252,6 +265,7 @@ struct SystemCallRequest: Sendable {
         commandTask?.cancel(); commandTask = nil
         outgoingID = nil; outgoingGateway = nil; outgoingLine = nil
         pendingDial = nil
+        externalDial = nil; choosingExternalLine = false
         cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
         resolvedContactNames = [:]
@@ -307,6 +321,7 @@ struct SystemCallRequest: Sendable {
             callKit.synchronize(calls)
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
+            if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
             return true
         } catch {
             if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
@@ -319,7 +334,49 @@ struct SystemCallRequest: Sendable {
     }
     func chooseCallLine(_ route: LineSelection?) {
         preferredCallLineID = route?.id
+        saveLinePreference(route?.id, sms: false)
         selectedCallLine = route
+    }
+    @discardableResult
+    func receiveSystemDial(_ number: String) -> Bool {
+        guard let number = PhoneNumberText.dialable(number) else { return false }
+        if let previous = lastExternalDial, previous.peer == number, Date().timeIntervalSince(previous.at) < 3 { return true }
+        guard pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return true }
+        lastExternalDial = (number, Date())
+        externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date())
+        dialedNumber = number; tab = 1
+        Task { await self.processExternalDial() }
+        return true
+    }
+    func processExternalDial(refreshFirst: Bool = true) async {
+        guard !processingExternalDial, !busy, externalDial != nil, credentials != nil else { return }
+        processingExternalDial = true
+        defer { processingExternalDial = false }
+        if refreshFirst && !previewMode { guard await refresh() else { return } }
+        guard let request = externalDial, let auth = credentials,
+              request.owner == nil || request.owner == auth.owner,
+              Date().timeIntervalSince(request.receivedAt) < 120 else { cancelExternalDial(); return }
+        guard pendingDial == nil, presentedCall == nil else { cancelExternalDial(); return }
+        guard let route = selectedCallLine else { choosingExternalLine = true; return }
+        externalDial = nil; choosingExternalLine = false
+        await dial(peer: request.peer, route: route)
+    }
+    func completeExternalDial(route: LineSelection) async {
+        guard let request = externalDial, let auth = credentials,
+              request.owner == nil || request.owner == auth.owner,
+              Date().timeIntervalSince(request.receivedAt) < 120 else { cancelExternalDial(); return }
+        cancelExternalDial()
+        await dial(peer: request.peer, route: route)
+    }
+    func cancelExternalDial() { externalDial = nil; choosingExternalLine = false }
+    private func saveLinePreference(_ id: String?, sms: Bool) {
+        guard let owner = credentials?.owner else { return }
+        linePreferences.save(id, owner: owner, sms: sms)
+    }
+    private func restoreLinePreferences() {
+        guard let owner = credentials?.owner else { return }
+        preferredCallLineID = linePreferences.load(owner, sms: false) ?? preferredCallLineID
+        preferredSMSLineID = linePreferences.load(owner, sms: true) ?? preferredSMSLineID
     }
     func displayName(_ number: String) -> String {
         guard let canonical = PhoneNumberText.dialable(number) else { return number }
@@ -391,7 +448,7 @@ struct SystemCallRequest: Sendable {
             guard self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
             if !accepted { self.outgoingID = nil; self.pendingDial = nil; self.audio.endCall() }
             else {
-                self.pendingDial?.phase = "等待网关确认"
+                self.pendingDial?.phase = "正在呼叫"
                 self.observeDialCommand(id: id)
             }
             return accepted
@@ -510,7 +567,10 @@ struct SystemCallRequest: Sendable {
                 errorMessage = "网关未完成操作（\(result.resultCode ?? result.state)）"; return false
             }
             statusMessage = result.state == "completed" ? "操作已完成" : "请求已提交，等待网关确认"
-            await refresh()
+            // CallKit must activate audio as soon as the dial command is accepted.
+            // SMS/history/directory I/O must not hold up CXStartCallAction.fulfill().
+            if kind == "dial" { Task { _ = await self.refresh() } }
+            else { await refresh() }
             return true
         } catch {
             if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }

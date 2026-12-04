@@ -45,7 +45,7 @@ import Synchronization
             principalId: "fixture-owner", deviceId: "fixture-iphone", absoluteExpiresAt: now+3_600_000),
             localSessionId: UUID().uuidString, verifiedAt: now)
     }
-    private func setup(_ scenario: RoutingScenario) throws -> (String, CloudStore, CloudSessionCoordinator) {
+    private func setup(_ scenario: RoutingScenario, defaults: UserDefaults? = nil) throws -> (String, CloudStore, CloudSessionCoordinator) {
         let run = UUID().uuidString
         SessionStubProtocol.install(run) { scenario.reply($0) }
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {})
@@ -53,7 +53,48 @@ import Synchronization
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SessionStubProtocol.self]
         config.httpAdditionalHeaders = ["x-airsim-unit-test": run]
-        return (run, CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: config), coordinator)
+        return (run, CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: config, lineDefaults: defaults), coordinator)
+    }
+    func testCallAndSMSPreferencesSurviveNewStoreAndRemovedSIMDoesNotSelectAnother() async throws {
+        let suite = "voxora-route-test-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (firstRun, first, _) = try setup(RoutingScenario(), defaults: defaults)
+        defer { SessionStubProtocol.remove(firstRun) }
+        let firstOK = await first.refresh(); XCTAssertTrue(firstOK)
+        first.chooseCallLine(first.callLines[1]); first.selectedSMSLine = first.smsLines[0]
+        let (secondRun, second, _) = try setup(RoutingScenario(), defaults: defaults)
+        defer { SessionStubProtocol.remove(secondRun) }
+        let secondOK = await second.refresh(); XCTAssertTrue(secondOK)
+        XCTAssertEqual(second.selectedCallLine?.line.id, "sim-2")
+        XCTAssertEqual(second.selectedSMSLine?.line.id, "sim-1")
+        let (removedRun, removed, _) = try setup(RoutingScenario(lines: ["sim-1"]), defaults: defaults)
+        defer { SessionStubProtocol.remove(removedRun) }
+        let removedOK = await removed.refresh(); XCTAssertTrue(removedOK); XCTAssertNil(removed.selectedCallLine)
+        second.chooseCallLine(nil)
+        let (thirdRun, third, _) = try setup(RoutingScenario(), defaults: defaults)
+        defer { SessionStubProtocol.remove(thirdRun) }
+        let thirdOK = await third.refresh(); XCTAssertTrue(thirdOK); XCTAssertNil(third.selectedCallLine)
+        XCTAssertEqual(third.selectedSMSLine?.line.id, "sim-1")
+    }
+    func testSystemDialUsesDefaultImmediatelyAndWithoutDefaultWaitsOnlyForLineChoice() async throws {
+        let (run, store, _) = try setup(RoutingScenario())
+        defer { SessionStubProtocol.remove(run) }
+        store.previewMode = true
+        let gateway = gateway(); store.gateways = [gateway]
+        store.chooseCallLine(.init(gateway: gateway, line: gateway.lines[1]))
+        XCTAssertTrue(store.receiveSystemDial("+86 138 0000 0000"))
+        await store.processExternalDial(refreshFirst: false)
+        XCTAssertEqual(store.pendingDial?.peer, "+8613800000000")
+        XCTAssertEqual(store.pendingDial?.route.line.id, "sim-2")
+        store.cancelPendingDial(); store.chooseCallLine(nil)
+        XCTAssertTrue(store.receiveSystemDial("13900000000"))
+        await store.processExternalDial(refreshFirst: false)
+        XCTAssertNil(store.pendingDial); XCTAssertTrue(store.choosingExternalLine)
+        await store.completeExternalDial(route: store.callLines[0])
+        XCTAssertEqual(store.pendingDial?.peer, "13900000000")
+        XCTAssertEqual(store.pendingDial?.route.line.id, "sim-1")
+        XCTAssertNil(store.externalDial)
     }
     func testSnapshotDoesNotReplaceRemovedExplicitCallOrSMSSelectionWithAnotherSIM() async throws {
         let scenario = RoutingScenario(lines: ["sim-2"]), (run, store, _) = try setup(scenario)

@@ -27,6 +27,15 @@ import SwiftUI
             }
                 .cloudAppearance(theme)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+                .onContinueUserActivity("INStartCallIntent") { activity in
+                    if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
+                }
+                .onContinueUserActivity("INStartAudioCallIntent") { activity in
+                    if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
+                }
+                .onOpenURL { url in
+                    if let number = SystemDialRequest.number(from: url) { store.receiveSystemDial(number) }
+                }
                 .task {
                     if themeName != theme.rawValue { themeName = theme.rawValue }
                     await requestLaunchPermissions()
@@ -60,17 +69,27 @@ struct CloudRootView: View {
             }
         }
         .foregroundStyle(p.text)
+        .onChange(of: store.busy) { _, busy in
+            if !busy && store.externalDial != nil { Task { await store.processExternalDial() } }
+        }
         .task(id: "\(store.credentials?.session.sessionId ?? "")/\(phase == .active || store.presentedCall != nil || store.pendingDial != nil)") {
             if phase == .active || store.presentedCall != nil || store.pendingDial != nil { await store.observeEvents() }
         }
         .fullScreenCover(isPresented: Binding(get: { store.pendingDial != nil || store.presentedCall != nil },
             set: { if !$0 { store.presentedCall = nil } })) {
-            if let call = store.presentedCall { ActiveCallView(store: store, initialCall: call).id(call.id) }
-            else if let pending = store.pendingDial { PendingDialView(store: store, pending: pending) }
+            ActiveCallView(store: store, initialCall: store.presentedCall, initialPending: store.pendingDial)
         }
         .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
+        .confirmationDialog("选择拨出线路", isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
+            ForEach(store.callLines) { route in
+                Button("\(route.gateway.name) · SIM \(route.line.slotIndex + 1) · \(route.line.caption)") {
+                    Task { await store.completeExternalDial(route: route) }
+                }.disabled(!route.gateway.online)
+            }
+            Button("取消", role: .cancel) { store.cancelExternalDial() }
+        }
         .overlay(alignment: .top) {
             if store.busy { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel("正在处理") }
         }

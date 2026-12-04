@@ -3,6 +3,15 @@ import Observation
 import UIKit
 @preconcurrency import AVFAudio
 
+enum CallAudioNotice {
+    static func issue(for status: String) -> String? {
+        switch status {
+        case "等待通话音频", "等待系统启用通话音频", "正在连接通话音频", "接通前仅收听", "通话媒体已连接": nil
+        default: status.isEmpty ? nil : status
+        }
+    }
+}
+
 enum CallAudioPhase: Equatable {
     case early, active
     init?(callState: String) {
@@ -145,7 +154,11 @@ struct CallIOProgress {
 }
 
 @Observable @MainActor final class CloudAudioController {
-    private(set) var status = "等待通话音频"
+    private(set) var status = "等待通话音频" {
+        didSet { connectionIssue = CallAudioNotice.issue(for: status) }
+    }
+    private var connectionIssue: String?
+    var visibleIssue: String? { localIssue ?? connectionIssue }
     private(set) var running = false
     private(set) var muted = false
     private(set) var speaker = false
@@ -425,6 +438,7 @@ struct CallIOProgress {
         let wanted = live && allowed && supported && auth != nil && call != nil
         let key = wanted ? "\(auth!.session.sessionId)/\(call!.id)/\(early ? "early" : "active")" : ""
         guard force || key != current else { return }
+        let promoting = !force && wanted && !early && current == "\(auth!.session.sessionId)/\(call!.id)/early"
         recovery?.cancel(); recovery = nil
         if key != current { reconnectAttempts = 0 }
         current = key; revision = UUID()
@@ -442,7 +456,7 @@ struct CallIOProgress {
         transition = Task { [weak self] in
             await previous?.value
             guard let self, self.revision == version else { return }
-            await self.transport.stop()
+            if !promoting { await self.transport.stop() }
             guard !Task.isCancelled, self.revision == version else { return }
             guard wanted, let call, let auth else {
                 self.status = !live ? "等待通话音频" : (!supported ? "所选网关尚未提供此通话的音频桥" : "等待系统启用通话音频")

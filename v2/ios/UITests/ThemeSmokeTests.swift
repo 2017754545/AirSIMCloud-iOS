@@ -165,7 +165,7 @@ final class ThemeSmokeTests: XCTestCase {
         dial.tap()
         let route = app.buttons["line.xiaomi/sim-1"]
         XCTAssertTrue(route.waitForExistence(timeout: 5)); route.tap()
-        XCTAssertTrue(app.staticTexts["dial.pending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["call.state"].waitForExistence(timeout: 5))
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-route-confirmed"; shot.lifetime = .keepAlways; add(shot)
     }
     @MainActor func testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened() {
@@ -277,6 +277,22 @@ final class ThemeSmokeTests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "connection-check-feedback"; shot.lifetime = .keepAlways; add(shot)
     }
+    @MainActor func testCallMetadataRemainsReadableAcrossPalettes() {
+        for theme in ["light", "deep"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
+            app.launchEnvironment["AIRSIM_UI_THEME"] = theme
+            app.launch()
+            let location = app.staticTexts["phone.location"]
+            XCTAssertTrue(location.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(location.frame.height, 22)
+            let timer = app.staticTexts["call.timer"]
+            XCTAssertTrue(timer.exists); XCTAssertGreaterThanOrEqual(timer.frame.height, 24)
+            XCTAssertFalse(app.staticTexts["通话媒体已连接"].exists)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "call-readable-metadata-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
     @MainActor func testDialShowsPreparationWithoutWaitingForGateway() throws {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
@@ -284,11 +300,13 @@ final class ThemeSmokeTests: XCTestCase {
         let button = app.buttons["dial.call"]
         XCTAssertTrue(button.waitForExistence(timeout: 10)); XCTAssertTrue(button.isHittable)
         button.tap()
-        XCTAssertTrue(app.staticTexts["dial.pending"].waitForExistence(timeout: 2))
-        XCTAssertFalse(app.descendants(matching: .any)["call.state"].exists, "No authoritative call exists yet")
-        XCTAssertTrue(app.buttons["dial.cancelPending"].isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["call.state"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["等待网关确认"].exists)
+        XCTAssertFalse(app.staticTexts["通话媒体已连接"].exists)
+        XCTAssertTrue(app.buttons["call.hangup"].isHittable)
+        XCTAssertFalse(app.buttons["静音"].isEnabled, "Pending UI cannot control an unbound gateway call")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "dial-immediate-pending"; shot.lifetime = .keepAlways; add(shot)
-        app.buttons["dial.cancelPending"].tap()
+        app.buttons["call.hangup"].tap()
         XCTAssertTrue(button.waitForExistence(timeout: 5)); XCTAssertTrue(button.isHittable)
     }
     @MainActor func testProMaxLayoutsKeepControlsInsideSafeArea() throws {
@@ -541,7 +559,10 @@ final class ThemeSmokeTests: XCTestCase {
                     app.buttons["通话质量"].tap()
                     XCTAssertTrue(app.navigationBars["通话质量"].waitForExistence(timeout: 5))
                 }
-                if page == "early" { XCTAssertTrue(app.descendants(matching: .any)["call.earlyMedia"].exists) }
+                if page == "early" {
+                    XCTAssertFalse(app.descendants(matching: .any)["call.earlyMedia"].exists)
+                    XCTAssertFalse(app.staticTexts["通话媒体已连接"].exists)
+                }
                 if page == "about" {
                     for _ in 0..<8 { if app.buttons["account.updates"].isHittable { break }; app.swipeUp() }
                     app.buttons["account.updates"].tap()

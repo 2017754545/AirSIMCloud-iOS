@@ -23,6 +23,17 @@ final class PhoneLocationDirectory: Sendable {
         return PhoneLocationDirectory(data: data)
     }()
     private let data: Data
+    static func label(_ value: String) -> String? {
+        if let location = shared?.lookup(value) { return location.description }
+        guard let number = PhoneNumberText.dialable(value) else { return nil }
+        switch number {
+        case "10010", "10011": return "中国联通 · 全国客服"
+        case "10086": return "中国移动 · 全国客服"
+        case "10000", "10001": return "中国电信 · 全国客服"
+        case "10099": return "中国广电 · 全国客服"
+        default: return nil
+        }
+    }
     private let locations: [PhoneLocation]
     let count: Int
     private let start: Int

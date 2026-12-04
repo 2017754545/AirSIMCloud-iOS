@@ -77,10 +77,11 @@ struct NativePhoneNumberRow: View {
 
 struct PhoneLocationLabel: View {
     let number: String
+    var font: Font = .caption
     @Environment(\.palette) private var p
     var body: some View {
-        if let location = PhoneLocationDirectory.shared?.lookup(number) {
-            Text(location.description).font(.caption).foregroundStyle(p.subtle)
+        if let label = PhoneLocationDirectory.label(number) {
+            Text(label).font(font).foregroundStyle(p.subtle)
                 .accessibilityIdentifier("phone.location")
         }
     }

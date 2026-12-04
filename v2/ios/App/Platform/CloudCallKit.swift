@@ -18,14 +18,17 @@ import Foundation
     var onPrepareAudio: (@MainActor () throws -> Void)?
     var onMute: (@MainActor (CallDTO, Bool) -> Void)?
     var onStartFailed: (@MainActor (UUID) -> Void)?
-    override init() {
+    static func configuration() -> CXProviderConfiguration {
         let config = CXProviderConfiguration()
         config.supportedHandleTypes = [.phoneNumber]
         config.maximumCallsPerCallGroup = 1
         config.maximumCallGroups = 1
         config.supportsVideo = false
-        config.includesCallsInRecents = false
-        provider = CXProvider(configuration: config)
+        config.includesCallsInRecents = true
+        return config
+    }
+    override init() {
+        provider = CXProvider(configuration: Self.configuration())
         super.init()
         provider.setDelegate(self, queue: .main)
     }

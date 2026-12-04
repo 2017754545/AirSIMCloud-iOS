@@ -7,44 +7,16 @@ private enum CallSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-struct PendingDialView: View {
-    @Bindable var store: CloudStore
-    let pending: PendingDial
-    @Environment(\.palette) private var p
-    var body: some View {
-      GeometryReader { geometry in
-       ScrollView {
-        VStack(spacing: 24) {
-            Spacer()
-            Image(systemName: "person").font(.system(size: 36, weight: .light))
-                .frame(width: 112, height: 112).background(p.card, in: Circle())
-            Text(store.displayName(pending.peer)).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
-            if store.displayName(pending.peer) != pending.peer { Text(pending.peer).font(.title3).foregroundStyle(p.subtle) }
-            PhoneLocationLabel(number: pending.peer)
-            ProgressView().tint(p.tint)
-            Text(pending.phase).font(.subheadline).foregroundStyle(p.tint).accessibilityIdentifier("dial.pending")
-            Text("\(pending.route.gateway.name) · SIM \(pending.route.line.slotIndex + 1) · \(pending.route.line.caption)")
-                .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
-            Spacer()
-        }.padding(24).frame(minHeight: geometry.size.height).frame(maxWidth: .infinity)
-       }.scrollBounceBehavior(.basedOnSize)
-      }.safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { store.cancelPendingDial() } label: {
-                VStack(spacing: 8) {
-                    Image(systemName: "phone.down.fill").font(.system(size: 28)).foregroundStyle(.white)
-                        .frame(width: 76, height: 76).nativeCallSurface(tint: p.negative)
-                    Text("取消呼叫").font(.subheadline).foregroundStyle(p.text)
-                }.frame(maxWidth: .infinity)
-            }.disabled(pending.cancellationRequested).accessibilityIdentifier("dial.cancelPending")
-                .padding(.horizontal, 24).padding(.vertical, 12).background(p.background)
-      }
-            .background(p.background).foregroundStyle(p.text).interactiveDismissDisabled()
-    }
+// Display data may exist before a gateway call identity. Controls still require the real CallDTO.
+private struct CallDisplay {
+    let peer, state, gatewayId, lineId: String
+    let activeAt: Double?
 }
 
 struct ActiveCallView: View {
     @Bindable var store: CloudStore
-    let initialCall: CallDTO
+    var initialCall: CallDTO? = nil
+    var initialPending: PendingDial? = nil
     @Environment(\.palette) private var appPalette
     private let p = Palette(bg: 0x263746, surface: 0x506474, field: 0x506474,
         ink: 0xffffff, sub: 0xe0e5ec, muted: 0xc0c8d2, accent: 0x64d2ff, green: 0x30d158, red: 0xff3b30)
@@ -58,12 +30,20 @@ struct ActiveCallView: View {
     @State private var dtmfStatus = ""
     @State private var localConfig: TranslationSession.Configuration?
     @State private var remoteConfig: TranslationSession.Configuration?
-    private var call: CallDTO { store.calls.first(where: { $0.id == initialCall.id }) ?? initialCall }
-    private var early: Bool { ["dialing", "connecting"].contains(call.state) }
+    private var call: CallDTO? {
+        guard let initialCall else { return nil }
+        return store.calls.first(where: { $0.id == initialCall.id }) ?? initialCall
+    }
+    private var pending: PendingDial? { store.pendingDial ?? initialPending }
+    private var display: CallDisplay {
+        if let call { return CallDisplay(peer: call.peer, state: call.state, gatewayId: call.gatewayId, lineId: call.actualLineId, activeAt: call.activeAt) }
+        return CallDisplay(peer: pending?.peer ?? "", state: "preparing", gatewayId: pending?.route.gateway.id ?? "", lineId: pending?.route.line.id ?? "", activeAt: nil)
+    }
+    private var early: Bool { ["dialing", "connecting"].contains(display.state) }
     private var stateLabel: String {
-        switch call.state {
+        switch display.state {
         case "incoming": "来电"
-        case "dialing": "正在拨号"
+        case "preparing", "dialing": pending?.cancellationRequested == true ? "正在取消呼叫" : "正在呼叫"
         case "connecting": "正在连接"
         case "active": "通话中"
         case "held": "已保留"
@@ -87,15 +67,15 @@ struct ActiveCallView: View {
                         Spacer(minLength: 16)
                     } else {
                         VStack(spacing: 8) {
-                            if call.state == "active", let since = call.activeAt {
+                            if display.state == "active", let since = display.activeAt {
                                 Text(Date(timeIntervalSince1970: since / 1000), style: .timer)
-                                    .font(.title2.weight(.medium)).monospacedDigit().foregroundStyle(p.secondary)
+                                    .font(.system(.title2, design: .default, weight: .medium)).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.timer")
                             } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary) }
-                            Text(store.displayName(call.peer)).font(.largeTitle.weight(.semibold))
+                            Text(store.displayName(display.peer)).font(.system(.largeTitle, design: .default, weight: .semibold))
                                 .multilineTextAlignment(.center).textSelection(.enabled)
-                            if store.displayName(call.peer) != call.peer { Text(call.peer).font(.title3).foregroundStyle(p.subtle) }
-                            PhoneLocationLabel(number: call.peer)
-                            Text(lineCaption(store, gateway: call.gatewayId, line: call.actualLineId))
+                            if store.displayName(display.peer) != display.peer { Text(display.peer).font(.title2).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.peer") }
+                            PhoneLocationLabel(number: display.peer, font: .title3.weight(.medium))
+                            Text(lineCaption(store, gateway: display.gatewayId, line: display.lineId))
                                 .font(.caption).foregroundStyle(p.subtle).multilineTextAlignment(.center)
                         }.padding(.top, 58).accessibilityIdentifier("call.state")
                         Spacer(minLength: 24)
@@ -106,10 +86,6 @@ struct ActiveCallView: View {
                                 translation: store.audio.interpreter.localTranslation, outgoing: true)
                         }
                         VStack(spacing: 8) {
-                            if early {
-                                Label(store.audio.running ? "正在播放接通前语音" : "等待接通前语音", systemImage: "ear")
-                                    .font(.subheadline).foregroundStyle(p.secondary).accessibilityIdentifier("call.earlyMedia")
-                            }
                             if store.audio.recorder.recording, let started = store.audio.recorder.startedAt {
                                 HStack(spacing: 8) {
                                     Circle().fill(p.negative).frame(width: 6, height: 6)
@@ -120,11 +96,14 @@ struct ActiveCallView: View {
                                 Text("录音已就绪，等待通话音频").font(.subheadline).foregroundStyle(p.secondary)
                             }
                             if let message = store.callInterfaceMessage { Text(message).font(.caption).foregroundStyle(p.secondary) }
-                            Text(store.audio.status).font(.footnote).foregroundStyle(p.subtle).multilineTextAlignment(.center)
+                            if let issue = store.audio.visibleIssue {
+                                Text(issue).font(.subheadline).foregroundStyle(p.secondary).multilineTextAlignment(.center)
+                                    .accessibilityIdentifier("call.audioIssue")
+                            }
                             if let message = store.audio.recorder.message { Text(message).font(.caption).foregroundStyle(p.secondary) }
                         }
                         Spacer(minLength: 24)
-                        if typeSize.isAccessibilitySize && call.state != "incoming" { callButtons }
+                        if typeSize.isAccessibilitySize && display.state != "incoming" { callButtons }
                     }
                 }.padding(.horizontal, 24).padding(.vertical, 12).frame(maxWidth: 540)
                     .frame(minHeight: max(0, geometry.size.height)).frame(maxWidth: .infinity)
@@ -132,11 +111,11 @@ struct ActiveCallView: View {
         }.background {
             LinearGradient(colors: [Color(hex: 0x155a88), Color(hex: 0x394a58), Color(hex: 0x423b35)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
-        }.foregroundStyle(p.text).environment(\.palette, p).preferredColorScheme(.dark)
+        }.foregroundStyle(p.text).environment(\.palette, p).preferredColorScheme(.dark).interactiveDismissDisabled()
             .overlay(alignment: .topTrailing) {
                 Menu {
                     Button("通话质量", systemImage: "waveform.path.ecg") { sheet = .quality }
-                    if !store.audio.running && (early || call.state == "active") {
+                    if !store.audio.running && (early || display.state == "active") {
                         Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                     }
                 } label: {
@@ -147,7 +126,7 @@ struct ActiveCallView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Group {
-                    if call.state == "incoming" {
+                    if display.state == "incoming" {
                         HStack(spacing: 40) {
                             callControl("拒接", symbol: "phone.down.fill", color: p.negative, kind: "reject")
                             callControl("接听", symbol: "phone.fill", color: p.positive, kind: "answer")
@@ -202,11 +181,11 @@ struct ActiveCallView: View {
     private var callButtons: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 20) {
             callAction(store.audio.speaker ? "扬声器已开" : "扬声器", symbol: "speaker.wave.2", selected: store.audio.speaker,
-                enabled: early || call.state == "active") { store.audio.toggleSpeaker() }
+                enabled: early || display.state == "active") { store.audio.toggleSpeaker() }
             callAction("同声传译", symbol: "translate", selected: store.audio.interpreter.enabled,
-                enabled: call.state == "active") { sheet = .interpretation }
+                enabled: display.state == "active") { sheet = .interpretation }
             callAction(store.audio.muted ? "已静音" : "静音", symbol: store.audio.muted ? "mic.slash" : "mic", selected: store.audio.muted,
-                enabled: call.state == "active") { store.audio.toggleMute() }
+                enabled: display.state == "active") { store.audio.toggleMute() }
             callAction(store.audio.recordingSelected ? "停止录音" : "录音", symbol: store.audio.recordingSelected ? "stop.circle.fill" : "record.circle",
                 selected: store.audio.recordingSelected, enabled: store.audio.canUseTools) {
                 if store.audio.recordingSelected { store.audio.stopRecording() } else { confirmRecording = true }
@@ -214,7 +193,7 @@ struct ActiveCallView: View {
             if !typeSize.isAccessibilitySize {
                 callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
             }
-            callAction("键盘", symbol: "circle.grid.3x3", enabled: call.state == "active") { keypadVisible = true }
+            callAction("键盘", symbol: "circle.grid.3x3", enabled: display.state == "active") { keypadVisible = true }
         }.nativeCallGroup()
     }
     private func transcript(title: String, source: String, translation: String, outgoing: Bool) -> some View {
@@ -253,7 +232,7 @@ struct ActiveCallView: View {
             .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
     }
     private func sendDigit(_ digit: String) {
-        guard call.state == "active", dtmfInput.count < 128 else { return }
+        guard let call, call.state == "active", dtmfInput.count < 128 else { return }
         dtmfInput += digit
         dtmfStatus = "正在提交按键"
         let previous = dtmfTask
@@ -267,6 +246,8 @@ struct ActiveCallView: View {
     }
     private func callControl(_ title: String, symbol: String, color: Color, kind: String) -> some View {
         Button {
+            if call == nil { store.cancelPendingDial(); return }
+            guard let call else { return }
             controlling = true
             Task { _ = await store.controlCall(call, kind: kind); controlling = false }
         } label: {
@@ -275,6 +256,6 @@ struct ActiveCallView: View {
                     .frame(width: 76, height: 76).nativeCallSurface(tint: color)
                 Text(title).font(.subheadline).foregroundStyle(p.text)
             }.frame(maxWidth: .infinity)
-        }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || ["ending", "ended"].contains(call.state)).accessibilityIdentifier("call.\(kind)")
+        }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || pending?.cancellationRequested == true || ["ending", "ended"].contains(display.state)).accessibilityIdentifier("call.\(kind)")
     }
 }
