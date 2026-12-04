@@ -103,7 +103,7 @@ struct ScreenshotHost: View {
             else if page == "permissions" { NavigationStack { NotificationSettingsView() } }
             else if page == "help" { NavigationStack { HelpView() } }
             else if page == "connection" { NavigationStack { ConnectionView(store: store) } }
-            else if page == "about" { NavigationStack { AboutView() } }
+            else if page == "about" { NavigationStack { AboutView(store: store) } }
             else { CloudTabsView(store: store) }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
     }

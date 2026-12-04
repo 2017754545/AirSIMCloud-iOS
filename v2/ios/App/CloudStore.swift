@@ -87,6 +87,9 @@ struct SystemCallRequest: Sendable {
     @ObservationIgnored var beginSystemCall: @MainActor (SystemCallRequest) async throws -> Void = { request in
         try await CloudRuntime.shared.callKit.start(id: request.id, peer: request.peer, name: request.displayName, perform: request.perform)
     }
+    @ObservationIgnored var updateSystemCallerName: @MainActor (UUID, String, String) -> Void = { id, peer, name in
+        CloudRuntime.shared.callKit.updateCallerName(id, peer: peer, name: name)
+    }
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     var loadingContacts = false
     var contactMessage: String?
@@ -364,10 +367,7 @@ struct SystemCallRequest: Sendable {
               pendingDial?.cancellationRequested == false else {
             if pendingDial?.id == id { pendingDial = nil }; return
         }
-        guard let callerName = await resolveSystemCallerName(number), credentials?.identity == auth.identity,
-              pendingDial?.id == id, pendingDial?.cancellationRequested == false else {
-            if pendingDial?.id == id { pendingDial = nil }; return
-        }
+        let callerName = systemCallerName(number)
         do { try prepareCallAudio() }
         catch { pendingDial = nil; errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
         let operation = id.uuidString.lowercased()
@@ -389,7 +389,15 @@ struct SystemCallRequest: Sendable {
             }
             return accepted
         }
-        do { try await beginSystemCall(SystemCallRequest(id: id, peer: number, displayName: callerName, perform: perform)) }
+        do {
+            try await beginSystemCall(SystemCallRequest(id: id, peer: number, displayName: callerName, perform: perform))
+            // Contact I/O enriches an already started call; it must never hold up dial submission.
+            Task { [weak self] in
+                guard let self, let name = await self.resolveSystemCallerName(number),
+                      self.credentials?.identity == auth.identity, self.outgoingID == id, self.cancelOutgoingID != id else { return }
+                self.updateSystemCallerName(id, number, name)
+            }
+        }
         catch {
             guard outgoingID == id, credentials?.identity == auth.identity else { return }
             // Reuse the exact operation if the system UI cannot accept the transaction.

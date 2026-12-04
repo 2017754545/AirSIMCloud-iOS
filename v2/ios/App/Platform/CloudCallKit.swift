@@ -79,6 +79,10 @@ import Foundation
     func updateIncomingName(_ id: UUID, name: String) {
         provider.reportCall(with: id, updated: Self.presentation(name: name, dtmf: false))
     }
+    func updateCallerName(_ id: UUID, peer: String, name: String) {
+        guard muteRegistry.contains(id), calls[id]?.peer == nil || calls[id]?.peer == peer else { return }
+        provider.reportCall(with: id, updated: Self.presentation(peer: peer, name: name))
+    }
     func end(_ id: UUID, reason: CXCallEndedReason) {
         provider.reportCall(with: id, endedAt: Date(), reason: reason)
         calls.removeValue(forKey: id)

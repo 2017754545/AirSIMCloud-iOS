@@ -491,6 +491,13 @@ final class ThemeSmokeTests: XCTestCase {
                     XCTAssertTrue(app.navigationBars["通话质量"].waitForExistence(timeout: 5))
                 }
                 if page == "early" { XCTAssertTrue(app.descendants(matching: .any)["call.earlyMedia"].exists) }
+                if page == "about" {
+                    app.buttons["account.updates"].tap()
+                    XCTAssertTrue(app.navigationBars["软件更新"].waitForExistence(timeout: 5))
+                    XCTAssertTrue(app.buttons["updates.check"].exists)
+                    let updateImage = XCTAttachment(screenshot: app.screenshot())
+                    updateImage.name = "software-update-\(theme)"; updateImage.lifetime = .keepAlways; add(updateImage)
+                }
                 app.terminate()
             }
         }

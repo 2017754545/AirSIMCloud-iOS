@@ -55,6 +55,30 @@ import CallKit
         XCTAssertFalse(call.supportsUngrouping)
         XCTAssertFalse(CloudCallKit.presentation(name: "本机测试", dtmf: false).supportsDTMF)
     }
+    func testSlowContactLookupDoesNotDelayStartingTheSystemCall() async {
+        let store = CloudStore(loadSession: false), gate = ControlledCallerLookup()
+        store.sessionCoordinator.usePreview(login("account-a"))
+        let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "SIM1", carrierLabel: "", displayNumber: "",
+            callCapable: true, smsCapable: true)
+        let gateway = GatewayDTO(gatewayId: "gateway-a", kind: "android", online: true, capabilities: ["call", "sms"], lines: [line])
+        store.gateways = [gateway]
+        store.requestMicrophonePermission = { true }; store.prepareCallAudio = {}
+        store.callerNameLookup = { _ in await gate.lookup() }
+        var initial: [String] = [], enriched: [String] = []
+        let updated = expectation(description: "The started call gains the resolved contact name")
+        store.beginSystemCall = { request in initial.append(request.displayName) }
+        store.updateSystemCallerName = { _, peer, name in
+            XCTAssertEqual(peer, "13800138000"); enriched.append(name); updated.fulfill()
+        }
+        let request = Task { await store.dial(peer: "13800138000", route: LineSelection(gateway: gateway, line: line)) }
+        await gate.waitUntilRequested()
+        XCTAssertEqual(initial, ["13800138000 · 北京 · 中国移动"], "Call setup must precede a blocked Contacts lookup")
+        XCTAssertTrue(enriched.isEmpty)
+        await gate.finish("李娜")
+        await request.value
+        await fulfillment(of: [updated], timeout: 2)
+        XCTAssertEqual(enriched, ["李娜 · 北京 · 中国移动"])
+    }
 }
 
 private actor ControlledCallerLookup {

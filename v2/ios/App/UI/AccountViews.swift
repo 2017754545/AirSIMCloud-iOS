@@ -59,7 +59,7 @@ struct AccountView: View {
                 NavigationLink { HelpView() } label: {
                     NativeSettingsLabel(title: "帮助中心", symbol: "questionmark.circle", color: .blue)
                 }.accessibilityIdentifier("account.help")
-                NavigationLink { AboutView() } label: {
+                NavigationLink { AboutView(store: store) } label: {
                     NativeSettingsLabel(title: "关于", symbol: "info.circle", color: .gray)
                 }
             }
@@ -221,12 +221,15 @@ struct GuideView: View {
     var body: some View { NativeSettingsPage(title: title) { Text(text).font(.body).lineSpacing(6) }.navigationBarTitleDisplayMode(.inline) }
 }
 struct AboutView: View {
+    @Bindable var store: CloudStore
     var body: some View {
         NativeSettingsPage(title: "关于") {
             Section {
                 NativeValueRow(title: "AirSIM", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
                 NativeValueRow(title: "离线号段库", value: "497,210 条")
+                NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
+                    .accessibilityIdentifier("account.updates")
             }
             Section {} footer: { Text("归属地与运营商按号段库匹配，不代表实时位置；携号转网后运营商可能不同") }
             Section {} footer: { Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption) }
