@@ -39,7 +39,7 @@ import SwiftUI
                 .task {
                     if themeName != theme.rawValue { themeName = theme.rawValue }
                     await requestLaunchPermissions()
-                    if store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() }
+                    if !store.previewMode && store.credentials != nil { await CloudRuntime.shared.registerTokens(); await store.synchronizeEvents() }
                 }
                 .onChange(of: phase) { _, value in
                     if value == .active {
@@ -82,23 +82,23 @@ struct CloudRootView: View {
                 .id(store.presentedCall?.id ?? store.pendingDial?.id.uuidString ?? "none")
         }
         .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("知道了", role: .cancel) { store.errorMessage = nil }
+            Button("֪����", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog("选择拨出线路", isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
+        .confirmationDialog("ѡ�񲦳���·", isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
             ForEach(store.callLines) { route in
-                Button("\(route.gateway.name) · SIM \(route.line.slotIndex + 1) · \(route.line.caption)") {
+                Button("\(route.gateway.name) �� SIM \(route.line.slotIndex + 1) �� \(route.line.caption)") {
                     Task { await store.completeExternalDial(route: route) }
                 }.disabled(!route.gateway.online)
             }
-            Button("取消", role: .cancel) { store.cancelExternalDial() }
+            Button("ȡ��", role: .cancel) { store.cancelExternalDial() }
         }
         .overlay(alignment: .top) {
-            if store.busy || store.notificationOpening { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel(store.notificationOpening ? "正在打开通知" : "正在处理") }
+            if store.busy || store.notificationOpening { ProgressView().padding(12).background(p.card, in: Capsule()).accessibilityLabel(store.notificationOpening ? "���ڴ�֪ͨ" : "���ڴ���") }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if store.callScreenHidden && (store.presentedCall != nil || store.pendingDial != nil) {
                 Button { store.callScreenHidden = false } label: {
-                    Label("返回通话", systemImage: "phone.fill").frame(maxWidth: .infinity, minHeight: 44)
+                    Label("����ͨ��", systemImage: "phone.fill").frame(maxWidth: .infinity, minHeight: 44)
                 }.background(.bar).accessibilityIdentifier("call.return")
             }
         }
@@ -109,20 +109,20 @@ struct CloudTabsView: View {
     @Environment(\.palette) private var p
     var body: some View {
         TabView(selection: $store.tab) {
-            Tab("通话", systemImage: "clock.fill", value: 0) { NavigationStack { HomeView(store: store) } }
-            Tab("联系人", systemImage: "person.crop.circle.fill", value: 4) { NavigationStack { ContactsView(store: store) } }
-            Tab("拨号键盘", systemImage: "circle.grid.3x3.fill", value: 1) { NavigationStack { DialView(store: store) } }
-            Tab("消息", systemImage: "message.fill", value: 2) { NavigationStack { MessagesView(store: store) } }
+            Tab("ͨ��", systemImage: "clock.fill", value: 0) { NavigationStack { HomeView(store: store) } }
+            Tab("��ϵ��", systemImage: "person.crop.circle.fill", value: 4) { NavigationStack { ContactsView(store: store) } }
+            Tab("���ż���", systemImage: "circle.grid.3x3.fill", value: 1) { NavigationStack { DialView(store: store) } }
+            Tab("��Ϣ", systemImage: "message.fill", value: 2) { NavigationStack { MessagesView(store: store) } }
             #if compiler(>=6.4)
             if #available(iOS 27.0, *) {
                 Tab(value: 3, role: .prominent) { NavigationStack { AccountView(store: store) } } label: {
-                    Label("我的", systemImage: "person.crop.circle")
+                    Label("�ҵ�", systemImage: "person.crop.circle")
                 }
             } else {
-                Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
+                Tab("�ҵ�", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
             }
             #else
-            Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
+            Tab("�ҵ�", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
             #endif
         }.nativeTabBehavior()
 
@@ -165,24 +165,24 @@ struct LoginView: View {
             Section {
                 VStack(spacing: 16) {
                     VOXORABrandHeader()
-                    Text("登录 VOXORA").font(.title2.weight(.semibold))
+                    Text("��¼ VOXORA").font(.title2.weight(.semibold))
                 }.frame(maxWidth: .infinity).padding(.vertical, 24)
             }.listRowBackground(Color.clear)
             Section {
-                loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
-                SecureField("密码", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
-                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
+                loginField("�û���", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
+                SecureField("����", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
+                TextField("��λ��֤������", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
             }
             Section {
-                Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
+                Toggle("�ڴ� iPhone ���ֵ�¼", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
             } footer: {
-                Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
+                Text(rememberDevice ? "�豸��Ȩ�����ڴ� iPhone ��Կ�״��У����ʹ�ú� 7 �졢��� 30 �죻��ȫ��������������֤��" : "���ε�¼�����ڴ� iPhone ��Կ�״��У����� 30 ���ӻ���� 12 Сʱ����Ҫ���µ�¼��")
             }
-            Section { NavigationLink("连接与账号帮助") { HelpView() } }
+            Section { NavigationLink("�������˺Ű���") { HelpView() } }
         }.navigationBarTitleDisplayMode(.large).safeAreaInset(edge: .bottom, spacing: 0) {
             Button {
                 Task { await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
-            } label: { Text("登录").frame(maxWidth: .infinity, minHeight: 32) }
+            } label: { Text("��¼").frame(maxWidth: .infinity, minHeight: 32) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
                 .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)

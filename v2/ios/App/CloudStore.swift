@@ -50,7 +50,7 @@ struct PendingDial: Identifiable {
     let id: UUID
     let peer: String
     let route: LineSelection
-    var phase = "正在准备呼叫"
+    var phase = "����׼������"
     var cancellationRequested = false
 }
 struct SystemCallRequest: Sendable {
@@ -164,7 +164,7 @@ struct SystemCallRequest: Sendable {
             self?.commandTask?.cancel()
             self?.outgoingID = nil
             self?.pendingDial = nil; self?.cancelOutgoingID = nil
-            self?.callInterfaceMessage = "系统通话服务已重置，请检查当前通话状态"
+            self?.callInterfaceMessage = "ϵͳͨ�����������ã����鵱ǰͨ��״̬"
             self?.audio.endCall()
         }
         callKit.onAudioActivation = { [weak self] active in self?.audio.setSystemAudio(active) }
@@ -177,7 +177,7 @@ struct SystemCallRequest: Sendable {
             guard let self, self.outgoingID == id else { return }
             self.outgoingID = nil; self.outgoingGateway = nil; self.outgoingLine = nil
             self.pendingDial = nil
-            self.audio.endCall(); self.errorMessage = "无法启动此次通话，请检查音频权限后重试"
+            self.audio.endCall(); self.errorMessage = "�޷������˴�ͨ����������ƵȨ�޺�����"
         }
     }
     var callLines: [LineSelection] { lines(forSMS: false) }
@@ -257,7 +257,7 @@ struct SystemCallRequest: Sendable {
         } catch {
             guard credentials?.identity == auth.identity else { return }
             if (error as? CloudError)?.status == 401 { clearLocalSession() }
-            else { errorMessage = "退出未完成：\(error.localizedDescription)" }
+            else { errorMessage = "�˳�δ��ɣ�\(error.localizedDescription)" }
         }
     }
     @discardableResult
@@ -367,7 +367,7 @@ struct SystemCallRequest: Sendable {
     func receiveSystemDial(_ number: String) -> Bool {
         guard let number = PhoneNumberText.dialable(number) else { return false }
         if let previous = lastExternalDial, previous.peer == number, Date().timeIntervalSince(previous.at) < 3 { return true }
-        guard pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return true }
+        guard pendingDial == nil, presentedCall == nil else { errorMessage = "����ͨ�����ڽ���"; return true }
         lastExternalDial = (number, Date())
         externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date())
         dialedNumber = number; tab = 1
@@ -417,7 +417,7 @@ struct SystemCallRequest: Sendable {
     func systemCallerName(_ number: String) -> String {
         let name = displayName(number)
         guard let location = PhoneLocationDirectory.shared?.lookup(number) else { return name }
-        return "\(name) · \(location.description)"
+        return "\(name) �� \(location.description)"
     }
     func resolveSystemCallerName(_ number: String) async -> String? {
         guard let owner = credentials?.identity else { return nil }
@@ -434,13 +434,13 @@ struct SystemCallRequest: Sendable {
     func dial(peer: String? = nil, route: LineSelection? = nil) async {
         if !previewMode { CloudRuntime.shared.cancelDiagnostics() }
         guard let number = PhoneNumberText.dialable(peer ?? dialedNumber) else {
-            errorMessage = "请输入有效号码"; return
+            errorMessage = "��������Ч����"; return
         }
-        guard let route = route ?? selectedCallLine else { errorMessage = "请选择设备与 SIM 卡"; return }
-        guard callLines.contains(where: { $0.id == route.id && $0.gateway.online }) else { errorMessage = "所选线路已不可用，请重新选择"; return }
-        guard route.gateway.online else { errorMessage = "所选网关已离线"; return }
+        guard let route = route ?? selectedCallLine else { errorMessage = "��ѡ���豸�� SIM ��"; return }
+        guard callLines.contains(where: { $0.id == route.id && $0.gateway.online }) else { errorMessage = "��ѡ��·�Ѳ����ã�������ѡ��"; return }
+        guard route.gateway.online else { errorMessage = "��ѡ����������"; return }
         guard let auth = credentials, !busy else { return }
-        guard outgoingID == nil, pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return }
+        guard outgoingID == nil, pendingDial == nil, presentedCall == nil else { errorMessage = "����ͨ�����ڽ���"; return }
         let id = UUID()
         callScreenHidden = false
         pendingDial = PendingDial(id: id, peer: number, route: route)
@@ -450,7 +450,7 @@ struct SystemCallRequest: Sendable {
         guard await requestMicrophonePermission() else {
             if pendingDial?.id == id {
                 pendingDial = nil
-                errorMessage = "请在系统设置允许麦克风后再拨打电话"
+                errorMessage = "����ϵͳ����������˷���ٲ���绰"
             }
             return
         }
@@ -460,10 +460,10 @@ struct SystemCallRequest: Sendable {
         }
         let callerName = systemCallerName(number)
         do { try prepareCallAudio() }
-        catch { pendingDial = nil; errorMessage = "无法准备通话音频，请检查系统音频输出"; return }
+        catch { pendingDial = nil; errorMessage = "�޷�׼��ͨ����Ƶ������ϵͳ��Ƶ���"; return }
         let operation = id.uuidString.lowercased()
         outgoingID = id; outgoingGateway = route.gateway.id; outgoingLine = route.line.id
-        pendingDial?.phase = "正在提交拨号请求"
+        pendingDial?.phase = "�����ύ��������"
         callInterfaceMessage = nil
         let perform: @MainActor @Sendable () async -> Bool = { [weak self] in
             guard let self, self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
@@ -475,7 +475,7 @@ struct SystemCallRequest: Sendable {
             guard self.outgoingID == id, self.credentials?.identity == auth.identity else { return false }
             if !accepted { self.outgoingID = nil; self.pendingDial = nil; self.audio.endCall() }
             else {
-                self.pendingDial?.phase = "正在呼叫"
+                self.pendingDial?.phase = "���ں���"
                 self.observeDialCommand(id: id)
             }
             return accepted
@@ -492,9 +492,9 @@ struct SystemCallRequest: Sendable {
         catch {
             guard outgoingID == id, credentials?.identity == auth.identity else { return }
             // Reuse the exact operation if the system UI cannot accept the transaction.
-            callInterfaceMessage = "系统通话界面暂不可用，请保持应用在前台"
+            callInterfaceMessage = "ϵͳͨ�������ݲ����ã��뱣��Ӧ����ǰ̨"
             do { try audio.enableForegroundAudio() }
-            catch { outgoingID = nil; pendingDial = nil; errorMessage = "无法启用应用内通话音频"; return }
+            catch { outgoingID = nil; pendingDial = nil; errorMessage = "�޷�����Ӧ����ͨ����Ƶ"; return }
             let accepted = await perform()
             if !accepted, outgoingID == id, credentials?.identity == auth.identity { outgoingID = nil }
         }
@@ -505,7 +505,7 @@ struct SystemCallRequest: Sendable {
         if outgoingID == nil { pendingDial = nil; return }
         cancelOutgoingID = pending.id
         pendingDial?.cancellationRequested = true
-        pendingDial?.phase = "正在取消，等待网关确认"
+        pendingDial?.phase = "����ȡ�����ȴ�����ȷ��"
         // The exact authoritative call is required before submitting hangup.
         // Never invent a generation/SIM identity for a call that has not arrived.
     }
@@ -527,8 +527,8 @@ struct SystemCallRequest: Sendable {
                         self.audio.endCall()
                         self.outgoingID = nil
                         self.pendingDial = nil; self.cancelOutgoingID = nil
-                        self.statusMessage = "拨号未完成"
-                        self.errorMessage = "网关未能完成拨号，请检查设备和 SIM 卡状态（\(result.resultCode ?? result.state)）"
+                        self.statusMessage = "����δ���"
+                        self.errorMessage = "����δ����ɲ��ţ������豸�� SIM ��״̬��\(result.resultCode ?? result.state)��"
                         _ = await self.refresh()
                         return
                     }
@@ -540,12 +540,12 @@ struct SystemCallRequest: Sendable {
                     guard !Task.isCancelled, self.credentials?.identity == auth.identity,
                           self.outgoingID == id else { return }
                     // A lost response does not mean a failed call; keep the same operation ID.
-                    self.statusMessage = "正在确认本次拨号结果"
+                    self.statusMessage = "����ȷ�ϱ��β��Ž��"
                 }
             }
             guard let self, !Task.isCancelled, self.credentials?.identity == auth.identity,
                   self.outgoingID == id else { return }
-            self.statusMessage = "拨号结果尚未确认，请检查云端连接后刷新"
+            self.statusMessage = "���Ž����δȷ�ϣ������ƶ����Ӻ�ˢ��"
         }
     }
     func callbackRoute(_ call: CallDTO) -> LineSelection? {
@@ -554,26 +554,26 @@ struct SystemCallRequest: Sendable {
     func prepareSMS(peer: String, text: String, route: LineSelection) -> SMSDraft? {
         guard let normalizedPeer = PhoneNumberText.dialable(peer),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "请输入有效的收件人号码与短信内容"; return nil
+            errorMessage = "��������Ч���ռ��˺������������"; return nil
         }
         guard let auth = credentials, let loginId = auth.localSessionId, !loginId.isEmpty else {
-            errorMessage = "登录状态已变化，请重新登录后发送"; return nil
+            errorMessage = "��¼״̬�ѱ仯�������µ�¼����"; return nil
         }
         guard let current = smsLines.first(where: { $0.gateway.id == route.gateway.id && $0.line.id == route.line.id }),
               current.gateway.online else {
-            errorMessage = "所选短信线路已不可用，请重新选择"; return nil
+            errorMessage = "��ѡ������·�Ѳ����ã�������ѡ��"; return nil
         }
         return SMSDraft(peer: normalizedPeer, text: text, gatewayId: current.gateway.id, lineId: current.line.id,
-            routeLabel: "\(current.gateway.name) · SIM \(current.line.slotIndex + 1) · \(current.line.caption)",
+            routeLabel: "\(current.gateway.name) �� SIM \(current.line.slotIndex + 1) �� \(current.line.caption)",
             loginId: loginId, owner: auth.owner)
     }
     func sendSMS(_ draft: SMSDraft) async -> Bool {
         guard let auth = credentials, auth.localSessionId == draft.loginId, auth.owner == draft.owner else {
-            errorMessage = "登录状态已变化，请重新确认短信"; return false
+            errorMessage = "��¼״̬�ѱ仯��������ȷ�϶���"; return false
         }
         guard let route = smsLines.first(where: { $0.gateway.id == draft.gatewayId && $0.line.id == draft.lineId }),
               route.gateway.online else {
-            errorMessage = "所确认的短信线路已不可用，请重新选择并确认"; return false
+            errorMessage = "��ȷ�ϵĶ�����·�Ѳ����ã�������ѡ��ȷ��"; return false
         }
         return await submit(kind: "send_sms", route: route, payload: ["peer": draft.peer, "text": draft.text],
             operationId: draft.id.uuidString.lowercased(), expectedLoginId: draft.loginId)
@@ -591,9 +591,9 @@ struct SystemCallRequest: Sendable {
             let result = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
             guard credentials?.identity == auth.identity else { return false }
             guard !["failed", "expired", "cancelled"].contains(result.state) else {
-                errorMessage = "网关未完成操作（\(result.resultCode ?? result.state)）"; return false
+                errorMessage = "����δ��ɲ�����\(result.resultCode ?? result.state)��"; return false
             }
-            statusMessage = result.state == "completed" ? "操作已完成" : "请求已提交，等待网关确认"
+            statusMessage = result.state == "completed" ? "���������" : "�������ύ���ȴ�����ȷ��"
             // CallKit must activate audio as soon as the dial command is accepted.
             // SMS/history/directory I/O must not hold up CXStartCallAction.fulfill().
             if kind == "dial" { Task { _ = await self.refresh() } }
@@ -605,6 +605,11 @@ struct SystemCallRequest: Sendable {
         }
     }
     func controlCall(_ call: CallDTO, kind: String, digit: String? = nil) async -> Bool {
+        #if DEBUG
+        if previewMode && ProcessInfo.processInfo.environment["VOXORA_DEMO_CAPTURE"] == "1" {
+            return kind == "dtmf" && digit.map { $0.count == 1 && "0123456789*#".contains($0) } == true
+        }
+        #endif
         if kind == "dtmf" {
             guard let digit, digit.count == 1, "0123456789*#".contains(digit),
                   calls.contains(where: { $0.id == call.id && $0.generation == call.generation && $0.actualLineId == call.actualLineId && $0.state == "active" }) else { return false }
@@ -617,7 +622,7 @@ struct SystemCallRequest: Sendable {
             let result = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
             guard credentials?.identity == auth.identity else { return false }
             guard !["failed", "expired", "cancelled"].contains(result.state) else {
-                errorMessage = "网关未完成操作（\(result.resultCode ?? result.state)）"; return false
+                errorMessage = "����δ��ɲ�����\(result.resultCode ?? result.state)��"; return false
             }
             await refresh()
             return true
@@ -637,7 +642,7 @@ struct SystemCallRequest: Sendable {
             }
             contactPermission = CNContactStore.authorizationStatus(for: .contacts)
             guard contactPermission == .authorized || contactPermission == .limited else {
-                contacts = []; contactMessage = "请在系统设置中允许访问通讯录"; return
+                contacts = []; contactMessage = "����ϵͳ��������������ͨѶ¼"; return
             }
             contacts = try await Task.detached {
                 let keys = [CNContactIdentifierKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
@@ -646,15 +651,15 @@ struct SystemCallRequest: Sendable {
                 request.unifyResults = true
                 var fetched: [LocalContact] = []
                 try CNContactStore().enumerateContacts(with: request) { contact, _ in
-                    let name = CNContactFormatter.string(from: contact, style: .fullName) ?? "未命名联系人"
+                    let name = CNContactFormatter.string(from: contact, style: .fullName) ?? "δ������ϵ��"
                     fetched.append(LocalContact(id: contact.identifier, name: name,
                         numbers: Array(Set(contact.phoneNumbers.map { $0.value.stringValue })).sorted()))
                 }
                 return fetched.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             }.value
             resolvedContactNames = [:]
-            contactMessage = contactPermission == .limited ? "当前仅允许访问部分联系人，可添加更多联系人或在系统设置改为完全访问" : nil
-        } catch { contactMessage = "读取通讯录失败，请重试或在系统设置检查权限" }
+            contactMessage = contactPermission == .limited ? "��ǰ���������ʲ�����ϵ�ˣ������Ӹ�����ϵ�˻���ϵͳ���ø�Ϊ��ȫ����" : nil
+        } catch { contactMessage = "��ȡͨѶ¼ʧ�ܣ������Ի���ϵͳ���ü��Ȩ��" }
     }
     @discardableResult
     func synchronizeEvents(eventId: String? = nil) async -> CallDTO? {

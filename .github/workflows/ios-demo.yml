@@ -1,0 +1,35 @@
+name: VOXORA anonymized native iOS demo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
+      AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare tools and simulator
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          python3 ci/ensure-simulator.py
+          cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cd v2/ios && xcodegen generate
+      - name: Record actual native UI interaction
+        run: python3 ci/record-demo.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: VOXORA-iOS-native-demo
+          path: |
+            build/demo/**
+            build/simulator-identity.json
+          retention-days: 7
+          if-no-files-found: error

@@ -4,10 +4,10 @@
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
-    "v2/ios/App/AirSIMCloudV2App.swift": "5a9eca60a1863e7ea077134d6dcd3f235916200fa7ff724522f65673d27b41ce",
+    "v2/ios/App/AirSIMCloudV2App.swift": "e969840b32571f1e3c08661c5ff7b752e2fd8015bf7ef8d562323dc16484b86d",
     "v2/ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": "6ad2c5c3bbcf972c7f02d217d6afcac3f24a10e30510c7e2d06c582371ed9d22",
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
-    "v2/ios/App/CloudStore.swift": "c42d9d1e41e8abb7e53c857d6aab5e23f24a8d9ef0a229ee59d1799e24b4c338",
+    "v2/ios/App/CloudStore.swift": "877daf805bcb8de2414b19d1bea3f9f963adfed79ce16c3c8732c6c7846f10d6",
     "v2/ios/App/Network/AccountModels.swift": "98c5f04e4ddc825151b5ce726a8bd358147ad5dd2722d78dbc0cd377dc121a93",
     "v2/ios/App/Network/CloudAPI.swift": "80a9ffc3fb2cb96b0796404fa4f8cce53b8f62fe643c7ecda05c13a24b44de2f",
     "v2/ios/App/Platform/CloudAudioController.swift": "a42984593e8a66da3dc58c727fed926bc4d934ca718cc044c6e045ff46ee752e",
@@ -20,13 +20,13 @@
     "v2/ios/App/Platform/CloudSessionCoordinator.swift": "184b2d9d1519bfd475d91944011377b7a5e053cbb9f785266437bb8a3d60ea3e",
     "v2/ios/App/Platform/SessionVault.swift": "c47a43d111a28ba49b5c27135e655272a052b301ce8d40ed00a0fd99c2bc6191",
     "v2/ios/App/UI/AccountManagementViews.swift": "a8fac6ed54210ac2ac58be380a85b98ed907915a38d224cf7979bc58e4f0e945",
-    "v2/ios/App/UI/AccountViews.swift": "0098171f8cad60420146805204b3167e58f637ed88ff09da2cabcd5bdccfb0a2",
+    "v2/ios/App/UI/AccountViews.swift": "8220d2d4e3f9d396a3719b9789cb3b94238cd81901f02f5a66f4daca798df831",
     "v2/ios/App/UI/ActiveCallView.swift": "34f5e35b2ec3e9cc0165eac936beeec3cb848fe5db754794816cde3c541f69a6",
     "v2/ios/App/UI/CallToolsViews.swift": "410af0fa3c7dca49330ce2cfada7ec52c39bc8a97b75dc10e2a0ff1e619dedc3",
     "v2/ios/App/UI/CloudTheme.swift": "c1db2136163adb08799616c9be7c9f121d908ad4a8f7087c9b478fc074e805fe",
     "v2/ios/App/UI/MessageViews.swift": "53273bca28d8ceb2a4f9c7ad3397d04f84df1ce688e7d8384159b167f0398b49",
     "v2/ios/App/UI/PhoneViews.swift": "e055c3e83b237413ce322e9981a1f8982e103df562a63844da53a20c7c027696",
-    "v2/ios/App/UI/ScreenshotHost.swift": "224d2213973ecadb7699ed6059d8244c0ca3cad2440aeaa282ff8d9c3d74d1bc",
+    "v2/ios/App/UI/ScreenshotHost.swift": "0dca028daa75412287382e4bf534f1679e356bf0392d54f2a0172513f0447302",
     "v2/ios/AppTests/CallToolsTests.swift": "fb0bf498adade172ec29291b0cce750c7136693c086f3ce1c208d6f47a568ee9",
     "v2/ios/AppTests/CloudContractTests.swift": "34eb8b87dc25c5bf08770c52b3ba02cd9e9c25a7daac0323caeb7b963700069a",
     "v2/ios/AppTests/RouteBindingTests.swift": "458ede5268fffaf494cf66066fc8d73997cfcaad1005e72c294206f19af93fb4",
@@ -68,7 +68,7 @@
     "v2/ios/AppTests/IncomingEventTests.swift": "56f78c371d2de9ead52167101f143f66744392964acefa0323853e5b126f8143",
     "v2/ios/AppTests/RecordingFailureTests.swift": "259b6065f682dbc85dd1cdd1fce833ccc9e628f4db146c0e1ff00dc179ff6e87",
     "ci/test-ios.sh": "a1173d6c5df1cc5c88dc81d4ea5da8c2494fe66e217c3cac48b150553f403ae4",
-    "v2/ios/App/UI/ContactCardViews.swift": "61015264f6b4b7a1afdbebe423b53a2dad181eda7c489173e335f61256d83bab",
+    "v2/ios/App/UI/ContactCardViews.swift": "b05c0de3ccd169daa6bf573f6ad52d4805f2b20954f06f39041871c390449c86",
     "v2/ios/App/Platform/PhoneLocationDirectory.swift": "ebdbb96e3821cf730bdc4603efcd9216804e81e067e1e978697302c4e930d57e",
     "v2/ios/App/Resources/PhoneLocation.bin": "294ffa8e7131ebcd04cf1e6a6701ce5f537ef3127bbf7bb391facf3df3fe7a60",
     "v2/ios/App/Resources/PhoneLocation.json": "d4c99ad40bb4728ba3a1764f02aad7fbb9704a7e2ccd000d76de70284dddebfd",
@@ -100,5 +100,8 @@
     "v2/ios/AppTests/NotificationRoutingTests.swift": "9dad63c839cafb67183c511529156205b507b9bd3a4727fcdbedd6152fc66afd",
     "ci/merge-ios-test-summaries.py": "c246c451cfba3aa15cfa404fce6fe8f4830f852c34747956738d166a9957a84a"
   },
-  "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material"
+  "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
+  "showcase_only": true,
+  "capture_data": "Synthetic masked identifiers; no production login or live calls; About navigation excluded",
+  "demo_parent": "852d63164c5e385d3dd7d93f3a3cb0646027b482"
 }

@@ -21,52 +21,49 @@ struct AccountView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(account.profile?.name ?? store.credentials?.session.principalId ?? "")
                                 .font(.title2).foregroundStyle(.primary).lineLimit(1).accessibilityIdentifier("account.name")
-                            Text("账号安全与登录设备").font(.footnote).foregroundStyle(.secondary)
+                            Text("�˺Ű�ȫ���¼�豸").font(.footnote).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 8)
-                }.accessibilityLabel("\(account.profile?.name ?? store.credentials?.session.principalId ?? "")，账号安全")
+                }.accessibilityLabel("\(account.profile?.name ?? store.credentials?.session.principalId ?? "")���˺Ű�ȫ")
                     .accessibilityIdentifier("account.security")
             }
-            Section("设备与线路") {
+            Section("�豸����·") {
                 NavigationLink { DevicesView(store: store) } label: {
-                    NativeSettingsLabel(title: "设备状态", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) 台在线", color: .gray)
+                    NativeSettingsLabel(title: "�豸״̬", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) ̨����", color: .gray)
                 }.accessibilityIdentifier("account.devices")
                 NavigationLink { LinePickerView(choices: store.callLines, selection: $store.selectedCallLine) } label: {
-                    NativeSettingsLabel(title: "默认拨号线路", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "未选择", color: .green)
+                    NativeSettingsLabel(title: "Ĭ�ϲ�����·", symbol: "phone", value: store.selectedCallLine?.line.caption ?? "δѡ��", color: .green)
                 }
                 NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine, purpose: .sms) } label: {
-                    NativeSettingsLabel(title: "默认短信线路", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "未选择", color: .green)
+                    NativeSettingsLabel(title: "Ĭ�϶�����·", symbol: "simcard", value: store.selectedSMSLine?.line.caption ?? "δѡ��", color: .green)
                 }
             }
-            Section("通话与应用") {
+            Section("ͨ����Ӧ��") {
                 NavigationLink { NotificationSettingsView() } label: {
-                    NativeSettingsLabel(title: "通知与系统权限", symbol: "hand.raised", color: .red)
+                    NativeSettingsLabel(title: "֪ͨ��ϵͳȨ��", symbol: "hand.raised", color: .red)
                 }.accessibilityIdentifier("account.permissions")
                 NavigationLink { VoicemailInboxView(store: store) } label: {
-                    NativeSettingsLabel(title: "语音信箱", symbol: "recordingtape", value: "保存在此 iPhone", color: .blue)
+                    NativeSettingsLabel(title: "��������", symbol: "recordingtape", value: "�����ڴ� iPhone", color: .blue)
                 }.accessibilityIdentifier("account.voicemail")
                 NavigationLink { RecordingsView(store: store) } label: {
-                    NativeSettingsLabel(title: "通话录音", symbol: "waveform", value: "保存在此 iPhone", color: .orange)
+                    NativeSettingsLabel(title: "ͨ��¼��", symbol: "waveform", value: "�����ڴ� iPhone", color: .orange)
                 }
                 NavigationLink { ContactsView(store: store) } label: {
-                    NativeSettingsLabel(title: "通讯录", symbol: "person.2", color: .gray)
+                    NativeSettingsLabel(title: "ͨѶ¼", symbol: "person.2", color: .gray)
                 }
                 NavigationLink { AppearanceView() } label: {
-                    NativeSettingsLabel(title: "外观", symbol: "paintpalette", value: CloudTheme.restored(themeName).name, color: .blue)
+                    NativeSettingsLabel(title: "���", symbol: "paintpalette", value: CloudTheme.restored(themeName).name, color: .blue)
                 }.accessibilityIdentifier("account.appearance")
             }
-            Section("支持") {
+            Section("֧��") {
                 NavigationLink { ConnectionView(store: store) } label: {
-                    NativeSettingsLabel(title: "检查云端连接", symbol: "cloud", color: .blue)
+                    NativeSettingsLabel(title: "����ƶ�����", symbol: "cloud", color: .blue)
                 }.accessibilityIdentifier("account.connection")
                 NavigationLink { HelpView() } label: {
-                    NativeSettingsLabel(title: "帮助中心", symbol: "questionmark.circle", color: .blue)
+                    NativeSettingsLabel(title: "��������", symbol: "questionmark.circle", color: .blue)
                 }.accessibilityIdentifier("account.help")
-                NavigationLink { AboutView(store: store) } label: {
-                    NativeSettingsLabel(title: "关于", symbol: "info.circle", color: .gray)
-                }
             }
-        }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("我的")
+        }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("�ҵ�")
             .navigationDestination(isPresented: $store.openVoicemailInbox) { VoicemailInboxView(store: store) }
             .task { if !store.previewMode { await account.loadProfile(store) } }
     }
@@ -81,11 +78,11 @@ struct AppearanceView: View {
                     appearanceChoice(.light)
                     appearanceChoice(.dark)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
-                Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
+                Toggle("�Զ�", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
                     set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))
                     .accessibilityIdentifier("theme.system")
-            } footer: { Text("自动时跟随 iPhone 的系统外观切换浅色与深色。字号、对比度和透明度遵循系统设置。") }
-        }.navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
+            } footer: { Text("�Զ�ʱ���� iPhone ��ϵͳ����л�ǳɫ����ɫ���ֺš��ԱȶȺ�͸������ѭϵͳ���á�") }
+        }.navigationTitle("���").navigationBarTitleDisplayMode(.inline)
     }
     private func appearanceChoice(_ theme: CloudTheme) -> some View {
         let selected = CloudTheme.restored(themeName).resolved(for: colorScheme) == theme
@@ -113,16 +110,16 @@ struct AppearanceView: View {
             }.frame(minWidth: 112)
         }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
             .accessibilityLabel(theme.name).accessibilityIdentifier("theme.\(theme.rawValue)")
-            .accessibilityValue(selected ? "已选择" : "未选择")
+            .accessibilityValue(selected ? "��ѡ��" : "δѡ��")
     }
 }
 struct DevicesView: View {
     @Bindable var store: CloudStore
     var body: some View {
-        NativeSettingsPage(title: "设备状态") {
-            if store.gateways.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "请检查私人服务端的设备授权与网关配对状态", symbol: "iphone") }
+        NativeSettingsPage(title: "�豸״̬") {
+            if store.gateways.isEmpty { EmptyCloudView(title: "��������������", message: "����˽�˷���˵��豸��Ȩ���������״̬", symbol: "iphone") }
             ForEach(store.gateways) { gateway in
-                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.online ? "在线" : "离线") }
+                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.online ? "����" : "����") }
             }
         }.refreshable { await store.refresh() }
     }
@@ -131,24 +128,24 @@ struct GatewayDetailView: View {
     @Bindable var store: CloudStore
     let gatewayID: String
     var body: some View {
-        NativeSettingsPage(title: "设备与 SIM 信息") {
+        NativeSettingsPage(title: "�豸�� SIM ��Ϣ") {
             if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
                 Section {
-                    NativeValueRow(title: "设备", value: gateway.name)
-                    NativeValueRow(title: "云端状态", value: gateway.online ? "在线" : "离线")
-                    NativeValueRow(title: "设备类型", value: gateway.kind == "u30air" ? "U30 Air" : "Android 网关")
-                    NativeValueRow(title: "最近上报", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报")
+                    NativeValueRow(title: "�豸", value: gateway.name)
+                    NativeValueRow(title: "�ƶ�״̬", value: gateway.online ? "����" : "����")
+                    NativeValueRow(title: "�豸����", value: gateway.kind == "u30air" ? "U30 Air" : "Android ����")
+                    NativeValueRow(title: "����ϱ�", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "��δ�ϱ�")
                 }
                 ForEach(gateway.lines) { line in
                     Section {
                         NativeValueRow(title: "SIM \(line.slotIndex + 1)", value: line.numberText)
-                        NativeValueRow(title: "运营商", value: line.carrierName.isEmpty ? "运营商未上报" : line.carrierName)
-                        NativeValueRow(title: "电话", value: line.callCapable ? "可用" : "不可用")
-                        NativeValueRow(title: "短信", value: line.smsCapable ? "可用" : "不可用")
+                        NativeValueRow(title: "��Ӫ��", value: line.carrierName.isEmpty ? "��Ӫ��δ�ϱ�" : line.carrierName)
+                        NativeValueRow(title: "�绰", value: line.callCapable ? "����" : "������")
+                        NativeValueRow(title: "����", value: line.smsCapable ? "����" : "������")
                     }
                 }
             } else {
-                EmptyCloudView(title: "网关已不可用", message: "返回设备列表检查当前授权与连接状态", symbol: "iphone.slash")
+                EmptyCloudView(title: "�����Ѳ�����", message: "�����豸�б���鵱ǰ��Ȩ������״̬", symbol: "iphone.slash")
             }
         }.navigationBarTitleDisplayMode(.inline)
     }
@@ -156,16 +153,16 @@ struct GatewayDetailView: View {
 struct SessionDetailView: View {
     let store: CloudStore
     var body: some View {
-        NativeSettingsPage(title: "此设备会话") {
+        NativeSettingsPage(title: "���豸�Ự") {
             Section {
-                NativeValueRow(title: "设备", value: "iPhone")
-                NativeValueRow(title: "到期时间", value: store.credentials.map { cloudDate($0.session.absoluteExpiresAt) } ?? "尚未确认")
-                NativeValueRow(title: "保持登录", value: store.credentials?.refreshExpiresAt != nil ? "已开启" : "未开启")
+                NativeValueRow(title: "�豸", value: "iPhone")
+                NativeValueRow(title: "����ʱ��", value: store.credentials.map { cloudDate($0.session.absoluteExpiresAt) } ?? "��δȷ��")
+                NativeValueRow(title: "���ֵ�¼", value: store.credentials?.refreshExpiresAt != nil ? "�ѿ���" : "δ����")
                 if let expiry = store.credentials?.refreshExpiresAt {
-                    NativeValueRow(title: "设备授权到期", value: cloudDate(expiry))
+                    NativeValueRow(title: "�豸��Ȩ����", value: cloudDate(expiry))
                 }
             }
-            Text("登录凭据由 iPhone 钥匙串保存，仅限本设备使用").font(.footnote)
+            Text("��¼ƾ���� iPhone Կ�״����棬���ޱ��豸ʹ��").font(.footnote)
         }.navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -178,11 +175,11 @@ struct ConnectionView: View {
     @State private var elapsed: Double?
     @State private var succeeded = false
     var body: some View {
-        NativeSettingsPage(title: "检查云端连接") {
+        NativeSettingsPage(title: "����ƶ�����") {
             Section {
-                NativeValueRow(title: "云端地址", value: "airsim.bg5ipl.top")
-                NativeValueRow(title: "传输加密", value: "HTTPS")
-                NativeValueRow(title: "最近同步", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步")
+                NativeValueRow(title: "�ƶ˵�ַ", value: "demo.example.com")
+                NativeValueRow(title: "�������", value: "HTTPS")
+                NativeValueRow(title: "���ͬ��", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "��δͬ��")
             }
             Button {
                 checking = true; result = nil; elapsed = nil
@@ -190,20 +187,20 @@ struct ConnectionView: View {
                     let start = Date()
                     succeeded = await store.refresh()
                     elapsed = Date().timeIntervalSince(start) * 1000; checkedAt = Date()
-                    result = succeeded ? "连接正常，设备、通话和短信已同步" : "检查失败，请检查网络连接后重试"
+                    result = succeeded ? "�����������豸��ͨ���Ͷ�����ͬ��" : "���ʧ�ܣ������������Ӻ�����"
                     checking = false
                 }
             } label: {
-                HStack { if checking { ProgressView() }; Text(checking ? "正在检查连接…" : "检查连接") }
+                HStack { if checking { ProgressView() }; Text(checking ? "���ڼ�����ӡ�" : "�������") }
             }.buttonStyle(.borderless).disabled(checking).accessibilityIdentifier("connection.check")
             if let result {
                 Label(result, systemImage: succeeded ? "checkmark.circle" : "exclamationmark.circle")
                     .foregroundStyle(succeeded ? p.positive : p.negative).accessibilityIdentifier("connection.result")
                 Section {
-                    NativeValueRow(title: "检查时间", value: checkedAt.map { $0.formatted(date: .omitted, time: .standard) } ?? "")
-                    NativeValueRow(title: "同步耗时", value: elapsed.map { String(format: "%.0f ms", $0) } ?? "")
-                    NativeValueRow(title: "在线网关", value: "\(store.gateways.filter(\.online).count) / \(store.gateways.count)")
-                    NativeValueRow(title: "可用线路", value: "\(store.callLines.count) 条电话 · \(store.smsLines.count) 条短信")
+                    NativeValueRow(title: "���ʱ��", value: checkedAt.map { $0.formatted(date: .omitted, time: .standard) } ?? "")
+                    NativeValueRow(title: "ͬ����ʱ", value: elapsed.map { String(format: "%.0f ms", $0) } ?? "")
+                    NativeValueRow(title: "��������", value: "\(store.gateways.filter(\.online).count) / \(store.gateways.count)")
+                    NativeValueRow(title: "������·", value: "\(store.callLines.count) ���绰 �� \(store.smsLines.count) ������")
                 }
             }
         }.navigationBarTitleDisplayMode(.inline)
@@ -211,11 +208,11 @@ struct ConnectionView: View {
 }
 struct HelpView: View {
     var body: some View {
-        NativeSettingsPage(title: "帮助中心") {
+        NativeSettingsPage(title: "��������") {
             Section {
-                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和验证器当前六位代码。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { NativeSettingsLabel(title: "登录与账号", symbol: "person.fill", color: .gray) }
-                NavigationLink { GuideView(title: "电话与选卡", text: "拨号前选择设备和 SIM。最近通话回拨使用记录中的原网关与 SIM；原线路不可用时，请明确选择其他线路，不会自动借用另一张卡。") } label: { NativeSettingsLabel(title: "电话与选卡", symbol: "phone.fill", color: .green) }
-                NavigationLink { GuideView(title: "短信与通知", text: "短信通过所选网关的 SIM 发送。系统接受发送不代表对方收到。允许系统通知后，收到的新短信可显示提醒。") } label: { NativeSettingsLabel(title: "短信与通知", symbol: "message.fill", color: .green) }
+                NavigationLink { GuideView(title: "��¼���˺�", text: "�����û������������֤����ǰ��λ���롣��¼���ʹ���˺�����Ȩ�������� SIM���״δ�Ӧ�û�����������˷��֪ͨȨ�ޣ����ڡ��ҵ� �� ֪ͨ��ϵͳȨ�ޡ������Ȩ״̬��") } label: { NativeSettingsLabel(title: "��¼���˺�", symbol: "person.fill", color: .gray) }
+                NavigationLink { GuideView(title: "�绰��ѡ��", text: "����ǰѡ���豸�� SIM�����ͨ���ز�ʹ�ü�¼�е�ԭ������ SIM��ԭ��·������ʱ������ȷѡ��������·�������Զ�������һ�ſ���") } label: { NativeSettingsLabel(title: "�绰��ѡ��", symbol: "phone.fill", color: .green) }
+                NavigationLink { GuideView(title: "������֪ͨ", text: "����ͨ����ѡ���ص� SIM ���͡�ϵͳ���ܷ��Ͳ������Է��յ�������ϵͳ֪ͨ���յ����¶��ſ���ʾ���ѡ�") } label: { NativeSettingsLabel(title: "������֪ͨ", symbol: "message.fill", color: .green) }
             }
         }
     }
@@ -228,49 +225,49 @@ struct GuideView: View {
 struct AboutView: View {
     @Bindable var store: CloudStore
     var body: some View {
-        NativeSettingsPage(title: "关于") {
+        NativeSettingsPage(title: "����") {
             VOXORAIntroduction()
             Section {
-                NativeValueRow(title: "VOXORA", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
-                NativeValueRow(title: "用途", value: "私人云电话与短信")
-                NativeValueRow(title: "离线号段库", value: "497,210 条")
-                NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
+                NativeValueRow(title: "VOXORA", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "�C") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "�C"))")
+                NativeValueRow(title: "��;", value: "˽���Ƶ绰�����")
+                NativeValueRow(title: "���ߺŶο�", value: "497,210 ��")
+                NavigationLink("��������") { SoftwareUpdateView(store: store) }
                     .accessibilityIdentifier("account.updates")
             }
-            Section {} footer: { Text("归属地与运营商按号段库匹配，不代表实时位置；携号转网后运营商可能不同") }
-            Section {} footer: { Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption) }
+            Section {} footer: { Text("����������Ӫ�̰��Ŷο�ƥ�䣬������ʵʱλ�ã�Я��ת������Ӫ�̿��ܲ�ͬ") }
+            Section {} footer: { Text("UI ���ղο� unslop �� Damir Sokolovsky (@heydamir)��CC BY 4.0").font(.caption) }
         }.navigationBarTitleDisplayMode(.inline)
     }
 }
 struct NotificationSettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
-    @State private var notifications = "检查中"
-    @State private var microphone = "检查中"
-    @State private var speech = "检查中"
+    @State private var notifications = "�����"
+    @State private var microphone = "�����"
+    @State private var speech = "�����"
     var body: some View {
-        NativeSettingsPage(title: "通知与系统权限") {
+        NativeSettingsPage(title: "֪ͨ��ϵͳȨ��") {
             Section {
-                NativeValueRow(title: "通知", value: notifications)
-                NativeValueRow(title: "麦克风", value: microphone)
-                NativeValueRow(title: "语音识别", value: speech)
+                NativeValueRow(title: "֪ͨ", value: notifications)
+                NativeValueRow(title: "��˷�", value: microphone)
+                NativeValueRow(title: "����ʶ��", value: speech)
             }
             Section {
-            Button("允许来电与短信通知") {
+            Button("�������������֪ͨ") {
                 Task {
                     do {
                         if try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) {
                             UIApplication.shared.registerForRemoteNotifications()
                         }
-                    } catch { notifications = "暂时无法获取权限" }
+                    } catch { notifications = "��ʱ�޷���ȡȨ��" }
                     await updatePermissions()
                 }
             }.buttonStyle(.borderless)
-            Button("允许通话使用麦克风") {
+            Button("����ͨ��ʹ����˷�") {
                 Task { _ = await AVAudioApplication.requestRecordPermission(); await updatePermissions() }
             }.buttonStyle(.borderless)
-            Button("打开系统设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless)
-            } footer: { Text("电话需要麦克风权限。来电与短信提醒需要允许通知；通讯录权限仅用于本机姓名匹配。") }
+            Button("��ϵͳ����") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless)
+            } footer: { Text("�绰��Ҫ��˷�Ȩ�ޡ����������������Ҫ����֪ͨ��ͨѶ¼Ȩ�޽����ڱ�������ƥ�䡣") }
         }.navigationBarTitleDisplayMode(.inline).task { await updatePermissions() }
             .onChange(of: phase) { _, value in if value == .active { Task { await updatePermissions() } } }
     }
@@ -282,19 +279,19 @@ struct NotificationSettingsView: View {
             }
         }
         switch UNAuthorizationStatus(rawValue: raw) ?? .notDetermined {
-        case .authorized, .provisional, .ephemeral: notifications = "已允许"
-        case .denied: notifications = "未允许"
-        default: notifications = "尚未请求"
+        case .authorized, .provisional, .ephemeral: notifications = "������"
+        case .denied: notifications = "δ����"
+        default: notifications = "��δ����"
         }
         switch AVAudioApplication.shared.recordPermission {
-        case .granted: microphone = "已允许"
-        case .denied: microphone = "未允许"
-        default: microphone = "尚未请求"
+        case .granted: microphone = "������"
+        case .denied: microphone = "δ����"
+        default: microphone = "��δ����"
         }
         switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized: speech = "已允许"
-        case .denied, .restricted: speech = "不可用"
-        default: speech = "尚未请求"
+        case .authorized: speech = "������"
+        case .denied, .restricted: speech = "������"
+        default: speech = "��δ����"
         }
     }
 }
@@ -324,17 +321,17 @@ struct ContactsView: View {
         List {
             if store.contactPermission == .limited || store.contactPermission == .denied || store.contactPermission == .restricted {
                 Section {
-                    if store.contactPermission == .limited { Button("添加可访问的联系人") { manageAccess = true } }
-                    Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+                    if store.contactPermission == .limited { Button("���ӿɷ��ʵ���ϵ��") { manageAccess = true } }
+                    Button("��ͨѶ¼Ȩ������") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
                 }
             }
-            if store.loadingContacts { ProgressView("正在读取通讯录…") }
+            if store.loadingContacts { ProgressView("���ڶ�ȡͨѶ¼��") }
             if let message = store.contactMessage { Text(message).font(.footnote).foregroundStyle(p.subtle) }
             if store.contacts.isEmpty && !store.loadingContacts {
-                EmptyCloudView(title: "通讯录", message: "允许访问后，可在本机匹配来电姓名并选择号码", symbol: "person.crop.rectangle.stack")
-                Button("读取通讯录") { Task { await store.loadContacts() } }
+                EmptyCloudView(title: "ͨѶ¼", message: "�������ʺ󣬿��ڱ���ƥ������������ѡ�����", symbol: "person.crop.rectangle.stack")
+                Button("��ȡͨѶ¼") { Task { await store.loadContacts() } }
             } else if matches.isEmpty {
-                ContentUnavailableView("没有匹配的联系人", systemImage: "magnifyingglass", description: Text("试试其他姓名或号码"))
+                ContentUnavailableView("û��ƥ�����ϵ��", systemImage: "magnifyingglass", description: Text("�����������������"))
             }
             ForEach(groups, id: \.key) { group in
                 Section(group.key) {
@@ -349,9 +346,9 @@ struct ContactsView: View {
                     }
                 }.nativeSectionIndex(group.key)
             }
-            if !matches.isEmpty { Text("\(store.contacts.count) 位联系人").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity) }
+            if !matches.isEmpty { Text("\(store.contacts.count) λ��ϵ��").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity) }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
-            .navigationTitle("联系人").searchable(text: $query, prompt: "搜索姓名或号码")
+            .navigationTitle("��ϵ��").searchable(text: $query, prompt: "�������������")
             .navigationDestination(item: $selectedContact) { ContactDetailView(store: store, contact: $0) }
             .task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }
             .refreshable { await store.loadContacts() }
@@ -392,14 +389,14 @@ struct ContactDetailView: View {
                     NativeContactHeader(name: resolved.name, number: resolved.numbers.count == 1 ? resolved.numbers[0] : "")
                         .onScrollVisibilityChange(threshold: 0.2) { headerVisible = $0 }
                     HStack(spacing: 28) {
-                        NativeContactAction(title: "信息", symbol: "message.fill") { choose(.message) }
-                        NativeContactAction(title: "呼叫", symbol: "phone.fill") { choose(.phone) }
+                        NativeContactAction(title: "��Ϣ", symbol: "message.fill") { choose(.message) }
+                        NativeContactAction(title: "����", symbol: "phone.fill") { choose(.phone) }
                     }.frame(maxWidth: .infinity).nativeCallGroup().disabled(resolved.numbers.isEmpty)
                 }.padding(.bottom, 4)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
             Section {
-                Picker("联系人内容", selection: $detailTab) { Text("详细信息").tag(0); Text("语音留言").tag(1) }.pickerStyle(.segmented)
+                Picker("��ϵ������", selection: $detailTab) { Text("��ϸ��Ϣ").tag(0); Text("��������").tag(1) }.pickerStyle(.segmented)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             if detailTab == 1 {
                 Section { VoicemailContactRows(store: store, numbers: resolved.numbers) }
@@ -408,34 +405,34 @@ struct ContactDetailView: View {
                 ForEach(resolved.numbers, id: \.self) { number in
                     NativePhoneNumberRow(number: number) { perform(.phone, number: number) }
                 }
-                if resolved.numbers.isEmpty { Text("此联系人没有电话号码").foregroundStyle(p.subtle) }
+                if resolved.numbers.isEmpty { Text("����ϵ��û�е绰����").foregroundStyle(p.subtle) }
             }.listRowBackground(p.card)
             Section {
                 NavigationLink {
                     ContactCallHistoryView(store: store, name: resolved.name, numbers: resolved.numbers)
-                } label: { Text("通话记录") }
+                } label: { Text("ͨ����¼") }
                     .accessibilityIdentifier("contact.history")
-            } footer: { Text("轻点号码，在拨号键盘确认后使用 VOXORA 拨打") }
+            } footer: { Text("�����룬�ڲ��ż���ȷ�Ϻ�ʹ�� VOXORA ����") }
                 .listRowBackground(p.card)
             NativeContactManagementSection(actions: contactActions, name: resolved.name, numbers: resolved.numbers, contactID: resolved.id)
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
             .modifier(NativeContactPresentation(actions: contactActions, store: store))
             .navigationTitle(headerVisible ? "" : resolved.name).navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("选择号码", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
+            .confirmationDialog("ѡ�����", isPresented: Binding(get: { choosingAction != nil }, set: { if !$0 { choosingAction = nil } })) {
                 let selectedAction = choosingAction
                 ForEach(resolved.numbers, id: \.self) { number in
                     Button(number) { if let action = selectedAction { choosingAction = nil; perform(action, number: number) } }
                 }
-                Button("取消", role: .cancel) { choosingAction = nil }
+                Button("ȡ��", role: .cancel) { choosingAction = nil }
             }
-            .alert("请确认电话号码", isPresented: $invalidNumber) {
-                Button("好", role: .cancel) {}
-            } message: { Text("此号码包含暂不支持的暂停、分机或字符。请在拨号键盘手动确认号码，避免拨打到其他号码。") }
+            .alert("��ȷ�ϵ绰����", isPresented: $invalidNumber) {
+                Button("��", role: .cancel) {}
+            } message: { Text("�˺�������ݲ�֧�ֵ���ͣ���ֻ����ַ������ڲ��ż����ֶ�ȷ�Ϻ��룬���Ⲧ���������롣") }
             .sheet(item: $messageDraft) { draft in
                 NavigationStack {
                     ComposeSMSView(store: store, initialPeer: draft.peer)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { messageDraft = nil } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("ȡ��") { messageDraft = nil } } }
                 }
             }
     }

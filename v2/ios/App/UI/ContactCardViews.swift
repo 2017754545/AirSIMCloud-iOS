@@ -65,12 +65,12 @@ struct NativePhoneNumberRow: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("电话").font(.subheadline).foregroundStyle(p.text)
+                Text("�绰").font(.subheadline).foregroundStyle(p.text)
                 Text(number).font(.body).foregroundStyle(p.tint)
                 PhoneLocationLabel(number: number)
             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 2)
         }.contextMenu {
-            Button("复制号码", systemImage: "doc.on.doc") { UIPasteboard.general.string = number }
+            Button("���ƺ���", systemImage: "doc.on.doc") { UIPasteboard.general.string = number }
         }
     }
 }
@@ -80,7 +80,7 @@ struct PhoneLocationLabel: View {
     var font: Font = .caption
     @Environment(\.palette) private var p
     var body: some View {
-        if let label = PhoneLocationDirectory.label(number) {
+        if let label = PhoneLocationDirectory.label(number.replacingOccurrences(of: "*", with: "0")) {
             Text(label).font(font).foregroundStyle(p.subtle)
                 .accessibilityIdentifier("phone.location")
         }
@@ -101,7 +101,7 @@ struct ContactCallHistoryView: View {
     var body: some View {
         List {
             if calls.isEmpty {
-                ContentUnavailableView("还没有通话记录", systemImage: "phone", description: Text("与\(name)的 VOXORA 通话会显示在这里"))
+                ContentUnavailableView("��û��ͨ����¼", systemImage: "phone", description: Text("��\(name)�� VOXORA ͨ������ʾ������"))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(calls) { call in
@@ -109,7 +109,7 @@ struct ContactCallHistoryView: View {
             }.listRowBackground(p.card)
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
             .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { VStack(spacing: 2) { Text(name).font(.headline); Text("通话记录").font(.subheadline).foregroundStyle(.secondary) } } }
+            .toolbar { ToolbarItem(placement: .principal) { VStack(spacing: 2) { Text(name).font(.headline); Text("ͨ����¼").font(.subheadline).foregroundStyle(.secondary) } } }
     }
 }
 
@@ -117,10 +117,10 @@ struct NativeCallHistoryRow: View {
     let call: CallDTO
     @Environment(\.palette) private var p
     private var status: String {
-        if call.isVoicemail { return "语音留言" }
-        if call.terminalReason == "missed" { return "未接来电" }
-        if call.activeAt != nil { return "已接通" }
-        return call.state == "ended" ? "未接通" : "通话进行中"
+        if call.isVoicemail { return "��������" }
+        if call.terminalReason == "missed" { return "δ������" }
+        if call.activeAt != nil { return "�ѽ�ͨ" }
+        return call.state == "ended" ? "δ��ͨ" : "ͨ��������"
     }
     private var duration: String? {
         guard let active = call.activeAt, let end = call.endedAt,
@@ -130,7 +130,7 @@ struct NativeCallHistoryRow: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(call.direction == "incoming" ? "来电" : call.direction == "outgoing" ? "去电" : "通话").foregroundStyle(p.text)
+                Text(call.direction == "incoming" ? "����" : call.direction == "outgoing" ? "ȥ��" : "ͨ��").foregroundStyle(p.text)
                 Text(duration ?? status).font(.subheadline).foregroundStyle(call.terminalReason == "missed" ? p.negative : p.subtle)
             }
             Spacer(minLength: 12)
