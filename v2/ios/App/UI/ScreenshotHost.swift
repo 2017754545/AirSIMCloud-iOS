@@ -22,12 +22,20 @@ struct ScreenshotHost: View {
             LocalContact(id: "contact-li", name: "��ͬѧ", numbers: ["139****0000"]),
             LocalContact(id: "contact-ai", name: "������ϵ", numbers: ["137****0000"])]
         let now = Date().timeIntervalSince1970 * 1000
-        store.calls = (0..<8).map { index in
-            CallDTO(gatewayId: "xiaomi", callId: "demo-call-\(index)", generation: 1,
-                actualLineId: "sim-1", state: "ended", peer: index.isMultiple(of: 2) ? "138****0000" : "139****0000",
-                startedAt: now - Double(index * 3600000 + 180000), activeAt: now - Double(index * 3600000 + 170000),
-                endedAt: now - Double(index * 3600000 + 30000), terminalReason: index == 3 ? "missed" : nil)
+        var demoCalls: [CallDTO] = []
+        for index in 0..<4 {
+            let offset: Double = Double(index) * 3600000.0
+            let started: Double = now - offset - 180000.0
+            let active: Double = started + 10000.0
+            let ended: Double = started + 150000.0
+            let peer: String = index.isMultiple(of: 2) ? "138****0000" : "139****0000"
+            let reason: String? = index == 3 ? "missed" : nil
+            let call = CallDTO(gatewayId: "xiaomi", callId: "demo-call-\(index)", generation: 1,
+                actualLineId: "sim-1", state: "ended", peer: peer, startedAt: started,
+                activeAt: active, endedAt: ended, terminalReason: reason)
+            demoCalls.append(call)
         }
+        store.calls = demoCalls
         store.messages = [
             SMSDTO(gatewayId: "xiaomi", deliveryId: "demo-sms-1", actualLineId: "sim-1", direction: "incoming", peer: "138****0000", body: "����Ļ��鰲��������ʮ�㣬�ص���ȷ�ϡ�", occurredAt: now - 180000),
             SMSDTO(gatewayId: "xiaomi", deliveryId: "demo-sms-2", actualLineId: "sim-1", direction: "outgoing", peer: "138****0000", body: "�յ��������������", occurredAt: now - 120000),
