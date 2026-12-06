@@ -2,7 +2,7 @@ import XCTest
 
 final class HistoryDeletionUITests: XCTestCase {
     @MainActor func testCallHistorySwipeDelete() {
-        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="home";app.launchArguments=["-cloud-v2-theme","light"];app.launch()
+        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="home";app.launchArguments=["-cloud-v2-theme","light"];app.activate()
         // Establish a fresh foreground accessibility session after simulator boot.
         XCUIDevice.shared.press(.home);app.activate()
         let row=app.cells.containing(.staticText,identifier:"张伟").firstMatch
