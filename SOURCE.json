@@ -1,5 +1,5 @@
 {
-  "source_revision": "f4c3d910c53ff55c3467d7961b3ee87da2a0f402",
+  "source_revision": "3781e28f2a65a238eaf0c7676bad5d40f98fdfc9",
   "build": "200150",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -67,7 +67,7 @@
     "v2/ios/Tests/AirSIMMediaTests/MediaCanonicalTests.swift": "d1f9944334d3dda6617a9fdc624f61af9e228c159d9e938e8eb897b508fcf298",
     "v2/ios/AppTests/IncomingEventTests.swift": "56f78c371d2de9ead52167101f143f66744392964acefa0323853e5b126f8143",
     "v2/ios/AppTests/RecordingFailureTests.swift": "259b6065f682dbc85dd1cdd1fce833ccc9e628f4db146c0e1ff00dc179ff6e87",
-    "ci/test-ios.sh": "52b28fe34decc88b3e6e0e7ba4fa1d85a615a0a231932f2e1a4e2fec49d9f5ed",
+    "ci/test-ios.sh": "f086e2f3493899a745cd7be4b17372f3d6d6fa1715efb07ff7277e3268ee0815",
     "v2/ios/App/UI/ContactCardViews.swift": "4d35a2e916ed3022e3e292f8421488598f6cc3fdb654fcb224b3dec4fcf071cd",
     "v2/ios/App/Platform/PhoneLocationDirectory.swift": "ebdbb96e3821cf730bdc4603efcd9216804e81e067e1e978697302c4e930d57e",
     "v2/ios/App/Resources/PhoneLocation.bin": "294ffa8e7131ebcd04cf1e6a6701ce5f537ef3127bbf7bb391facf3df3fe7a60",
@@ -76,7 +76,7 @@
     "v2/ios/tools/build-phone-location.py": "4719a47a0fa93d4a05860d1e2abfed1f9252d6ae8fd961792da4f60ed74f77c2",
     "v2/ios/App/Platform/PhoneContactLookup.swift": "4d7a8894a3e8e3491a14a41bcbba79b30f13944f33043785cd384ff6ef345f6f",
     "v2/ios/AppTests/CallKitPresentationTests.swift": "791efa408c60974d628c121fe6f649ce7a18d26c88394a55352dcadd18e2c60c",
-    ".github/workflows/ios-audit.yml": "19e8e9e4f7036bc25c75e2bb0645ca9ed81aef2f05d66cf5714dbe69cc0c3da5",
+    ".github/workflows/ios-audit.yml": "6cab0a902760038c7874376b87c737fee632260ccc26c366de194d080e48cf18",
     "v2/ios/App/Platform/SoftwareUpdate.swift": "b0b8196d8802c6505228c83a3056745ca1a080f08701a1cee732f26c49ed916f",
     "v2/ios/App/Platform/UpdateTrustKey.swift": "1b93c5725ff068d1d753f5b91f429ab7731bd40fe11169a98564794fbfa4d36b",
     "v2/ios/App/UI/SoftwareUpdateView.swift": "e040873b1b08c049b6941d6993d46bf161d084a35a3054fa9bbf682e1bdbdf81",

@@ -68,6 +68,7 @@ jobs:
             build/ThemeSmoke.xcresult
             build/Unit.xcresult
             build/screenshots
+            build/swipe-prewarm.png
             build/simulator-identity.json
             build/build-info.json
             build/tests-summary.json

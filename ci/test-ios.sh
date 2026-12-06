@@ -163,6 +163,21 @@ SAMPLE_PID=$!
 trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT
 set +e
 UNIT_RESULT=0
+TEST_ACTION=test
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history-swipe" ]; then
+  # Warm the app outside XCTest before attaching its first accessibility session.
+  # iOS 27's cold Xcode launch can time out before the test reaches its first query.
+  set -e
+  xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
+    -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
+    CODE_SIGN_IDENTITY=- build-for-testing 2>&1 | tee ios-prewarm-build.log
+  xcrun simctl install "$DEVICE_ID" build/ios-simulator/Build/Products/Debug-iphonesimulator/AirSIMCloudV2.app
+  SIMCTL_CHILD_AIRSIM_UI_CAPTURE=home xcrun simctl launch --terminate-running-process "$DEVICE_ID" com.starryxhs.airsim
+  sleep 5
+  xcrun simctl io "$DEVICE_ID" screenshot build/swipe-prewarm.png
+  TEST_ACTION=test-without-building
+  set +e
+fi
 if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ]; then
   xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
     -parallel-testing-enabled NO \
@@ -191,7 +206,7 @@ fi
 xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
   -parallel-testing-enabled NO \
   -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
-  -resultBundlePath build/ThemeSmoke.xcresult "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- test 2>&1 | tee ios-simulator.log
+  -resultBundlePath build/ThemeSmoke.xcresult "${TEST_SELECTION[@]}" CODE_SIGN_IDENTITY=- "$TEST_ACTION" 2>&1 | tee ios-simulator.log
 RESULT=${PIPESTATUS[0]}
 kill "$SAMPLE_PID" 2>/dev/null || true
 wait "$SAMPLE_PID" 2>/dev/null || true
