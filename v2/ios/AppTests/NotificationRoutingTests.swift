@@ -95,6 +95,7 @@ import Synchronization
     }
     func testVoicemailOpensExactGatewayMemoAndNeverAnotherMemo() async throws {
         let store = CloudStore(loadSession:false)
+        store.previewMode = true
         store.sessionCoordinator.usePreview(login())
         // Finish the login's disk load before installing the in-memory routing fixture.
         await store.voicemail.waitForSync()

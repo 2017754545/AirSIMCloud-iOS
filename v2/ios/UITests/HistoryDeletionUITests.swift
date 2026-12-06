@@ -26,7 +26,9 @@ final class HistoryDeletionUITests: XCTestCase {
             XCTAssertTrue(app.buttons["voicemail.transcribe"].exists)
             XCTAssertTrue(app.staticTexts["听写文本"].exists)
             let shot=XCTAttachment(screenshot:app.screenshot());shot.name="voicemail-transcription-\(theme)";shot.lifetime = .keepAlways;add(shot)
-            XCTAssertEqual(app.alerts.count,0);app.terminate()
+            XCTAssertEqual(app.alerts.count,0)
+            XCUIDevice.shared.press(.home)
+            app.terminate()
         }
     }
 }

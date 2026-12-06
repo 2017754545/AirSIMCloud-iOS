@@ -493,10 +493,12 @@ final class ThemeSmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "gateway-changing"
         app.launch()
-        XCTAssertTrue(app.staticTexts["在线"].waitForExistence(timeout: 10))
+        let online = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@ AND (value == %@ OR label CONTAINS %@)","云端状态","在线","在线")).firstMatch
+        let offline = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@ AND (value == %@ OR label CONTAINS %@)","云端状态","离线","离线")).firstMatch
+        XCTAssertTrue(online.waitForExistence(timeout: 10))
         app.buttons["模拟离线"].tap()
-        XCTAssertTrue(app.staticTexts["离线"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["在线"].exists)
+        XCTAssertTrue(offline.waitForExistence(timeout: 5))
+        XCTAssertFalse(online.exists)
         app.buttons["模拟移除"].tap()
         XCTAssertTrue(app.staticTexts["网关已不可用"].waitForExistence(timeout: 5))
     }
