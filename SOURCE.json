@@ -1,5 +1,5 @@
 {
-  "source_revision": "3e4b58fa4da1430e4a74d3ed7c58a4850edd8024",
+  "source_revision": "fb8532a275b5ec2b74336c5e199e818200315355",
   "build": "200150",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -101,7 +101,7 @@
     "ci/merge-ios-test-summaries.py": "c246c451cfba3aa15cfa404fce6fe8f4830f852c34747956738d166a9957a84a",
     "v2/ios/App/Platform/HistoryDeletion.swift": "4d5683e5a9d285ab29ac14c993d310826b2de6b6245ebba83b77430db6e29634",
     "v2/ios/App/UI/HistoryDeleteActions.swift": "64990c4650c2013b676b788c74f4807ace3c79d37699322aa320676954fb9e26",
-    "v2/ios/AppTests/HistoryDeletionTests.swift": "919c815a0208e465053dd8002895d0d82ecccf823d50a8fbd256bb90babfd0dc",
+    "v2/ios/AppTests/HistoryDeletionTests.swift": "c5fde02946cd3794ceaa52d486fedc2c3e9445d48fcab24f36309978be3fa620",
     "v2/ios/UITests/HistoryDeletionUITests.swift": "db991ebe9f9f315fd185987780665ba56e91627dc42d91f610d442ac57e14de9",
     "v2/ios/tools/prepare-install.py": "fec78d8552d12a116f98806a30c7f66c38a9fdb2dc436a0756d673d9a7fdb93b",
     "v2/ios/App/Platform/VoicemailTranscription.swift": "28646c9a7ad0581239110f896de950ee9bcdf265639575bd364fcb3294617d26"

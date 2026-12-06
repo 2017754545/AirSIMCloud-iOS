@@ -13,7 +13,7 @@ import Synchronization
         .init(gatewayId:"g",callId:id,generation:2,actualLineId:"sim1",state:state,peer:"10010",startedAt:1000)
     }
     private func store(_ run:String,handler:@escaping SessionStubProtocol.Handler) throws -> CloudStore {
-        SessionStubProtocol.install(run,handler)
+        SessionStubProtocol.install(run,handler:handler)
         let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[SessionStubProtocol.self];config.httpAdditionalHeaders=["x-airsim-unit-test":run]
         let session=CloudSessionCoordinator(persist:{_ in},erase:{})
         let store=CloudStore(loadSession:false,sessionCoordinator:session,configuration:config)
