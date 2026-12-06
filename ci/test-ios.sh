@@ -152,7 +152,7 @@ PY
 if [ "${AIRSIM_AUDIT_BASELINE:-0}" = "1" ]; then
   python3 ci/verify-ios-audit-baseline.py "$DEVICE_ID"
 fi
-if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "contacts" ]; then
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "contacts" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ]; then
   # Only the disposable simulator receives this grant. The app requests real
   # user authorization before presenting a system contact editor on an iPhone.
   xcrun simctl privacy "$DEVICE_ID" grant contacts com.starryxhs.airsim
@@ -162,7 +162,7 @@ SAMPLE_PID=$!
 trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT
 set +e
 UNIT_RESULT=0
-if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ]; then
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ]; then
   xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
     -parallel-testing-enabled NO \
     -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
@@ -201,7 +201,7 @@ if [ -d build/ThemeSmoke.xcresult ]; then
   xcrun xcresulttool export diagnostics --path build/ThemeSmoke.xcresult --output-path build/test-diagnostics || echo 'Native diagnostics remain in xcresult'
   xcrun xcresulttool get test-results summary --path build/ThemeSmoke.xcresult > build/tests-summary.json || true
 fi
-if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ]; then
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ]; then
   cp build/tests-summary.json build/ui-tests-summary.json
   python3 ci/merge-ios-test-summaries.py build/unit-tests-summary.json build/ui-tests-summary.json build/tests-summary.json
   if [ "$UNIT_RESULT" -ne 0 ]; then RESULT=$UNIT_RESULT; fi

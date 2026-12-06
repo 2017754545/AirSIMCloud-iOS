@@ -1,5 +1,5 @@
 {
-  "source_revision": "c667e698eabfe18925a20b50aeb4c81e2abf8d71",
+  "source_revision": "3e4b58fa4da1430e4a74d3ed7c58a4850edd8024",
   "build": "200150",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -67,7 +67,7 @@
     "v2/ios/Tests/AirSIMMediaTests/MediaCanonicalTests.swift": "d1f9944334d3dda6617a9fdc624f61af9e228c159d9e938e8eb897b508fcf298",
     "v2/ios/AppTests/IncomingEventTests.swift": "56f78c371d2de9ead52167101f143f66744392964acefa0323853e5b126f8143",
     "v2/ios/AppTests/RecordingFailureTests.swift": "259b6065f682dbc85dd1cdd1fce833ccc9e628f4db146c0e1ff00dc179ff6e87",
-    "ci/test-ios.sh": "6e7b5295c77f500c21aa1c9c28103d07776ad2913f385883e3bfa89a90d36efe",
+    "ci/test-ios.sh": "7cb6f0d1ceea77f34f13bdd55aa7af9dd11dae5d5f12321307920b3a021777a0",
     "v2/ios/App/UI/ContactCardViews.swift": "4d35a2e916ed3022e3e292f8421488598f6cc3fdb654fcb224b3dec4fcf071cd",
     "v2/ios/App/Platform/PhoneLocationDirectory.swift": "ebdbb96e3821cf730bdc4603efcd9216804e81e067e1e978697302c4e930d57e",
     "v2/ios/App/Resources/PhoneLocation.bin": "294ffa8e7131ebcd04cf1e6a6701ce5f537ef3127bbf7bb391facf3df3fe7a60",
