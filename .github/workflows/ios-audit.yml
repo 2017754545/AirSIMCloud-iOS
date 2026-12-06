@@ -1,6 +1,12 @@
 name: AirSIM iOS 27 audit
 on:
   workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: Native regression scope
+        type: choice
+        default: history
+        options: [history, history-swipe]
 permissions:
   contents: read
 concurrency:
@@ -14,8 +20,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
       AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
-      AIRSIM_VALIDATION_SCOPE: history
-      AIRSIM_AUDIT_BASELINE: '1'
+      AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
+      AIRSIM_AUDIT_BASELINE: ${{ inputs.validation_scope == 'history-swipe' && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -31,6 +37,7 @@ jobs:
       - name: Prepare simulator
         run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test domain and package policy
+        if: inputs.validation_scope != 'history-swipe'
         run: |
           set -euo pipefail
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
@@ -41,6 +48,7 @@ jobs:
           cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           cd v2/ios && xcodegen generate
       - name: Build iPhone Release
+        if: inputs.validation_scope != 'history-swipe'
         run: |
           set -euo pipefail
           xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 -configuration Release \
