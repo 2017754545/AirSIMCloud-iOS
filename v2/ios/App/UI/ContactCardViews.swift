@@ -106,9 +106,15 @@ struct ContactCallHistoryView: View {
             }
             ForEach(calls) { call in
                 NativeCallHistoryRow(call: call)
+                    .modifier(CallHistoryDeleteActions(store:store,call:call))
+                    .deleteDisabled(call.state != "ended" || store.deletingHistory)
+            }.onDelete { indices in
+                let selected=indices.compactMap { calls.indices.contains($0) ? calls[$0] : nil }
+                Task { await store.deleteHistory(calls:selected) }
             }.listRowBackground(p.card)
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
             .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.topBarTrailing) { EditButton() } }
             .toolbar { ToolbarItem(placement: .principal) { VStack(spacing: 2) { Text(name).font(.headline); Text("通话记录").font(.subheadline).foregroundStyle(.secondary) } } }
     }
 }

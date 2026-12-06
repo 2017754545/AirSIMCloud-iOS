@@ -72,6 +72,7 @@ extension CloudStore {
     }
     func openNotificationContent(_ event: CloudEventDTO, identity: String) async {
         guard !Task.isCancelled, credentials?.identity == identity else { return }
+        guard event.recordDeleted != true else { errorMessage="这条通知对应的记录已删除"; return }
         if event.event.hasPrefix("sms.") {
             var match = messages.first { $0.gatewayId == event.gatewayId && $0.deliveryId == event.payload.deliveryId && $0.actualLineId == event.payload.actualLineId }
             if match == nil && messages.contains(where: { $0.gatewayId == event.gatewayId && $0.deliveryId == event.payload.deliveryId }) {
@@ -98,6 +99,7 @@ extension CloudStore {
         } else if event.event == "voicemail.received" {
             callScreenHidden = presentedCall != nil || pendingDial != nil
             openVoicemailInbox = true; tab = 3
+            if !previewMode, let auth=credentials { voicemail.synchronize(auth:auth,gateways:gateways,newContent:true) }
             await voicemail.waitForSync()
             guard !Task.isCancelled, credentials?.identity == identity else { return }
             guard let memo = voicemail.messages.first(where: { $0.gatewayId == event.gatewayId && $0.item.id == event.payload.itemId }) else {

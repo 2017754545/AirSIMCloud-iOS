@@ -47,7 +47,7 @@ def main(source, report_path, revision, key_path, output):
     shutil.copyfile(source, destination / ipa_name)
     ipa_url, manifest_url, page_url = signed(ipa_name), signed("manifest.plist"), signed("index.html")
     manifest = {"items": [{"assets": [{"kind": "software-package", "url": ipa_url}], "metadata": {
-        "bundle-identifier": report["bundle_id"], "bundle-version": report["version"], "kind": "software", "title": "VOXORA"
+        "bundle-identifier": report["bundle_id"], "bundle-version": report["build"], "kind": "software", "title": "VOXORA"
     }}]}
     (destination / "manifest.plist").write_bytes(plistlib.dumps(manifest, sort_keys=False))
     expiry_text = datetime.fromtimestamp(expires, timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M（北京时间）")

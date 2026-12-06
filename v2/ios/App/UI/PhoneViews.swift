@@ -34,7 +34,11 @@ struct HomeView: View {
                         Text(Date(timeIntervalSince1970: call.startedAt / 1000), format: .dateTime.month().day())
                             .font(.subheadline).foregroundStyle(p.subtle)
                     }.padding(.vertical, 4)
-                }
+                }.modifier(CallHistoryDeleteActions(store: store, call: call))
+                    .deleteDisabled(call.state != "ended" || store.deletingHistory)
+            }.onDelete { indices in
+                let selected=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil }
+                Task { await store.deleteHistory(calls:selected) }
             }.listRowBackground(p.card)
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
             .navigationTitle("通话").accessibilityIdentifier("home.title")
@@ -44,6 +48,7 @@ struct HomeView: View {
                 CallDetailView(store: store, call: call).id(call.id)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton().accessibilityIdentifier("history.calls.edit") }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("通话筛选", selection: $filter) {
@@ -234,6 +239,7 @@ struct PhoneKeypad: View {
 }
 struct CallDetailView: View {
     @Bindable var store: CloudStore
+    @Environment(\.dismiss) private var dismiss
     @State private var contactActions = NativeContactActions()
     @State private var detailTab = 0
     @State private var headerVisible = true
@@ -283,6 +289,12 @@ struct CallDetailView: View {
                 .listRowBackground(p.card)
             NativeContactManagementSection(actions: contactActions, name: store.displayName(call.peer), numbers: [call.peer],
                 contactID: store.contacts.first { $0.numbers.contains { (PhoneLocationDirectory.mobile($0) ?? PhoneNumberText.dialable($0)) == (PhoneLocationDirectory.mobile(call.peer) ?? PhoneNumberText.dialable(call.peer)) } }?.id)
+            if call.state == "ended" {
+                Section {
+                    Button("删除通话记录",role:.destructive) { Task { if await store.deleteHistory(calls:[call]) { dismiss() } } }
+                        .disabled(store.deletingHistory).accessibilityIdentifier("history.call.delete")
+                }
+            }
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())
             .modifier(NativeContactPresentation(actions: contactActions, store: store))

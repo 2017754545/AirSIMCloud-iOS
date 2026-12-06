@@ -14,7 +14,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
       AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
-      AIRSIM_VALIDATION_SCOPE: call-feedback
+      AIRSIM_VALIDATION_SCOPE: history
       AIRSIM_AUDIT_BASELINE: '1'
       CM_COMMIT: ${{ github.sha }}
     steps:

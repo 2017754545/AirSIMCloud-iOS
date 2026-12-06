@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Synchronization
 @testable import AirSIMCloudV2
 
 @MainActor final class VoicemailTests: XCTestCase {
@@ -116,5 +117,63 @@ import CryptoKit
         XCTAssertFalse(VoicemailItem.uuid("../../outside")); XCTAssertFalse(VoicemailItem.uuid(item.id.uppercased()))
         var call = CallDTO(gatewayId: "gateway-test", callId: "test-call", generation: 1, actualLineId: "test-line", state: "incoming", peer: "10010", startedAt: 1, activeAt: nil, endedAt: nil, terminalReason: nil)
         XCTAssertFalse(call.isVoicemail); call.handling = "voicemail"; XCTAssertTrue(call.isVoicemail)
+    }
+    func testRepeatedBackgroundSnapshotsReuseInboxButManualRefreshAndNewMessagesBypassCooldown() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let run = UUID().uuidString; defer { SessionStubProtocol.remove(run) }
+        let requests = Mutex(0)
+        SessionStubProtocol.install(run) { request in
+            requests.withLock { $0 += 1 }
+            let json = try! JSONSerialization.jsonObject(with: SessionStubProtocol.body(request)) as! [String: Any]
+            let reply = json["method"] as? String == "settings.get" ? #"{"enabled":false,"ring_seconds":30}"# : #"{"items":[],"next":""}"#
+            return .init(status: 200, body: Data(reply.utf8))
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SessionStubProtocol.self]
+        configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let inbox = CloudVoicemail(api: CloudAPI(configuration: configuration), files: VoicemailFiles(root: root), now: { clock })
+        let auth = SessionCredentials(accessToken: "fixture", session: LoginSession(sessionId: "session", accountId: owner.accountId,
+            principalId: owner.principalId, deviceId: owner.deviceId, absoluteExpiresAt: 4_000_000_000_000))
+        var gateway = GatewayDTO(gatewayId: "gateway-test", kind: "u30air", online: true, capabilities: ["voicemail"], lines: [])
+        inbox.synchronize(auth: auth, gateways: [gateway]); await inbox.waitForSync()
+        XCTAssertEqual(requests.withLock { $0 }, 2)
+        for _ in 0..<5 { inbox.synchronize(auth: auth, gateways: [gateway]) }
+        XCTAssertFalse(inbox.syncing); XCTAssertEqual(requests.withLock { $0 }, 2)
+        inbox.synchronize(auth: auth, gateways: [gateway], force: true); await inbox.waitForSync()
+        XCTAssertEqual(requests.withLock { $0 }, 4)
+        inbox.synchronize(auth: auth, gateways: [gateway], newContent: true); await inbox.waitForSync()
+        XCTAssertEqual(requests.withLock { $0 }, 6)
+        clock.addTimeInterval(31)
+        inbox.synchronize(auth: auth, gateways: [gateway]); await inbox.waitForSync()
+        XCTAssertEqual(requests.withLock { $0 }, 8)
+        gateway.online = false
+        inbox.synchronize(auth: auth, gateways: [gateway]); await inbox.waitForSync()
+        XCTAssertNotNil(inbox.gatewayErrors[gateway.id])
+        gateway.online = true
+        inbox.synchronize(auth: auth, gateways: [gateway]); await inbox.waitForSync()
+        XCTAssertNil(inbox.gatewayErrors[gateway.id]); XCTAssertEqual(requests.withLock { $0 }, 10)
+    }
+    func testNewMessageDuringSyncQueuesOneFollowupAndWaitIncludesIt() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let run = UUID().uuidString; defer { SessionStubProtocol.remove(run) }
+        let requests = Mutex(0)
+        SessionStubProtocol.install(run) { request in
+            requests.withLock { $0 += 1 }
+            let json = try! JSONSerialization.jsonObject(with: SessionStubProtocol.body(request)) as! [String: Any]
+            let reply = json["method"] as? String == "settings.get" ? #"{"enabled":false,"ring_seconds":30}"# : #"{"items":[],"next":""}"#
+            return .init(status: 200, body: Data(reply.utf8))
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SessionStubProtocol.self]; configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        let inbox = CloudVoicemail(api: CloudAPI(configuration: configuration), files: VoicemailFiles(root: root))
+        let auth = SessionCredentials(accessToken: "fixture", session: LoginSession(sessionId: "session", accountId: owner.accountId,
+            principalId: owner.principalId, deviceId: owner.deviceId, absoluteExpiresAt: 4_000_000_000_000))
+        let gateway = GatewayDTO(gatewayId: "gateway-test", kind: "u30air", online: true, capabilities: ["voicemail"], lines: [])
+        inbox.synchronize(auth: auth, gateways: [gateway])
+        inbox.synchronize(auth: auth, gateways: [gateway], newContent: true)
+        inbox.synchronize(auth: auth, gateways: [gateway], newContent: true)
+        await inbox.waitForSync()
+        XCTAssertFalse(inbox.syncing); XCTAssertEqual(requests.withLock { $0 }, 4)
     }
 }

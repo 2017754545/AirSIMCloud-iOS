@@ -51,8 +51,9 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var lastSeenAt: Double? = nil
     var name: String {
         let value = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return value.isEmpty ? (kind == "u30air" ? "U30 Air" : "Android 网关") : value
+        return value.isEmpty ? "设备名称未上报" : value
     }
+    var deviceTypeName: String { kind == "u30air" ? "Linux 网关" : (kind == "android" ? "安卓网关" : "网关") }
 }
 struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: String { lineId }
@@ -109,6 +110,7 @@ struct SMSDTO: Decodable, Sendable, Identifiable, Hashable {
     var peer: String
     var body: String
     var occurredAt: Double
+    var receivedAt: Double? = nil
     var threadId: String { "\(gatewayId)/\(actualLineId)/\(peer)" }
 }
 struct GatewaysResponse: Decodable, Sendable { let gateways: [GatewayDTO] }
@@ -117,6 +119,7 @@ struct SMSResponse: Decodable, Sendable { let messages: [SMSDTO] }
 struct CloudEventsResponse: Decodable, Sendable { let events: [CloudEventDTO]; let nextAfter: Int }
 struct CloudEventResponse: Decodable, Sendable { let event: CloudEventDTO }
 struct CloudEventDTO: Decodable, Sendable {
+    var recordDeleted: Bool? = nil
     let eventId: String
     let gatewayId: String
     let event: String

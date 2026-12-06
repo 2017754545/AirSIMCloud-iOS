@@ -232,20 +232,35 @@ private extension Data {
     @ObservationIgnored private var identity: String?
     @ObservationIgnored private var owner: SessionOwner?
     @ObservationIgnored private var epoch = UUID()
-    init(api: CloudAPI, files: VoicemailFiles = VoicemailFiles()) { self.api = api; self.files = files }
+    @ObservationIgnored private var lastSync: Date?
+    @ObservationIgnored private var lastRoutes: [String] = []
+    @ObservationIgnored private var queuedSync: (SessionCredentials,[GatewayDTO])?
+    @ObservationIgnored private let now: () -> Date
+    init(api: CloudAPI, files: VoicemailFiles = VoicemailFiles(), now: @escaping () -> Date = Date.init) { self.api = api; self.files = files; self.now=now }
     func reset() {
         epoch = UUID(); task?.cancel(); task = nil; identity = nil; owner = nil; messages = []; policies = [:]; gatewayErrors = [:]; syncing = false
+        lastSync=nil;lastRoutes=[];queuedSync=nil
     }
-    func synchronize(auth: SessionCredentials, gateways: [GatewayDTO]) {
+    func synchronize(auth: SessionCredentials, gateways: [GatewayDTO], force: Bool = false, newContent: Bool = false) {
         if identity != auth.identity { reset(); identity = auth.identity; owner = auth.owner }
-        guard task == nil else { return }
+        let routes=gateways.filter { $0.capabilities.contains("voicemail") }.map { "\($0.id):\($0.online)" }.sorted()
+        guard task == nil else {
+            if force || newContent || routes != lastRoutes { queuedSync=(auth,gateways) }
+            return
+        }
+        guard force || newContent || routes != lastRoutes || lastSync.map({now().timeIntervalSince($0)>=30}) != false else { return }
+        lastSync=now();lastRoutes=routes
         syncing = true
         let epoch = self.epoch
         task = Task { [weak self] in
             guard let self else { return }
-            defer { if self.epoch == epoch { self.syncing = false; self.task = nil } }
+            defer { if self.epoch == epoch {
+                self.syncing = false; self.task = nil
+                if let next=self.queuedSync { self.queuedSync=nil;self.synchronize(auth:next.0,gateways:next.1,force:true) }
+            } }
             do {
-                let local = try await self.files.load(auth.owner); try self.check(auth); self.messages = local
+                let local = try await self.files.load(auth.owner); try self.check(auth)
+                if self.messages != local { self.messages=local }
                 let available = Set(gateways.map(\.id))
                 self.gatewayErrors = self.gatewayErrors.filter { available.contains($0.key) }
                 self.policies = self.policies.filter { available.contains($0.key) }
@@ -293,7 +308,10 @@ private extension Data {
             }
         }
     }
-    func waitForSync() async { await task?.value }
+    func waitForSync() async {
+        let waitingEpoch = epoch
+        while !Task.isCancelled, epoch == waitingEpoch, let current = task { await current.value }
+    }
     private func check(_ auth: SessionCredentials) throws {
         try Task.checkCancellation(); guard identity == auth.identity, owner == auth.owner else { throw VoicemailFailure.changed }
     }

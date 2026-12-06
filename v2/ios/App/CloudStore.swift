@@ -66,6 +66,8 @@ struct SystemCallRequest: Sendable {
     var gateways: [GatewayDTO] = []
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
+    var deletingHistory = false
+    @ObservationIgnored var historyRevision = 0
     var contacts: [LocalContact] = []
     private var resolvedContactNames: [String: String] = [:]
     @ObservationIgnored var callerNameLookup: @Sendable (String) async -> String? = PhoneContactLookup.name(for:)
@@ -187,7 +189,11 @@ struct SystemCallRequest: Sendable {
         await CloudEventChannel.run(api: api, auth: auth) { [weak self] events in
             guard let self, self.credentials?.identity == auth.identity,
                   await self.refresh(), self.credentials?.identity == auth.identity else { return false }
+            if events.contains(where: { $0.event == "voicemail.received" }) {
+                self.voicemail.synchronize(auth:auth,gateways:self.gateways,newContent:true)
+            }
             return events.allSatisfy { event in
+                if event.recordDeleted == true { return true }
                 if event.event.hasPrefix("call.") {
                     return self.calls.contains { $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId }
                 }
@@ -292,6 +298,7 @@ struct SystemCallRequest: Sendable {
         externalDial = queuedDial; choosingExternalLine = false
         cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
+        historyRevision += 1; deletingHistory = false
         resolvedContactNames = [:]
         selectedCallLine = nil; selectedSMSLine = nil; presentedCall = nil
         preferredCallLineID = nil; preferredSMSLineID = nil
@@ -310,12 +317,14 @@ struct SystemCallRequest: Sendable {
         return result
     }
     private func fetchSnapshot(auth: SessionCredentials) async -> Bool {
+        let revision = historyRevision
         do {
             async let directory = api.get(GatewaysResponse.self, path: "gateways", auth: auth)
             async let history = api.get(CallsResponse.self, path: "calls/recent", auth: auth)
             async let sms = api.get(SMSResponse.self, path: "sms/messages", auth: auth)
             let result = try await (directory, history, sms)
             guard credentials?.identity == auth.identity else { return false }
+            guard revision == historyRevision else { return false }
             gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
@@ -668,6 +677,10 @@ struct SystemCallRequest: Sendable {
               let batch = try await api.get(CloudEventsResponse.self, path: "events?limit=100&after=\(cursor)", auth: auth)
               guard credentials?.identity == auth.identity else { return nil }
               for event in batch.events {
+                if event.recordDeleted == true {
+                    _ = try await api.post(CloudAcknowledgement.self, path: "events/\(CloudAPI.component(event.eventId))/ack", body: [String:String](), auth: auth)
+                    continue
+                }
                 let matchingCall = calls.first {
                     $0.gatewayId == event.gatewayId && $0.callId == event.payload.callId
                         && $0.generation == event.payload.generation && $0.actualLineId == event.payload.actualLineId

@@ -14,7 +14,7 @@ struct VOXORABrandHeader: View {
 struct VOXORAIntroduction: View {
     private let paragraphs = [
         "VOXORA 是基于 AIRSIM 云通信平台打造的新一代智能通信应用。",
-        "通过整合云端服务、移动终端与实体 SIM 网关，将 iPhone、Android 设备及 U30 Air 网关连接为统一的通信生态系统。",
+        "通过整合云端服务、移动终端与实体 SIM 网关，将 iPhone、Android 设备及 Linux 网关连接为统一的通信生态系统。",
         "VOXORA 支持云端电话、短信收发、多设备管理、多 SIM 卡线路管理、原生通话体验及高级语音功能，让用户能够更加便捷地管理不同设备与通信线路。",
         "以云端技术为核心，以语音连接为基础，VOXORA 致力于打造更加灵活、安全、便捷的现代通信体验。"
     ]

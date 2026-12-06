@@ -136,7 +136,7 @@ struct GatewayDetailView: View {
                 Section {
                     NativeValueRow(title: "设备", value: gateway.name)
                     NativeValueRow(title: "云端状态", value: gateway.online ? "在线" : "离线")
-                    NativeValueRow(title: "设备类型", value: gateway.kind == "u30air" ? "U30 Air" : "Android 网关")
+                    NativeValueRow(title: "设备类型", value: gateway.deviceTypeName)
                     NativeValueRow(title: "最近上报", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报")
                 }
                 ForEach(gateway.lines) { line in

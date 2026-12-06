@@ -4,6 +4,8 @@ struct MessagesView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
     @State private var query = ""
+    @State private var deletingThreads: [SMSDTO] = []
+    @State private var confirmDelete = false
     private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var filtered: [SMSDTO] { store.searchMessages(searchTerm) }
     var body: some View {
@@ -31,11 +33,21 @@ struct MessagesView: View {
                     }.padding(.vertical, 6)
                 }.listRowBackground(p.card).listRowSeparator(.hidden, edges: .top)
                     .accessibilityValue(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
+                    .contextMenu {
+                        Button("删除会话", systemImage:"trash", role:.destructive) { deletingThreads=[message];confirmDelete=true }
+                            .disabled(store.deletingHistory)
+                    }.deleteDisabled(store.deletingHistory)
+            }.onDelete { indices in
+                deletingThreads=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil };confirmDelete=true
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
             .navigationTitle("信息").accessibilityIdentifier("messages.title")
             .modifier(MessageSearchToolbar(store: store, query: $query))
             .refreshable { await store.refresh() }
+            .confirmationDialog("删除所选短信会话？",isPresented:$confirmDelete,titleVisibility:.visible) {
+                Button("删除会话",role:.destructive) { let selected=deletingThreads;Task { await store.deleteHistory(threads:selected) } }
+                Button("取消",role:.cancel) { deletingThreads=[] }
+            } message: { Text("这些会话将从 VOXORA 中删除，网关上的原始短信不受影响。") }
             .navigationDestination(item: $store.openedMessage) { message in
                 MessageThreadView(store: store, message: message, initialMessageID: message.id).id(message.id)
             }
@@ -55,7 +67,10 @@ private struct MessageSearchToolbar: ViewModifier {
     }
     func body(content: Content) -> some View {
         content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名、号码或内容")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { compose } }
+            .toolbar {
+                ToolbarItem(placement:.topBarLeading) { EditButton().accessibilityIdentifier("history.messages.edit") }
+                ToolbarItem(placement: .topBarTrailing) { compose }
+            }
     }
 
 }
@@ -66,6 +81,8 @@ private struct ConversationScrollMetrics: Equatable {
 struct MessageThreadView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
+    @Environment(\.dismiss) private var dismiss
+    @State private var deletingMessage: SMSDTO?
     let message: SMSDTO
     let initialMessageID: String?
     @State private var positionedInitialMessage = false
@@ -80,8 +97,7 @@ struct MessageThreadView: View {
     private var navigationOverlap: CGFloat { if #available(iOS 26.0, *) { 54 } else { 44 } }
     @FocusState private var composerFocused: Bool
     private var threadMessages: [SMSDTO] {
-        var values = store.messages.filter { $0.threadId == message.threadId }
-        if !values.contains(where: { $0.id == message.id }) { values.append(message) }
+        let values = store.messages.filter { $0.threadId == message.threadId }
         return values.sorted { $0.occurredAt < $1.occurredAt }
     }
     var body: some View {
@@ -122,6 +138,7 @@ struct MessageThreadView: View {
                 if atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
                 else { hasNewMessages = true }
             }
+            .onChange(of: threadMessages.isEmpty) { _, empty in if empty { dismiss() } }
             .onChange(of: composerFocused) { _, focused in
                 if focused && atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
             }
@@ -173,6 +190,13 @@ struct MessageThreadView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .sheet(item: $expandedMessage) { message in MessageBodySheet(text: message.body) }
+            .confirmationDialog("删除这条短信？",isPresented:Binding(get:{deletingMessage != nil},set:{if !$0 {deletingMessage=nil}}),titleVisibility:.visible) {
+                Button("删除短信",role:.destructive) {
+                    guard let selected=deletingMessage else {return};deletingMessage=nil
+                    Task { await store.deleteHistory(messages:[selected]) }
+                }
+                Button("取消",role:.cancel) { deletingMessage=nil }
+            } message: { Text("将从 VOXORA 中删除这条短信，网关上的原始短信不受影响。") }
         }
     }
     private func messageBubble(_ item: SMSDTO) -> some View {
@@ -189,6 +213,7 @@ struct MessageThreadView: View {
                     }
                     Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.body }
                     Button("查看全文", systemImage: "arrow.up.left.and.arrow.down.right") { expandedMessage = item }
+                    Button("删除短信",systemImage:"trash",role:.destructive) { deletingMessage=item }.disabled(store.deletingHistory)
                 }
             if !outgoing { Spacer(minLength: 56) }
         }

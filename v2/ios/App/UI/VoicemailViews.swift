@@ -20,14 +20,16 @@ struct VoicemailInboxView: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    if store.voicemail.syncing { ProgressView("正在同步留言") }
                     Text(store.voicemail.status)
                 }
             }
         }.navigationTitle("语音信箱").navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("voicemail.inbox")
-            .task { if !store.previewMode { await store.refresh() } }
-            .refreshable { await store.refresh(); await store.voicemail.waitForSync() }
+            .refreshable {
+                await store.refresh()
+                if !store.previewMode, let auth=store.credentials { store.voicemail.synchronize(auth:auth,gateways:store.gateways,force:true) }
+                await store.voicemail.waitForSync()
+            }
             .navigationDestination(item: $store.openedVoicemail) { memo in
                 VoicemailDetailView(store: store, memo: memo).id(memo.id)
             }

@@ -9,7 +9,10 @@ final class CloudContractTests: XCTestCase {
         XCTAssertEqual(gateway.name, "我的小米")
         XCTAssertEqual(gateway.lastSeenAt, 1234)
         let older = Data(#"{"gateway_id":"g","kind":"u30air","online":true,"capabilities":[],"lines":[]}"#.utf8)
-        XCTAssertEqual(try decoder.decode(GatewayDTO.self, from: older).name, "U30 Air")
+        let linux=try decoder.decode(GatewayDTO.self, from: older)
+        XCTAssertEqual(linux.name, "设备名称未上报")
+        XCTAssertEqual(linux.deviceTypeName, "Linux 网关")
+        XCTAssertEqual(gateway.deviceTypeName, "安卓网关")
         for (raw, expected) in [("CMCC", "中国移动"), ("China Unicom", "中国联通"), ("CTCC", "中国电信"), ("46015", "中国广电"), ("境外运营商", "境外运营商")] {
             XCTAssertEqual(CarrierNames.chinese(raw), expected)
         }
