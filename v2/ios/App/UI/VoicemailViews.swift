@@ -117,6 +117,8 @@ struct VoicemailDetailView: View {
     @Bindable var store: CloudStore
     let memo: LocalVoicemail
     @State private var playback = VoicemailPlayback()
+    @State private var transcription = VoicemailTranscription()
+    @State private var contactActions = NativeContactActions()
     @State private var url: URL?
     @State private var error: String?
     @State private var deleting = false
@@ -124,48 +126,86 @@ struct VoicemailDetailView: View {
     private var current: LocalVoicemail { store.voicemail.messages.first { $0.id == memo.id } ?? memo }
     private var callActive: Bool { store.calls.contains { $0.state != "ended" && !$0.isVoicemail } || store.pendingDial != nil }
     var body: some View {
-        Form {
-            Section {
-                Text(store.displayName(memo.item.peer)).font(.title2).fontWeight(.semibold)
-                Text(memo.item.peer).textSelection(.enabled)
-                PhoneLocationLabel(number: memo.item.peer)
-                VoicemailRow(memo: current, name: nil)
-            }
-            Section {
+        ScrollView {
+          VStack(spacing: 34) {
+            VStack(spacing: 12) {
+                NativeContactAvatar(size: 64)
+                Text(store.displayName(memo.item.peer)).font(.title2.weight(.semibold)).multilineTextAlignment(.center).textSelection(.enabled)
+                if store.displayName(memo.item.peer) != memo.item.peer { Text(memo.item.peer).foregroundStyle(.secondary).textSelection(.enabled) }
+                PhoneLocationLabel(number: memo.item.peer, font: .subheadline)
+                Text(Date(timeIntervalSince1970:memo.item.createdAt/1000),format:.dateTime.year().month().day().hour().minute())
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }.frame(maxWidth:.infinity).padding(.top,16)
+            VStack {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    VStack(spacing: 20) {
-                        Slider(value: Binding(get: { playback.position }, set: { playback.seek($0) }), in: 0...max(1, playback.duration))
+                    VStack(spacing: 28) {
+                      HStack {
+                        Text(Duration.seconds(playback.position).formatted(.time(pattern:.minuteSecond))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        Slider(value: Binding(get: { playback.position }, set: { playback.seek($0) }), in: 0...max(1, memo.item.duration))
                             .accessibilityLabel("留言播放进度")
-                        HStack {
-                            Text(Duration.seconds(playback.position).formatted(.time(pattern: .minuteSecond))).monospacedDigit()
+                        Text("−"+Duration.seconds(max(0,memo.item.duration-playback.position)).formatted(.time(pattern:.minuteSecond)))
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                      }
+                      HStack {
+                            if let url { ShareLink(item:url) { Image(systemName:"square.and.arrow.up") }.accessibilityLabel("共享语音留言") }
+                            else { Image(systemName:"square.and.arrow.up").foregroundStyle(.tertiary) }
+                            Spacer(minLength:12)
+                            Button { playback.seek(0) } label: { Image(systemName:"backward.end.fill") }.accessibilityLabel("从头播放")
                             Spacer()
                             Button(playback.playing ? "暂停" : "播放", systemImage: playback.playing ? "pause.fill" : "play.fill") {
                                 guard let url else { return }; do { try playback.toggle(url) } catch { self.error = error.localizedDescription }
-                            }.disabled(url == nil || callActive)
+                            }.labelStyle(.iconOnly).font(.system(size:34)).disabled(url == nil || callActive)
                             Spacer()
-                            Text(Duration.seconds(memo.item.duration).formatted(.time(pattern: .minuteSecond))).monospacedDigit()
-                        }
+                            Button("删除留言",systemImage:"trash",role:.destructive) { deleting=true }
+                                .labelStyle(.iconOnly).disabled(!current.acknowledged)
+                      }.font(.title2).buttonStyle(.plain).foregroundStyle(.primary)
                     }.padding(.vertical, 10)
                 }
-            } footer: { if callActive { Text("请结束当前通话后播放留言") } }
-            if let url {
-                Section { ShareLink(item: url) { Label("共享语音留言", systemImage: "square.and.arrow.up") } }
             }
-            Section {
-                Button("删除此 iPhone 上的留言", role: .destructive) { deleting = true }.disabled(!current.acknowledged)
-            } footer: { Text(current.acknowledged ? "留言已保存到此 iPhone，网关原件已删除" : "留言已保存在此 iPhone，正在等待网关确认；确认后可以删除本机副本") }
-            if let error { Section { Text(error).foregroundStyle(.secondary) } }
+            if callActive { Text("请结束当前通话后播放或听写留言").font(.footnote).foregroundStyle(.secondary) }
+            Button { contactActions.create(numbers:[memo.item.peer]) } label: { Label("添加联系人",systemImage:"person.crop.circle.badge.plus").frame(maxWidth:.infinity) }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+            VStack(alignment:.leading,spacing:16) {
+                HStack {
+                    Text(transcription.transcript?.lowConfidence == true ? "听写文本（低置信度）" : "听写文本").foregroundStyle(.secondary)
+                    Spacer()
+                    if let value=transcription.transcript {
+                        Button("拷贝文本",systemImage:"doc.on.doc") { UIPasteboard.general.string=value.text }.labelStyle(.iconOnly)
+                            .accessibilityIdentifier("voicemail.transcript.copy")
+                    }
+                }
+                if let value=transcription.transcript { Text(value.text).font(.body).textSelection(.enabled).accessibilityIdentifier("voicemail.transcript.text") }
+                Picker("留言语言",selection:$transcription.locale) { Text("中文（普通话）").tag("zh-CN");Text("英语").tag("en-US") }
+                    .disabled(transcription.working).pickerStyle(.menu)
+                if transcription.working { HStack { ProgressView();Text("正在转换为文字…") }.font(.subheadline) }
+                else {
+                    Button(transcription.transcript == nil ? "语音转文字" : "重新听写",systemImage:"text.bubble") {
+                        guard let auth=store.credentials else { return };playback.stop()
+                        transcription.start(current,files:store.voicemail.files,owner:auth.owner)
+                    }.disabled(url == nil || callActive).accessibilityIdentifier("voicemail.transcribe")
+                }
+                if let error=transcription.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+                Text("在此 iPhone 上识别并保存，音频不会上传用于听写。识别文字可能不准确，请以原音为准。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+            Text(current.acknowledged ? "留言已保存到此 iPhone，网关原件已删除" : "留言已保存在此 iPhone，正在等待网关确认；确认后可以删除本机副本")
+                .font(.footnote).foregroundStyle(.secondary)
+            if let error { Text(error).foregroundStyle(.secondary) }
+          }.padding(.horizontal,24).padding(.bottom,28).frame(maxWidth:640).frame(maxWidth:.infinity)
         }.navigationTitle("语音留言").navigationBarTitleDisplayMode(.inline)
+            .background(Color(uiColor:.systemBackground))
+            .modifier(NativeContactPresentation(actions:contactActions,store:store))
             .task {
                 guard !store.previewMode, let auth = store.credentials else { return }
                 do { url = try await store.voicemail.files.audio(memo, owner: auth.owner) }
                 catch { self.error = error.localizedDescription }
+                await transcription.load(memo,files:store.voicemail.files,owner:auth.owner)
             }
-            .onDisappear { playback.stop(deactivate: !callActive) }
-            .onChange(of: callActive) { _, active in if active { playback.stop(deactivate: false) } }
+            .onDisappear { playback.stop(deactivate: !callActive);transcription.cancel() }
+            .onChange(of: callActive) { _, active in if active { playback.stop(deactivate: false);transcription.cancel() } }
             .confirmationDialog("删除此留言？", isPresented: $deleting, titleVisibility: .visible) {
                 Button("删除留言", role: .destructive) {
-                    guard let auth = store.credentials else { return }; playback.stop()
+                    guard let auth = store.credentials else { return }; playback.stop();transcription.cancel()
                     Task { do { try await store.voicemail.delete(current, auth: auth); dismiss() } catch { self.error = error.localizedDescription } }
                 }
             }

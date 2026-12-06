@@ -5,16 +5,16 @@ import Synchronization
 
 @MainActor final class VoicemailTests: XCTestCase {
     private let owner = SessionOwner(accountId: "account-test", principalId: "person-test", deviceId: "iphone-test")
-    private func fixture() -> (VoicemailItem, Data) {
+    private func fixture(seconds: Int = 2) -> (VoicemailItem, Data) {
         func le(_ n: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: n >> ($0 * 8)) } }
-        let pcm = Data((0..<32000).map { UInt8(truncatingIfNeeded: $0) })
+        let pcm = Data((0..<(16000*seconds)).map { UInt8(truncatingIfNeeded: $0) })
         var wav = Data("RIFF".utf8); wav.append(contentsOf: le(UInt32(36 + pcm.count))); wav.append(Data("WAVEfmt ".utf8))
         wav.append(contentsOf: le(16)); wav.append(contentsOf: [1,0,1,0]); wav.append(contentsOf: le(8000))
         wav.append(contentsOf: le(16000)); wav.append(contentsOf: [2,0,16,0]); wav.append(Data("data".utf8))
         wav.append(contentsOf: le(UInt32(pcm.count))); wav.append(pcm)
         let item = VoicemailItem(id: UUID().uuidString.lowercased(), callId: "test-call", actualLineId: "test-line", peer: "10010",
             sha256: SHA256.hash(data: wav).map { String(format: "%02x", $0) }.joined(), generation: 1,
-            createdAt: 1_800_000_000_000, duration: 2, bytes: wav.count, partial: false)
+            createdAt: 1_800_000_000_000, duration: Double(seconds), bytes: wav.count, partial: false)
         return (item, wav)
     }
     private func folder() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
@@ -175,5 +175,64 @@ import Synchronization
         inbox.synchronize(auth: auth, gateways: [gateway], newContent: true)
         await inbox.waitForSync()
         XCTAssertFalse(inbox.syncing); XCTAssertEqual(requests.withLock { $0 }, 4)
+    }
+    func testLongVoicemailSpeechChunksKeepEverySampleAndStayBelowOneMinute() throws {
+        let (_,wav) = fixture(seconds:120), chunks = try VoicemailSpeechAudio.chunks(wav)
+        XCTAssertEqual(chunks.count,3)
+        XCTAssertTrue(chunks.allSatisfy { $0.count <= 45*16000+44 })
+        var recovered = Data()
+        for chunk in chunks {
+            let size = chunk[40..<44].enumerated().reduce(0) { $0 | Int($1.element) << ($1.offset*8) }
+            XCTAssertEqual(size,chunk.count-44); recovered.append(chunk.dropFirst(44))
+        }
+        XCTAssertEqual(recovered,Data(wav.dropFirst(44)))
+        XCTAssertThrowsError(try VoicemailSpeechAudio.chunks(Data([1,2,3])))
+    }
+    func testTranscriptIsBoundToAudioAndOwnerAndDeletedWithMessage() async throws {
+        let root=folder();defer { try? FileManager.default.removeItem(at:root) }
+        let files=VoicemailFiles(root:root),(item,wav)=fixture(),memo=try await commit(files,item:item,wav:wav)
+        let value=VoicemailTranscript(audioSHA256:item.sha256,locale:"zh-CN",text:"请明天下午回电。",lowConfidence:false)
+        try await files.saveTranscript(value,memo:memo,owner:owner)
+        let cached=try await files.transcript(memo,owner:owner);XCTAssertEqual(cached,value)
+        let other=SessionOwner(accountId:"other",principalId:owner.principalId,deviceId:owner.deviceId)
+        let unavailable=try await files.transcript(memo,owner:other);XCTAssertNil(unavailable)
+        let wrong=VoicemailTranscript(audioSHA256:String(repeating:"0",count:64),locale:"zh-CN",text:"wrong",lowConfidence:false)
+        do { try await files.saveTranscript(wrong,memo:memo,owner:owner);XCTFail("Wrong audio accepted") } catch {}
+        try await files.acknowledged(memo,owner:owner)
+        var acknowledged=memo;acknowledged.acknowledged=true
+        try await files.delete(acknowledged,owner:owner)
+        let deleted=try await files.transcript(memo,owner:owner);XCTAssertNil(deleted)
+        XCTAssertFalse(try FileManager.default.subpathsOfDirectory(atPath:root.path).contains { $0.hasSuffix(".transcript") })
+        do { try await files.saveTranscript(value,memo:memo,owner:owner);XCTFail("Deleted message resurrected") } catch {}
+    }
+    func testSpeechCompletionCachesTextAndFailureRetainsPreviousTranscript() async throws {
+        let root=folder();defer { try? FileManager.default.removeItem(at:root) }
+        let files=VoicemailFiles(root:root),(item,wav)=fixture(),memo=try await commit(files,item:item,wav:wav)
+        let speech=VoicemailTranscription { url,locale in
+            XCTAssertTrue(FileManager.default.fileExists(atPath:url.path));XCTAssertEqual(locale,"zh-CN")
+            return .init(text:"请回电话。",lowConfidence:false)
+        }
+        speech.start(memo,files:files,owner:owner);await speech.wait()
+        XCTAssertFalse(speech.working);XCTAssertNil(speech.error);XCTAssertEqual(speech.transcript?.text,"请回电话。")
+        let failed=VoicemailTranscription { _,_ in throw VoicemailSpeechFailure.unavailable }
+        await failed.load(memo,files:files,owner:owner)
+        failed.start(memo,files:files,owner:owner);await failed.wait()
+        XCTAssertEqual(failed.transcript?.text,"请回电话。");XCTAssertNotNil(failed.error)
+        XCTAssertFalse(try FileManager.default.subpathsOfDirectory(atPath:root.path).contains { $0.hasPrefix("speech-") || $0.contains("/speech-") })
+        let restored=VoicemailTranscription();await restored.load(memo,files:files,owner:owner)
+        XCTAssertEqual(restored.transcript?.text,"请回电话。");XCTAssertFalse(restored.working)
+    }
+    func testCancelledSpeechDoesNotSaveTextAndRemovesTemporaryAudio() async throws {
+        let root=folder();defer { try? FileManager.default.removeItem(at:root) }
+        let files=VoicemailFiles(root:root),(item,wav)=fixture(),memo=try await commit(files,item:item,wav:wav)
+        let started=XCTestExpectation(description:"recognition started")
+        let speech=VoicemailTranscription { _,_ in
+            started.fulfill();try await Task.sleep(for:.seconds(60));return .init(text:"cancelled",lowConfidence:false)
+        }
+        speech.start(memo,files:files,owner:owner)
+        await fulfillment(of:[started],timeout:5);speech.cancel();await speech.wait()
+        let cached=try await files.transcript(memo,owner:owner);XCTAssertNil(cached)
+        XCTAssertFalse(speech.working);XCTAssertNil(speech.error)
+        XCTAssertFalse(try FileManager.default.subpathsOfDirectory(atPath:root.path).contains { $0.hasPrefix("speech-") || $0.contains("/speech-") })
     }
 }

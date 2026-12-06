@@ -196,12 +196,50 @@ actor VoicemailFiles {
         let url = try directory(owner).appendingPathComponent(stem(memo) + ".wav")
         guard try validAudio(url, item: memo.item) else { throw VoicemailFailure.invalid }; return url
     }
+    func transcript(_ memo: LocalVoicemail, owner: SessionOwner) throws -> VoicemailTranscript? {
+        let directory = try directory(owner)
+        guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(stem(memo)+".json").path) else { return nil }
+        let url = directory.appendingPathComponent(stem(memo)+".transcript")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let attributes = try url.resourceValues(forKeys: [.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+        guard attributes.isRegularFile == true, attributes.isSymbolicLink != true, let size = attributes.fileSize, size <= 66000 else { throw VoicemailFailure.invalid }
+        let value = try JSONDecoder().decode(VoicemailTranscript.self,from: Data(contentsOf:url))
+        guard value.valid, value.audioSHA256 == memo.item.sha256 else { throw VoicemailFailure.invalid }; return value
+    }
+    func saveTranscript(_ value: VoicemailTranscript, memo: LocalVoicemail, owner: SessionOwner) throws {
+        try Task.checkCancellation()
+        let directory = try directory(owner)
+        guard value.valid, value.audioSHA256 == memo.item.sha256,
+              FileManager.default.fileExists(atPath: directory.appendingPathComponent(stem(memo)+".json").path) else { throw VoicemailFailure.invalid }
+        _ = try audio(memo,owner:owner)
+        try atomic(JSONEncoder().encode(value),to:directory.appendingPathComponent(stem(memo)+".transcript"))
+    }
+    func speechChunks(_ memo: LocalVoicemail, owner: SessionOwner) throws -> [URL] {
+        try Task.checkCancellation()
+        let audio = try audio(memo,owner:owner), chunks = try VoicemailSpeechAudio.chunks(Data(contentsOf:audio))
+        let directory = try directory(owner).appendingPathComponent("speech-"+UUID().uuidString,isDirectory:true)
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false,
+            attributes:[.protectionKey:FileProtectionType.completeUntilFirstUserAuthentication,.posixPermissions:0o700])
+        do {
+            return try chunks.enumerated().map { index,data in
+                try Task.checkCancellation()
+                let url = directory.appendingPathComponent("\(index).wav"); try atomic(data,to:url); return url
+            }
+        } catch { try? FileManager.default.removeItem(at:directory); throw error }
+    }
+    func removeSpeechChunks(_ url: URL, owner: SessionOwner) {
+        guard let parent = try? directory(owner), url.deletingLastPathComponent().standardizedFileURL == parent.standardizedFileURL,
+              url.lastPathComponent.hasPrefix("speech-"), UUID(uuidString:String(url.lastPathComponent.dropFirst(7))) != nil else { return }
+        try? FileManager.default.removeItem(at:url)
+    }
     func delete(_ memo: LocalVoicemail, owner: SessionOwner) throws {
         guard memo.acknowledged else { throw VoicemailFailure.storage }
         let directory = try directory(owner)
         try FileManager.default.removeItem(at: directory.appendingPathComponent(stem(memo) + ".json"))
         try syncDirectory(directory)
         try FileManager.default.removeItem(at: directory.appendingPathComponent(stem(memo) + ".wav"))
+        let transcript = directory.appendingPathComponent(stem(memo)+".transcript")
+        if FileManager.default.fileExists(atPath:transcript.path) { try FileManager.default.removeItem(at:transcript) }
         try syncDirectory(directory)
     }
     func cancel(token: UUID? = nil) {

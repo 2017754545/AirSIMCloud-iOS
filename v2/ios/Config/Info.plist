@@ -19,7 +19,7 @@
 </dict>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 <key>NSMicrophoneUsageDescription</key><string>用于通过云端网关进行语音通话</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>手动开启同声传译后，将语音转换为文字</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>用于手动开启同声传译，以及将语音留言转换为本机保存的听写文本</string>
 <key>NSContactsUsageDescription</key><string>用于在本机匹配来电姓名、选择拨号和短信联系人</string>
 <key>NSPhotoLibraryUsageDescription</key><string>用于为你编辑的联系人选择照片</string>
 <key>NSCameraUsageDescription</key><string>用于为你编辑的联系人拍摄照片</string>
