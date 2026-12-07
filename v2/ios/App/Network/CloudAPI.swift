@@ -114,6 +114,9 @@ struct SMSDTO: Decodable, Sendable, Identifiable, Hashable {
     var threadId: String { "\(gatewayId)/\(actualLineId)/\(peer)" }
 }
 struct GatewaysResponse: Decodable, Sendable { let gateways: [GatewayDTO] }
+struct GatewayConfirmRequest: Encodable, Sendable { let code: String }
+struct GatewayConfirmResponse: Decodable, Sendable { let gatewayId: String; let status: String }
+struct GatewayRevokeResponse: Decodable, Sendable { let gatewayId: String; let status: String }
 struct CallsResponse: Decodable, Sendable { let calls: [CallDTO] }
 struct SMSResponse: Decodable, Sendable { let messages: [SMSDTO] }
 struct CloudEventsResponse: Decodable, Sendable { let events: [CloudEventDTO]; let nextAfter: Int }
@@ -279,6 +282,14 @@ actor CloudAPI {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         return try await request(type, path: path, method: "POST", body: encoder.encode(body), auth: auth)
+    }
+    func confirmGateway(_ code: String, auth: SessionCredentials) async throws -> GatewayConfirmResponse {
+        try await post(GatewayConfirmResponse.self, path: "gateways/confirm",
+                       body: GatewayConfirmRequest(code: code), auth: auth)
+    }
+    func revokeGateway(_ gatewayID: String, auth: SessionCredentials) async throws -> GatewayRevokeResponse {
+        try await request(GatewayRevokeResponse.self, path: "gateways/\(Self.component(gatewayID))",
+                          method: "DELETE", body: nil, auth: auth)
     }
     private func request<T: Decodable & Sendable>(_ type: T.Type, path: String, method: String, body: Data?, auth supplied: SessionCredentials?, resolve: Bool = true) async throws -> T {
         let auth: SessionCredentials?

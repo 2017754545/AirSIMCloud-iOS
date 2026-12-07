@@ -635,6 +635,34 @@ struct SystemCallRequest: Sendable {
             return false
         }
     }
+    func confirmGateway(code: String) async -> Bool {
+        let normalized = code.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard !previewMode, normalized.count == 6, let auth = credentials else {
+            errorMessage = "请输入安卓网关显示的 6 位加入码"
+            return false
+        }
+        do {
+            _ = try await api.confirmGateway(normalized, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    func removeGateway(_ gatewayID: String) async -> Bool {
+        guard !previewMode, let auth = credentials else { return false }
+        do {
+            _ = try await api.revokeGateway(gatewayID, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
     func loadContacts() async {
         guard !loadingContacts else { return }
         loadingContacts = true
