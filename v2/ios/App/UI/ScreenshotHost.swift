@@ -15,6 +15,10 @@ struct ScreenshotHost: View {
         let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 0000 0000", callCapable: true, smsCapable: true)
         let gateway = GatewayDTO(gatewayId: "xiaomi", kind: "android", online: true, capabilities: ["call", "sms"], lines: [line])
         store.gateways = [gateway]
+        if page == "gateway-pending" {
+            store.gateways[0].online = false; store.gateways[0].status = "pending"
+            store.gateways[0].joinExpiresAt = Date().timeIntervalSince1970 * 1000 + 600_000
+        }
         store.selectedCallLine = LineSelection(gateway: gateway, line: line)
         store.selectedSMSLine = store.selectedCallLine
         store.dialedNumber = "13800000000"
@@ -88,7 +92,7 @@ struct ScreenshotHost: View {
                 }
             }
             else if page == "compose" { NavigationStack { ComposeSMSView(store: store) } }
-            else if page == "devices" || page == "empty-devices" { NavigationStack { DevicesView(store: store) } }
+            else if page == "devices" || page == "empty-devices" || page == "gateway-pending" { NavigationStack { DevicesView(store: store) } }
             else if page == "gateway" || page == "gateway-changing" {
                 NavigationStack {
                     GatewayDetailView(store: store, gatewayID: "xiaomi")

@@ -49,11 +49,28 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var lines: [LineDTO]
     var displayName: String? = nil
     var lastSeenAt: Double? = nil
+    var status: String? = nil
+    var joinExpiresAt: Double? = nil
+    var isPending: Bool { status == "pending" }
+    var statusText: String {
+        if isPending {
+            if let expiry = joinExpiresAt, expiry <= Date().timeIntervalSince1970 * 1000 { return "加入码已过期" }
+            return "待确认"
+        }
+        return online ? "在线" : "离线"
+    }
     var name: String {
         let value = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return value.isEmpty ? "设备名称未上报" : value
     }
     var deviceTypeName: String { kind == "u30air" ? "Linux 网关" : (kind == "android" ? "安卓网关" : "网关") }
+}
+enum GatewayJoinCode {
+    static func normalize(_ value: String) -> String { value.uppercased().filter { !$0.isWhitespace && $0 != "-" } }
+    static func valid(_ value: String) -> Bool {
+        let code = normalize(value)
+        return code.utf8.count == 6 && code.allSatisfy { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains($0) }
+    }
 }
 struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: String { lineId }
@@ -186,6 +203,10 @@ enum CloudError: LocalizedError {
             case "line_selection_required": return "请选择用于本次操作的 SIM 卡"
             case "requested_line_unavailable": return "所选 SIM 卡当前不可用"
             case "permission_denied": return "当前账号没有此操作权限"
+            case "join_code_invalid": return "加入码无效、已过期或已锁定，请在网关端重新获取"
+            case "invalid_gateway_join": return "请输入网关显示的六位字母数字加入码"
+            case "gateway_join_rate_limited", "gateway_join_limit": return "加入或确认次数较多，请稍后重试"
+            case "gateway_busy": return "请先结束该网关的通话并等待当前操作完成，再移除网关"
             case "login_rate_limited": return "尝试次数较多，请稍后重试"
             case "reauthentication_required": return "请先重新验证密码与验证器代码，再执行安全操作"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"

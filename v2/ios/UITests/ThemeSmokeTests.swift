@@ -489,6 +489,19 @@ final class ThemeSmokeTests: XCTestCase {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = "thread-follow-latest"; image.lifetime = .keepAlways; add(image)
     }
+    @MainActor func testGatewayJoinShowsPendingAndRejectsMalformedCode() throws {
+        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="gateway-pending";app.launch()
+        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","待确认")).firstMatch.waitForExistence(timeout:10))
+        app.buttons["gateway.join"].tap()
+        let code=app.textFields["gateway.join.code"]
+        XCTAssertTrue(code.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
+        code.tap();code.typeText("AB0D1K")
+        XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
+        code.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:6));code.typeText("AB3D7K")
+        XCTAssertTrue(app.buttons["gateway.join.submit"].isEnabled)
+        XCTAssertEqual(app.alerts.count,0)
+    }
     @MainActor func testGatewayDetailReflectsSnapshotChanges() throws {
         let app = XCUIApplication()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "gateway-changing"

@@ -123,7 +123,7 @@ struct DevicesView: View {
         NativeSettingsPage(title: "设备状态") {
             if store.gateways.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "在安卓网关登录同一账号，读取它显示的 6 位加入码后在此确认", symbol: "iphone") }
             ForEach(store.gateways) { gateway in
-                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.online ? "在线" : "离线") }
+                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.statusText) }
             }
             Section {
                 Button { joining = true } label: { Label("加入新网关", systemImage: "plus.circle") }
@@ -141,8 +141,8 @@ struct JoinGatewaySheet: View {
     @Environment(\.palette) private var p
     @State private var code = ""
     @State private var busy = false
-    private var normalized: String { code.uppercased().filter { $0.isLetter || $0.isNumber } }
-    private var valid: Bool { normalized.count == 6 }
+    private var normalized: String { GatewayJoinCode.normalize(code) }
+    private var valid: Bool { GatewayJoinCode.valid(normalized) }
     var body: some View {
         NavigationStack {
             NativeSettingsPage(title: "加入网关") {
@@ -150,6 +150,8 @@ struct JoinGatewaySheet: View {
                     TextField("6 位加入码", text: $code, prompt: Text("例如 AB3D7K").foregroundColor(p.subtle))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
+                        .privacySensitive()
                         .font(.system(.title3, design: .monospaced))
                         .accessibilityIdentifier("gateway.join.code")
                 } footer: {
@@ -166,7 +168,7 @@ struct JoinGatewaySheet: View {
                     HStack { if busy { ProgressView() }; Text(busy ? "正在确认…" : "确认加入") }
                 }.buttonStyle(.borderless).disabled(busy || !valid)
                     .accessibilityIdentifier("gateway.join.submit")
-                if let error = store.errorMessage {
+                if let error = store.gatewayManagementError {
                     Text(error).font(.footnote).foregroundStyle(p.negative)
                 }
             }
@@ -186,7 +188,7 @@ struct GatewayDetailView: View {
             if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
                 Section {
                     NativeValueRow(title: "设备", value: gateway.name)
-                    NativeValueRow(title: "云端状态", value: gateway.online ? "在线" : "离线")
+                    NativeValueRow(title: "云端状态", value: gateway.statusText)
                     NativeValueRow(title: "设备类型", value: gateway.deviceTypeName)
                     NativeValueRow(title: "最近上报", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报")
                 }
@@ -204,8 +206,9 @@ struct GatewayDetailView: View {
                     }.buttonStyle(.borderless).disabled(removing)
                         .accessibilityIdentifier("gateway.remove")
                 } footer: {
-                    Text("移除后该网关立即离线并吊销密钥，安卓端需要重新登录并重新确认才能加入。")
+                    Text("请先结束通话并等待当前操作完成。移除会吊销该网关密钥；再次加入需要重新登录并在 iPhone 确认。")
                 }
+                if let error = store.gatewayManagementError { Text(error).font(.footnote).foregroundStyle(p.negative) }
             } else {
                 EmptyCloudView(title: "网关已不可用", message: "返回设备列表检查当前授权与连接状态", symbol: "iphone.slash")
             }

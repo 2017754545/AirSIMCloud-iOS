@@ -6,7 +6,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe]
+        options: [history, history-swipe, gateway]
 permissions:
   contents: read
 concurrency:
