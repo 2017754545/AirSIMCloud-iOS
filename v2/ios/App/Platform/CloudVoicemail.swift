@@ -32,9 +32,11 @@ struct LocalVoicemail: Codable, Sendable, Identifiable, Hashable {
     let item: VoicemailItem
     let receiptId: String
     var acknowledged: Bool
+    var transferToken: String? = nil
+    var transferExpiresAt: Double? = nil
 }
 struct VoicemailPage: Decodable, Sendable { let items: [VoicemailItem]; let next: String }
-struct VoicemailChunk: Decodable, Sendable { let id, sha256, ciphertext: String; let offset, bytes: Int }
+struct VoicemailChunk: Decodable, Sendable { let id, sha256, ciphertext: String; let offset, bytes: Int; var transferToken: String? = nil; var transferExpiresAt: Double? = nil }
 struct VoicemailAck: Decodable, Sendable { let acknowledged: Bool }
 struct VoicemailRequest<P: Encodable & Sendable>: Encodable, Sendable { let method: String; let params: P }
 struct VoicemailListParams: Encodable, Sendable { var after = "" }
@@ -46,6 +48,7 @@ struct VoicemailTransferParams: Encodable, Sendable {
     var key: String? = nil
     var noncePrefix: String? = nil
     var receiptId: String? = nil
+    var transferToken: String? = nil
 }
 struct VoicemailTransfer: Sendable {
     let token: UUID
@@ -68,7 +71,8 @@ actor VoicemailFiles {
     private let removeFile: @Sendable (URL) throws -> Void
     private struct Download {
         let token: UUID, directory: URL, temporary: URL
-        let memo: LocalVoicemail, handle: FileHandle, key: SymmetricKey, prefix: Data
+        var memo: LocalVoicemail
+        let handle: FileHandle, key: SymmetricKey, prefix: Data
         var offset = 0
     }
     private var download: Download?
@@ -141,6 +145,8 @@ actor VoicemailFiles {
         if FileManager.default.fileExists(atPath: metadata.path) {
             let memo = try JSONDecoder().decode(LocalVoicemail.self, from: Data(contentsOf: metadata))
             guard memo.gatewayId == gateway, memo.item == item, VoicemailItem.uuid(memo.receiptId) else { throw VoicemailFailure.invalid }
+            if memo.transferToken == nil { return nil }
+            if !memo.acknowledged && (memo.transferExpiresAt ?? 0) <= Date().timeIntervalSince1970 * 1000 { return nil }
             // A previous attempt may have renamed the index but failed its directory sync.
             let handle = try FileHandle(forWritingTo: wav)
             do { try handle.synchronize(); try handle.close() } catch { try? handle.close(); throw error }
@@ -148,7 +154,7 @@ actor VoicemailFiles {
             return memo
         }
         // A crash after the WAV rename and before index commit can be recovered safely.
-        try save(candidate, in: directory); return candidate
+        return nil // Keep recovered audio, but reacquire a complete-transfer receipt before ACK.
     }
     func begin(owner: SessionOwner, gateway: String, item: VoicemailItem) throws -> VoicemailTransfer {
         try Task.checkCancellation(); guard item.valid else { throw VoicemailFailure.invalid }
@@ -163,7 +169,7 @@ actor VoicemailFiles {
             handle: try FileHandle(forWritingTo: temporary), key: key, prefix: prefix)
         let keyData = key.withUnsafeBytes { Data($0) }
         return VoicemailTransfer(token: token, params: VoicemailTransferParams(id: item.id, sha256: item.sha256, bytes: item.bytes,
-            offset: 0, key: keyData.base64URL, noncePrefix: prefix.base64URL))
+            offset: 0, key: keyData.base64URL, noncePrefix: prefix.base64URL, receiptId: memo.receiptId))
     }
     func append(_ chunk: VoicemailChunk, token: UUID) throws {
         try Task.checkCancellation()
@@ -177,11 +183,19 @@ actor VoicemailFiles {
         let sealed = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: nonce), ciphertext: encrypted.dropLast(16), tag: encrypted.suffix(16))
         let aad = Data("\(item.id):\(item.sha256):\(value.offset):\(item.bytes)".utf8)
         let plain = try AES.GCM.open(sealed, using: value.key, authenticating: aad)
-        try value.handle.write(contentsOf: plain); value.offset += plain.count; download = value
+        try value.handle.write(contentsOf: plain); value.offset += plain.count
+        if value.offset == item.bytes {
+            guard let token = chunk.transferToken, let decoded = Data(base64URL: token), decoded.count == 32 else { throw VoicemailFailure.invalid }
+            guard let expiry = chunk.transferExpiresAt, expiry.isFinite, expiry > Date().timeIntervalSince1970 * 1000,
+                  expiry <= Date().timeIntervalSince1970 * 1000 + 20 * 60_000 else { throw VoicemailFailure.invalid }
+            value.memo.transferToken = token
+            value.memo.transferExpiresAt = expiry
+        }
+        download = value
     }
     func finish(token: UUID) throws -> LocalVoicemail {
         try Task.checkCancellation()
-        guard let value = download, value.token == token, value.offset == value.memo.item.bytes else { throw VoicemailFailure.invalid }
+        guard let value = download, value.token == token, value.offset == value.memo.item.bytes, value.memo.transferToken != nil else { throw VoicemailFailure.invalid }
         try value.handle.synchronize(); try value.handle.close()
         guard try validAudio(value.temporary, item: value.memo.item) else { throw VoicemailFailure.invalid }
         let final = value.directory.appendingPathComponent(stem(value.memo) + ".wav")
@@ -369,9 +383,10 @@ private extension Data {
     }
     private func ack(_ memo: LocalVoicemail, auth: SessionCredentials) async throws {
         try check(auth)
+        guard memo.transferToken != nil else { throw VoicemailFailure.invalid }
         _ = try await files.audio(memo, owner: auth.owner)
         let reply = try await rpc(VoicemailAck.self, method: "ack", gateway: memo.gatewayId,
-            params: VoicemailTransferParams(id: memo.item.id, sha256: memo.item.sha256, bytes: memo.item.bytes, receiptId: memo.receiptId), auth: auth)
+            params: VoicemailTransferParams(id: memo.item.id, sha256: memo.item.sha256, bytes: memo.item.bytes, receiptId: memo.receiptId, transferToken: memo.transferToken), auth: auth)
         guard reply.acknowledged else { throw VoicemailFailure.invalid }
         try check(auth); try await files.acknowledged(memo, owner: auth.owner)
     }

@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Security
 @testable import AirSIMCloudV2
 
 final class SoftwareUpdateTests: XCTestCase {
@@ -38,7 +39,7 @@ final class SoftwareUpdateTests: XCTestCase {
             downloadExpiresAt: state == "update_available" ? Double(seconds) * 1000 : nil)
     }
     private func verify(_ value: SoftwareUpdateResponse, build: Int = 200137) throws -> VerifiedSoftwareUpdate {
-        try SoftwareUpdateVerifier.verify(value, installedBuild: build, now: now, publicKey: key.publicKey.pemRepresentation)
+        try SoftwareUpdateVerifier.verify(value, installedBuild: build, now: now, publicKey: key.publicKey.pemRepresentation, acceptRelease: { _ in })
     }
     func testSignedUpdateUsesSystemInstallerAndPreservesTheExactPackageIdentity() throws {
         let result = try verify(response())
@@ -94,5 +95,19 @@ final class SoftwareUpdateTests: XCTestCase {
         XCTAssertTrue(UpdateTrustKey.pem.contains("BEGIN PUBLIC KEY"))
         XCTAssertFalse(UpdateTrustKey.pem.contains("PRIVATE"))
         XCTAssertEqual(try P256.Signing.PublicKey(pemRepresentation: UpdateTrustKey.pem).x963Representation.count, 65)
+    }
+    func testPreviouslySeenSignedReleaseCannotBeReplayedAcrossWatermarkReloads() throws {
+        let service = "com.starryxhs.airsim.tests.update-watermark." + UUID().uuidString
+        defer { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary) }
+        let watermark = SoftwareUpdateWatermark(service: service)
+        let newer = try response([release(build: 200139)])
+        _ = try SoftwareUpdateVerifier.verify(newer, installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: watermark.accept)
+        let reloaded = SoftwareUpdateWatermark(service: service)
+        XCTAssertThrowsError(try SoftwareUpdateVerifier.verify(response(), installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: reloaded.accept))
+        _ = try SoftwareUpdateVerifier.verify(newer, installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: reloaded.accept)
+        XCTAssertThrowsError(try reloaded.accept(nil))
     }
 }

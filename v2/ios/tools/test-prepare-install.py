@@ -1,0 +1,64 @@
+"""POSIX-only permission regression tests, using synthetic packages and QR output."""
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import runpy
+import stat
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+class QR:
+    def __init__(self, **kwargs): pass
+    def add_data(self, value): pass
+    def make(self, **kwargs): pass
+    def make_image(self, **kwargs): return self
+    def save(self, path): Path(path).write_bytes(b"synthetic QR artifact")
+
+with patch.dict(sys.modules, {"qrcode": types.SimpleNamespace(QRCode=QR, constants=types.SimpleNamespace(ERROR_CORRECT_M=0))}):
+    tool = runpy.run_path(str(Path(__file__).with_name("prepare-install.py")))
+
+@unittest.skipUnless(os.name == "posix", "requires POSIX ownership and modes")
+class InstallPrivacy(unittest.TestCase):
+    def test_artifacts_are_private_even_when_invoked_with_umask_022(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); package=root/"synthetic.ipa"; package.write_bytes(b"synthetic package")
+            report=root/"report.json"; report.write_text(json.dumps(dict(signature_verified=True,
+                sha256=hashlib.sha256(package.read_bytes()).hexdigest(),bundle_id="com.starryxhs.airsim",
+                build="200156",version="2.0.0",minimum_ios="18.0",registered_device_count=1)))
+            output=root/"output"; key=root/"private"/"install.key"
+            # Simulate process invocation under a permissive parent shell.
+            old=os.umask(0o022)
+            try:
+                with patch.dict(sys.modules, {"qrcode": types.SimpleNamespace(QRCode=QR, constants=types.SimpleNamespace(ERROR_CORRECT_M=0))}):
+                    loaded=runpy.run_path(str(Path(__file__).with_name("prepare-install.py")))
+                with contextlib.redirect_stdout(io.StringIO()): loaded["main"](package,report,"a"*40,key,output)
+            finally: os.umask(old)
+            for path in [key.parent,output,*output.rglob("*")]:
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode),0o700 if path.is_dir() else 0o600,str(path))
+            self.assertEqual(stat.S_IMODE(key.stat().st_mode),0o600)
+
+    def test_world_readable_symlinked_or_hardlinked_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); parent=root/"private"; parent.mkdir(mode=0o700)
+            key=parent/"install.key"; key.write_text("a"*64); key.chmod(0o644)
+            with self.assertRaises(ValueError): tool["private_key"](key)
+            key.chmod(0o600); link=parent/"link.key"; link.symlink_to(key)
+            with self.assertRaises(OSError): tool["private_key"](link)
+            hard=parent/"hard.key"; os.link(key,hard)
+            with self.assertRaises(ValueError): tool["private_key"](hard)
+            self.assertEqual(key.read_text(),"a"*64)
+
+    def test_shared_or_symlinked_output_directories_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); shared=root/"shared"; shared.mkdir(mode=0o755); shared.chmod(0o755)
+            with self.assertRaises(ValueError): tool["private_directory"](shared)
+            target=root/"target"; target.mkdir(mode=0o700); link=root/"link"; link.symlink_to(target,target_is_directory=True)
+            with self.assertRaises(ValueError): tool["private_directory"](link)
+
+if __name__ == "__main__": unittest.main()

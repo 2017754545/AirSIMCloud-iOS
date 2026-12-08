@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 
 struct SignedReleaseCatalog: Codable, Sendable { let payload, signature: String }
 struct SoftwareRelease: Codable, Equatable, Sendable {
@@ -76,7 +77,8 @@ enum SoftwareUpdateVerifier {
         return url
     }
     static func verify(_ response: SoftwareUpdateResponse, installedBuild: Int, now: Date = Date(),
-                       publicKey: String = UpdateTrustKey.pem) throws -> VerifiedSoftwareUpdate {
+                       publicKey: String = UpdateTrustKey.pem,
+                       acceptRelease: (SoftwareRelease?) throws -> Void = { try SoftwareUpdateWatermark.shared.accept($0) }) throws -> VerifiedSoftwareUpdate {
         let payload = try decode(response.signedCatalog.payload, maximum: 48_000)
         let signature = try P256.Signing.ECDSASignature(derRepresentation: decode(response.signedCatalog.signature, maximum: 72))
         let key = try P256.Signing.PublicKey(pemRepresentation: publicKey)
@@ -97,6 +99,7 @@ enum SoftwareUpdateVerifier {
         guard response.state == expected, response.release == latest else { throw invalid() }
         guard expected == "update_available", let latest else {
             guard response.downloadUrl == nil, response.installManifestUrl == nil, response.downloadExpiresAt == nil else { throw invalid() }
+            try acceptRelease(latest)
             return VerifiedSoftwareUpdate(state: expected, release: latest, installURL: nil, expiresAt: nil)
         }
         guard let expires = response.downloadExpiresAt else { throw invalid() }
@@ -106,6 +109,48 @@ enum SoftwareUpdateVerifier {
         var install = URLComponents(); install.scheme = "itms-services"; install.host = ""
         install.queryItems = [URLQueryItem(name: "action", value: "download-manifest"), URLQueryItem(name: "url", value: manifest.absoluteString)]
         guard let url = install.url else { throw invalid() }
+        try acceptRelease(latest)
         return VerifiedSoftwareUpdate(state: expected, release: latest, installURL: url, expiresAt: Date(timeIntervalSince1970: expires / 1000))
+    }
+}
+
+// App-wide, retained across sign-out, and never included in device backups.
+// Failure to read/write the watermark must fail closed before showing Install.
+final class SoftwareUpdateWatermark: @unchecked Sendable {
+    static let shared = SoftwareUpdateWatermark()
+    private let lock = NSLock()
+    private let service: String
+    init(service: String = "com.starryxhs.airsim.v2.update-watermark") { self.service = service }
+    private struct Record: Codable { let build: Int; let sha256, revision: String }
+    func accept(_ release: SoftwareRelease?) throws {
+        try lock.withLock {
+            let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service, kSecAttrAccount as String: "stable-ios"]
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(query.merging([kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne]) { _, new in new } as CFDictionary, &result)
+            var previous: Record?
+            if status == errSecSuccess {
+                guard let data = result as? Data else { throw CloudError.invalidResponse }
+                previous = try JSONDecoder().decode(Record.self, from: data)
+            } else if status != errSecItemNotFound { throw SessionVault.VaultError.unavailable }
+            guard let release else {
+                if previous != nil { throw CloudError.invalidResponse }
+                return
+            }
+            if let previous {
+                guard release.build >= previous.build,
+                      release.build != previous.build || (release.sha256 == previous.sha256 && release.revision == previous.revision)
+                else { throw CloudError.invalidResponse }
+                if release.build == previous.build { return }
+            }
+            let data = try JSONEncoder().encode(Record(build: release.build, sha256: release.sha256, revision: release.revision))
+            let values: [String: Any] = [kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+            let saved = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+            if saved == errSecItemNotFound {
+                guard SecItemAdd(query.merging(values) { _, new in new } as CFDictionary, nil) == errSecSuccess else { throw SessionVault.VaultError.unavailable }
+            } else if saved != errSecSuccess { throw SessionVault.VaultError.unavailable }
+        }
     }
 }

@@ -29,7 +29,9 @@ import Synchronization
         let box = try AES.GCM.seal(plain, using: key, nonce: AES.GCM.Nonce(data: nonce), authenticating: aad)
         var encrypted = box.ciphertext; encrypted.append(box.tag)
         let base64 = encrypted.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-        return VoicemailChunk(id: item.id, sha256: item.sha256, ciphertext: base64, offset: offset, bytes: item.bytes)
+        return VoicemailChunk(id: item.id, sha256: item.sha256, ciphertext: base64, offset: offset, bytes: item.bytes,
+            transferToken: offset + plain.count == item.bytes ? String(repeating: "A", count: 43) : nil,
+            transferExpiresAt: offset + plain.count == item.bytes ? Date().timeIntervalSince1970 * 1000 + 900_000 : nil)
     }
     private func commit(_ files: VoicemailFiles, item: VoicemailItem, wav: Data) async throws -> LocalVoicemail {
         let plan = try await files.begin(owner: owner, gateway: "gateway-test", item: item)
@@ -81,6 +83,20 @@ import Synchronization
         let plan = try await files.begin(owner: owner, gateway: "gateway-test", item: item)
         try await files.append(chunk(plan, item: item, wav: wav, offset: 0), token: plan.token)
         do { _ = try await files.finish(token: plan.token); XCTFail("Partial audio must never become an ACK candidate") } catch {}
+        let saved = try await files.load(owner); XCTAssertTrue(saved.isEmpty); await files.cancel()
+    }
+    func testCompleteAudioWithoutFinalGatewayCapabilityCannotBecomeAnAckCandidate() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let files = VoicemailFiles(root: root), (item, wav) = fixture()
+        let plan = try await files.begin(owner: owner, gateway: "gateway-test", item: item)
+        for offset in stride(from: 0, to: item.bytes, by: 16384) {
+            var value = try chunk(plan, item: item, wav: wav, offset: offset)
+            if offset + 16384 >= item.bytes {
+                value.transferToken = nil
+                do { try await files.append(value, token: plan.token); XCTFail("Missing gateway proof accepted") } catch {}
+            } else { try await files.append(value, token: plan.token) }
+        }
+        do { _ = try await files.finish(token: plan.token); XCTFail("Unproved transfer committed") } catch {}
         let saved = try await files.load(owner); XCTAssertTrue(saved.isEmpty); await files.cancel()
     }
     func testWrongAuthenticatedOffsetIsRejected() async throws {
