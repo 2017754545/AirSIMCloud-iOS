@@ -105,6 +105,7 @@ final class CallToolsTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start(); XCTAssertTrue(recorder.recording)
         let up = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(64)] })
         let down = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(192)] })
@@ -131,6 +132,7 @@ final class CallToolsTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start()
         // Two seconds delivered in separate directional bursts, then stop without a timer tick.
         for remote in [true, false] {

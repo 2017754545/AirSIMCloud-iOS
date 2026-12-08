@@ -21,6 +21,7 @@ import AVFAudio
             guard index == 1 else { throw CocoaError(.fileWriteOutOfSpace) }
             try handle.write(contentsOf: bytes)
         })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start()
         recorder.append(frame, remote: false)
         recorder.append(frame, remote: true)
@@ -48,6 +49,7 @@ import AVFAudio
             if writes.withLock({ $0 += 1; return $0 == 1 }) { _ = release.wait(timeout: .now() + 5) }
             try handle.write(contentsOf: bytes)
         })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start()
         for _ in 0..<1_502 { recorder.append(frame, remote: false) }
         let stopped = await waitUntil { !recorder.recording }
@@ -60,5 +62,43 @@ import AVFAudio
         let item = try XCTUnwrap(recorder.recordings.first)
         XCTAssertLessThanOrEqual(item.duration, 30.001, "The writer queue must stay bounded at 1,500 20ms frames")
         XCTAssertEqual(item.channels, 2)
+    }
+    func testRecordingsStayWithTheirAccountPrincipalAndDeviceAcrossLogoutAndRestart() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let owner = SessionOwner(accountId: "account-a", principalId: "owner", deviceId: "iphone")
+        let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.start(); XCTAssertFalse(recorder.recording, "A logged-out recorder must not accept audio")
+        recorder.bind(owner: owner); recorder.start(); recorder.append(frame, remote: false); recorder.stop()
+        let saved = await waitUntil { !recorder.saving }; XCTAssertTrue(saved)
+        let item = try XCTUnwrap(recorder.recordings.first)
+        // Old releases did not record an owner. Retain those files without assigning them to the next login.
+        let legacy = folder.appendingPathComponent("legacy.caf")
+        try FileManager.default.copyItem(at: item.url, to: legacy)
+        for other in [nil, SessionOwner(accountId: "account-b", principalId: "owner", deviceId: "iphone"),
+                      SessionOwner(accountId: "account-a", principalId: "other", deviceId: "iphone"),
+                      SessionOwner(accountId: "account-a", principalId: "owner", deviceId: "other-phone")] as [SessionOwner?] {
+            recorder.bind(owner: other); recorder.reload(); XCTAssertTrue(recorder.recordings.isEmpty)
+            recorder.delete(item); XCTAssertTrue(FileManager.default.fileExists(atPath: item.url.path))
+        }
+        let restarted = CloudCallRecorder(directory: folder)
+        restarted.bind(owner: owner); XCTAssertEqual(restarted.recordings.map(\.id), [item.id])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacy.path))
+    }
+    func testOldRecordingCompletionCannotPopulateTheNextAccount() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
+        let recorder = CloudCallRecorder(directory: folder, clock: { 0 }, writePCM: { handle, bytes in
+            _ = release.wait(timeout: .now() + 5); try handle.write(contentsOf: bytes)
+        })
+        let first = SessionOwner(accountId: "a", principalId: "p", deviceId: "d")
+        recorder.bind(owner: first); recorder.start(); recorder.append(frame, remote: false)
+        recorder.bind(owner: SessionOwner(accountId: "b", principalId: "p", deviceId: "d"))
+        XCTAssertFalse(recorder.recording); XCTAssertTrue(recorder.recordings.isEmpty)
+        release.signal(); let saved = await waitUntil { !recorder.saving }; XCTAssertTrue(saved)
+        XCTAssertTrue(recorder.recordings.isEmpty); XCTAssertNil(recorder.message)
+        recorder.bind(owner: first); XCTAssertEqual(recorder.recordings.count, 1)
     }
 }

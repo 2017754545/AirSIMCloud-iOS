@@ -36,6 +36,33 @@ import Synchronization
         for offset in stride(from: 0, to: item.bytes, by: 16384) { try await files.append(chunk(plan, item: item, wav: wav, offset: offset), token: plan.token) }
         return try await files.finish(token: plan.token)
     }
+    func testFailedContentDeletionKeepsIndexForRetryAndSuccessfulRetryIsIdempotent() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let blocked = Mutex(true)
+        let files = VoicemailFiles(root: root, removeFile: { url in
+            if url.pathExtension == "wav", blocked.withLock({ $0 }) { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.removeItem(at: url)
+        })
+        let (item, wav) = fixture(), memo = try await commit(files, item: item, wav: wav)
+        try await files.acknowledged(memo, owner: owner)
+        let saved = try await files.load(owner), acknowledged = try XCTUnwrap(saved.first)
+        do { try await files.delete(acknowledged, owner: owner); XCTFail("Content failure must be reported") } catch {}
+        let remaining = try await files.load(owner); XCTAssertEqual(remaining.count, 1)
+        let audio = try await files.audio(acknowledged, owner: owner); XCTAssertTrue(FileManager.default.fileExists(atPath: audio.path))
+        blocked.withLock { $0 = false }
+        try await files.delete(acknowledged, owner: owner)
+        try await files.delete(acknowledged, owner: owner)
+        let empty = try await files.load(owner); XCTAssertTrue(empty.isEmpty)
+    }
+    func testDeletionCanResumeWhenAudioWasAlreadyRemoved() async throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let files = VoicemailFiles(root: root), (item, wav) = fixture(), memo = try await commit(files, item: item, wav: wav)
+        try await files.acknowledged(memo, owner: owner)
+        let saved = try await files.load(owner), acknowledged = try XCTUnwrap(saved.first)
+        let audio = try await files.audio(acknowledged, owner: owner); try FileManager.default.removeItem(at: audio)
+        try await files.delete(acknowledged, owner: owner)
+        let empty = try await files.load(owner); XCTAssertTrue(empty.isEmpty)
+    }
     func testCompleteTransferCommitsWAVAndStableReceiptBeforeAcknowledgement() async throws {
         let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
         let files = VoicemailFiles(root: root), (item, wav) = fixture()

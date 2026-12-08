@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CryptoKit
 @preconcurrency import AVFAudio
 
 struct CallRecording: Identifiable {
@@ -116,17 +117,30 @@ private final class CallRecordingWriter: @unchecked Sendable {
     var message: String?
     private var writer: CallRecordingWriter?
     private var activeURL: URL?
-    private let directory: URL
+    private let root: URL
+    private var owner: SessionOwner?
+    private var directory: URL? {
+        guard let owner, let scope = try? JSONEncoder().encode([owner.accountId, owner.principalId, owner.deviceId]) else { return nil }
+        let name = SHA256.hash(data: scope).map { String(format: "%02x", $0) }.joined()
+        return root.appendingPathComponent(name, isDirectory: true)
+    }
     private let clock: @Sendable () -> TimeInterval
     private let writePCM: @Sendable (FileHandle, Data) throws -> Void
     init(directory: URL? = nil, clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          writePCM: @escaping @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }) {
-        self.directory = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
+        self.root = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
         self.clock = clock
         self.writePCM = writePCM
     }
+    func bind(owner: SessionOwner?) {
+        guard self.owner != owner else { return }
+        stop()
+        self.owner = owner
+        recordings = []; message = nil
+        reload()
+    }
     func start() {
-        guard !recording, !saving else { return }
+        guard !recording, !saving, let directory else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
@@ -148,18 +162,22 @@ private final class CallRecordingWriter: @unchecked Sendable {
     }
     func stop() {
         guard recording, let writer else { return }
+        let savedOwner = owner
         recording = false; saving = true; self.writer = nil; startedAt = nil
         message = "正在保存双方录音…"
         writer.finish { [weak self] success, partial in
             Task { @MainActor in
                 guard let self else { return }
                 self.saving = false; self.activeURL = nil
-                self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，本机音频片段已保留"
+                if self.owner == savedOwner {
+                    self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，本机音频片段已保留"
+                }
                 self.reload()
             }
         }
     }
     func reload() {
+        guard let directory else { recordings = []; return }
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles)) ?? []
         recordings = urls.filter { $0.pathExtension == "caf" && $0 != activeURL }.compactMap { url in
             guard let file = try? AVAudioFile(forReading: url) else { return nil }
@@ -168,7 +186,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
         }.sorted { $0.created > $1.created }
     }
     func delete(_ item: CallRecording) {
-        guard item.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
+        guard let directory, item.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
         do { try FileManager.default.removeItem(at: item.url); reload() }
         catch { message = "未能删除录音，请稍后重试" }
     }

@@ -141,6 +141,7 @@ struct SystemCallRequest: Sendable {
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
             guard let self else { return }
+            self.audio.recorder.bind(owner: next?.owner)
             if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
                 if let old, old.owner != next.owner || old.identity != next.identity {
@@ -158,6 +159,7 @@ struct SystemCallRequest: Sendable {
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
         catch { errorMessage = error.localizedDescription }
+        audio.recorder.bind(owner: credentials?.owner)
         restoreLinePreferences()
         callKit.onControl = { [weak self] call, kind, digit in
             guard let self else { return false }

@@ -153,6 +153,7 @@ struct RecordingsView: View {
             if let message = playback.message { Text(message).font(.footnote).foregroundStyle(p.subtle) }
             if let message = recorder.message { Text(message).font(.footnote).foregroundStyle(p.subtle) }
         }.navigationBarTitleDisplayMode(.inline).task { recorder.reload() }.onDisappear { playback.stop() }
+            .onChange(of: store.credentials?.owner) { _, _ in playback.stop(); deleting = nil }
             .onChange(of: isInCall) { _, active in if active { playback.stop() } }
             .confirmationDialog("删除这段录音？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("删除录音", role: .destructive) {

@@ -65,13 +65,15 @@ enum VoicemailFailure: LocalizedError {
 // All file I/O and authentication of downloaded audio run away from the UI actor.
 actor VoicemailFiles {
     private let root: URL
+    private let removeFile: @Sendable (URL) throws -> Void
     private struct Download {
         let token: UUID, directory: URL, temporary: URL
         let memo: LocalVoicemail, handle: FileHandle, key: SymmetricKey, prefix: Data
         var offset = 0
     }
     private var download: Download?
-    init(root: URL? = nil) {
+    init(root: URL? = nil, removeFile: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
+        self.removeFile = removeFile
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Voicemail", isDirectory: true)
     }
@@ -235,11 +237,17 @@ actor VoicemailFiles {
     func delete(_ memo: LocalVoicemail, owner: SessionOwner) throws {
         guard memo.acknowledged else { throw VoicemailFailure.storage }
         let directory = try directory(owner)
-        try FileManager.default.removeItem(at: directory.appendingPathComponent(stem(memo) + ".json"))
+        // Keep the index until all private content is gone, so a failed deletion can be retried.
+        // Missing files are expected after a partial deletion or a crash.
+        for suffix in [".wav", ".transcript"] {
+            let url = directory.appendingPathComponent(stem(memo) + suffix)
+            do { try removeFile(url) }
+            catch let error as CocoaError where error.code == .fileNoSuchFile {}
+        }
         try syncDirectory(directory)
-        try FileManager.default.removeItem(at: directory.appendingPathComponent(stem(memo) + ".wav"))
-        let transcript = directory.appendingPathComponent(stem(memo)+".transcript")
-        if FileManager.default.fileExists(atPath:transcript.path) { try FileManager.default.removeItem(at:transcript) }
+        let index = directory.appendingPathComponent(stem(memo) + ".json")
+        do { try removeFile(index) }
+        catch let error as CocoaError where error.code == .fileNoSuchFile {}
         try syncDirectory(directory)
     }
     func cancel(token: UUID? = nil) {
