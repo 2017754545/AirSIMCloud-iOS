@@ -6,7 +6,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe, gateway]
+        options: [history, history-swipe, gateway, compile]
 permissions:
   contents: read
 concurrency:
@@ -35,9 +35,10 @@ jobs:
           xcodebuild -version | tee toolchain.log
           swift --version | tee -a toolchain.log
       - name: Prepare simulator
+        if: inputs.validation_scope != 'compile'
         run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test domain and package policy
-        if: inputs.validation_scope != 'history-swipe'
+        if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile'
         run: |
           set -euo pipefail
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
@@ -57,7 +58,22 @@ jobs:
           mkdir -p build/package/Payload
           cp -R build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app build/package/Payload/
           cd build/package && zip -qry ../AirSIMCloudV2-BUILD-ONLY-unsigned.ipa Payload
+      - name: Verify compile identity
+        if: inputs.validation_scope == 'compile'
+        run: |
+          python3 - <<'PY'
+          import json,hashlib,plistlib,os
+          from pathlib import Path
+          source=json.loads(Path('SOURCE.json').read_text())
+          for name,expected in source['file_sha256'].items():
+              assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==expected,name
+          info=plistlib.loads(Path('build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app/Info.plist').read_bytes())
+          assert info['CFBundleIdentifier']=='com.starryxhs.airsim'
+          assert str(info['CFBundleVersion'])==str(source['build'])
+          Path('build/build-info.json').write_text(json.dumps(dict(public_commit=os.environ['GITHUB_SHA'],source_revision=source['source_revision'],build=str(source['build']),validation_scope='compile',signed=False,real_device_acceptance=False,source_hashes_verified=len(source['file_sha256'])),indent=2))
+          PY
       - name: Verify native regressions and navigation
+        if: inputs.validation_scope != 'compile'
         run: bash ci/test-ios.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

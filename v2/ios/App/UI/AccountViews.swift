@@ -155,7 +155,7 @@ struct JoinGatewaySheet: View {
                         .font(.system(.title3, design: .monospaced))
                         .accessibilityIdentifier("gateway.join.code")
                 } footer: {
-                    Text("加入码 10 分钟内有效，连续输错 10 次后作废，需要在安卓端重新登录获取。")
+                    Text("加入码 5 分钟内有效，请留意安卓网关显示的到期时间。连续输错 10 次后作废，需要在安卓端重新登录获取。")
                 }
                 Button {
                     busy = true
