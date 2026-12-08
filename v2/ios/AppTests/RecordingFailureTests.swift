@@ -38,7 +38,9 @@ import AVFAudio
         let samples = try XCTUnwrap(buffer.floatChannelData)
         XCTAssertEqual(samples[0][0], 0.5, accuracy: 0.001)
         XCTAssertEqual(samples[1][0], 0, accuracy: 0.001)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1)
+        let paths = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(paths.filter { $0.hasSuffix(".caf") }.count, 1)
+        XCTAssertFalse(paths.contains { $0.hasSuffix(".pcm") })
     }
     func testSaturatedWriterStopsVisibleRecordingAndFinalizesItsBoundedQueue() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

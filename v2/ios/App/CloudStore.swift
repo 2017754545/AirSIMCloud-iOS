@@ -376,15 +376,25 @@ struct SystemCallRequest: Sendable {
         selectedCallLine = route
     }
     @discardableResult
-    func receiveSystemDial(_ number: String) -> Bool {
+    func receiveSystemDial(_ number: String, requiresConfirmation: Bool = false) -> Bool {
         guard let number = PhoneNumberText.dialable(number) else { return false }
         if let previous = lastExternalDial, previous.peer == number, Date().timeIntervalSince(previous.at) < 3 { return true }
         guard pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return true }
+        // An incoming link cannot replace the number currently awaiting the user's decision.
+        guard externalDial == nil else { return true }
         lastExternalDial = (number, Date())
-        externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date())
+        externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date(), requiresConfirmation: requiresConfirmation)
         dialedNumber = number; tab = 1
         Task { await self.processExternalDial() }
         return true
+    }
+    @discardableResult
+    func receiveDialURL(_ url: URL) -> Bool {
+        guard let number = SystemDialRequest.number(from: url) else { return false }
+        return receiveSystemDial(number, requiresConfirmation: true)
+    }
+    var externalDialTitle: String {
+        externalDial.map { "呼叫 \($0.peer)？" } ?? "选择拨出线路"
     }
     func processExternalDial(refreshFirst: Bool = true) async {
         guard !processingExternalDial, !busy, externalDial != nil, credentials != nil else { return }
@@ -395,6 +405,7 @@ struct SystemCallRequest: Sendable {
               request.owner == nil || request.owner == auth.owner,
               Date().timeIntervalSince(request.receivedAt) < 120 else { cancelExternalDial(); return }
         guard pendingDial == nil, presentedCall == nil else { cancelExternalDial(); return }
+        if request.requiresConfirmation { choosingExternalLine = true; return }
         guard let route = selectedCallLine else { choosingExternalLine = true; return }
         externalDial = nil; choosingExternalLine = false
         await dial(peer: request.peer, route: route)

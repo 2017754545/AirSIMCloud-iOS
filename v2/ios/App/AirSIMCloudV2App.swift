@@ -34,7 +34,7 @@ import SwiftUI
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
                 }
                 .onOpenURL { url in
-                    if let number = SystemDialRequest.number(from: url) { store.receiveSystemDial(number) }
+                    store.receiveDialURL(url)
                 }
                 .task {
                     if themeName != theme.rawValue { themeName = theme.rawValue }
@@ -84,7 +84,7 @@ struct CloudRootView: View {
         .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog("选择拨出线路", isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
+        .confirmationDialog(store.externalDialTitle, isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
             ForEach(store.callLines) { route in
                 Button("\(route.gateway.name) · SIM \(route.line.slotIndex + 1) · \(route.line.caption)") {
                     Task { await store.completeExternalDial(route: route) }

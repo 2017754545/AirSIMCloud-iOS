@@ -155,7 +155,9 @@ final class CallToolsTests: XCTestCase {
             XCTAssertEqual(channels[0][index * 160], Float(4096 + index) / 32768, accuracy: 0.0001)
             XCTAssertEqual(channels[1][index * 160], Float(-4096 - index) / 32768, accuracy: 0.0001)
         }
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1, "No raw PCM remains after a successful save")
+        let paths = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(paths.filter { $0.hasSuffix(".caf") }.count, 1)
+        XCTAssertFalse(paths.contains { $0.hasSuffix(".pcm") }, "No raw PCM remains after a successful save")
     }
     @MainActor func testRecordingPlaybackCannotChangeTheSessionDuringCalls() {
         var prepared = 0

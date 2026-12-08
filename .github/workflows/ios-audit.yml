@@ -6,7 +6,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe, gateway, compile]
+        options: [history, history-swipe, gateway, security, compile]
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ jobs:
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
       AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
       AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
-      AIRSIM_AUDIT_BASELINE: ${{ inputs.validation_scope == 'history-swipe' && '0' || '1' }}
+      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -38,11 +38,14 @@ jobs:
         if: inputs.validation_scope != 'compile'
         run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test domain and package policy
-        if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile'
+        if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile' && inputs.validation_scope != 'security'
         run: |
           set -euo pipefail
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+      - name: Verify package policy for security regression
+        if: inputs.validation_scope == 'security'
+        run: python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
       - name: Generate project
         run: |
           set -euo pipefail

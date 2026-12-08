@@ -37,4 +37,5 @@ struct ExternalDialRequest {
     let peer: String
     let owner: SessionOwner?
     let receivedAt: Date
+    var requiresConfirmation = false
 }
