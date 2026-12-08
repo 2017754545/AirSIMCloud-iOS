@@ -1,5 +1,5 @@
 {
-  "source_revision": "ae1a7b14d48860cad9fb0eac6f47d6b034062586",
+  "source_revision": "d07398d9fa2db1db2c34c7a07645d76a80604067",
   "build": "200152",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -59,7 +59,7 @@
     "v2/ios/Tests/AirSIMMediaTests/MediaCanonicalTests.swift": "d1f9944334d3dda6617a9fdc624f61af9e228c159d9e938e8eb897b508fcf298",
     "v2/ios/App/UI/SMSContentText.swift": "da9e5da2f845195d30aaf04e8ab4a5470aff569c5a061efdde4a3443536a3aad",
     "v2/ios/App/Platform/CallPCMRing.h": "056d02f95467b265aeb8a111eb256313891bdd18241c1adde055a97a5c34747c",
-    "v2/ios/App/UI/AccountViews.swift": "7498dc51077ac452de7ab51f80ece63dc9665b3ab008e41e08f73a867bc668e3",
+    "v2/ios/App/UI/AccountViews.swift": "3a34cdfa083124e9550aae21ab1488b748220dfd04125f2a65f4e33426b4483a",
     "v2/ios/AppTests/RecordingFailureTests.swift": "259b6065f682dbc85dd1cdd1fce833ccc9e628f4db146c0e1ff00dc179ff6e87",
     "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/Contents.json": "1658686979dd191f3e9c3ef64ff3024999e4ee347b432d4e8d4d109ff685de17",
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",

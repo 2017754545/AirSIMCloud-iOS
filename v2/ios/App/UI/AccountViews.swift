@@ -206,7 +206,7 @@ struct GatewayDetailView: View {
                     }.buttonStyle(.borderless).disabled(removing)
                         .accessibilityIdentifier("gateway.remove")
                 } footer: {
-                    Text("请先结束通话并等待当前操作完成。移除会吊销该网关密钥；再次加入需要重新登录并在 iPhone 确认。")
+                    Text("移除会吊销网关密钥并中断云端通话连接，实体设备上的呼叫不会因此自动挂断。再次加入需要重新登录并在 iPhone 确认。")
                 }
                 if let error = store.gatewayManagementError { Text(error).font(.footnote).foregroundStyle(p.negative) }
             } else {
