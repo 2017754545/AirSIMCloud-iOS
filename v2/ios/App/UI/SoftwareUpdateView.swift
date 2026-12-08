@@ -47,14 +47,29 @@ struct SoftwareUpdateView: View {
         }.navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("安装 VOXORA 更新？", isPresented: $confirm, titleVisibility: .visible) {
                 Button("继续安装") {
-                    guard canInstall, let result, let url = result.installURL,
-                          let expiry = result.expiresAt, expiry > Date() else { message = "安装链接已过期，请重新检查更新"; return }
-                    openURL(url) { accepted in if !accepted { message = "系统未打开安装请求，请重新检查更新后再试" } }
+                    task?.cancel(); task = Task { await install() }
                 }
                 Button("取消", role: .cancel) {}
             } message: { Text("iOS 将显示安装确认，安装期间 VOXORA 可能会关闭。") }
             .onDisappear { task?.cancel(); task = nil }
             .onChange(of: store.credentials?.identity) { _, _ in task?.cancel(); result = nil; message = nil }
+    }
+    @MainActor private func install() async {
+        guard canInstall, let auth = store.credentials, let previous = result?.release else { return }
+        checking = true; message = nil
+        defer { checking = false }
+        do {
+            let response = try await store.api.post(SoftwareUpdateResponse.self, path: "updates/ios/install", body: SoftwareInstallRequest(build: build), auth: auth)
+            guard !Task.isCancelled, store.credentials?.identity == auth.identity, canInstall else { return }
+            let prepared = try SoftwareUpdateVerifier.verify(response, installedBuild: build)
+            result = prepared
+            guard prepared.release == previous, prepared.state == "update_available" else { message = "更新信息已变化，请确认新版本后再安装"; return }
+            guard let url = prepared.installURL, let expiry = prepared.expiresAt, expiry > Date() else { message = "安装授权已过期，请重试"; return }
+            openURL(url) { accepted in if !accepted { message = "系统未打开安装请求，请重新检查更新后再试" } }
+        } catch {
+            guard !Task.isCancelled, store.credentials?.identity == auth.identity else { return }
+            message = (error as? CloudError)?.code == "update_busy" ? "请先结束通话或等待当前操作完成，再安装更新" : "暂时无法准备安装，请稍后重试。"
+        }
     }
     @MainActor private func check() async {
         guard let auth = store.credentials else { return }

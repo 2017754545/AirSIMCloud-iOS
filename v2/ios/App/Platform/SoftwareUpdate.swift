@@ -25,6 +25,7 @@ struct SoftwareUpdateResponse: Codable, Sendable {
     let downloadUrl, installManifestUrl: String?
     let downloadExpiresAt: Double?
 }
+struct SoftwareInstallRequest: Encodable, Sendable { let build: Int }
 struct VerifiedSoftwareUpdate: Sendable {
     let state: String
     let release: SoftwareRelease?
