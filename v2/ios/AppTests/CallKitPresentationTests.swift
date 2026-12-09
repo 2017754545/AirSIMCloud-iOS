@@ -8,12 +8,12 @@ import CallKit
             accountId: account, principalId: "owner", deviceId: "iphone", absoluteExpiresAt: Date().addingTimeInterval(3600).timeIntervalSince1970 * 1000),
             localSessionId: UUID().uuidString)
     }
-    func testColdStartContactLookupKeepsARealNameBeforeAddingTheNumberMetadata() async {
+    func testColdStartContactLookupReportsOnlyTheContactName() async {
         let store = CloudStore(loadSession: false)
         store.sessionCoordinator.usePreview(login("account-a"))
         store.callerNameLookup = { _ in "李娜" }
         let name = await store.resolveSystemCallerName("+8613800138000")
-        XCTAssertEqual(name, "李娜 · 北京 · 中国移动")
+        XCTAssertEqual(name, "李娜")
         XCTAssertEqual(store.displayName("13800138000"), "李娜")
         store.sessionCoordinator.usePreview(login("account-b"))
         XCTAssertEqual(store.displayName("13800138000"), "13800138000")
@@ -30,13 +30,22 @@ import CallKit
         XCTAssertNil(result)
         XCTAssertEqual(store.displayName("13800138000"), "13800138000")
     }
-    func testNumberRemainsARealPhoneHandleWhenLocationAndCarrierAreDisplayed() {
+    func testSystemRecentsReceiveContactNameAndAnUnmodifiedPhoneHandle() {
         let store = CloudStore(loadSession: false)
         store.contacts = [LocalContact(id: "contact", name: "张伟", numbers: ["13800138000"])]
         let update = CloudCallKit.presentation(peer: "+8613800138000", name: store.systemCallerName("+8613800138000"))
         XCTAssertEqual(update.remoteHandle?.type, .phoneNumber)
         XCTAssertEqual(update.remoteHandle?.value, "+8613800138000")
-        XCTAssertEqual(update.localizedCallerName, "张伟 · 北京 · 中国移动")
+        XCTAssertEqual(update.localizedCallerName, "张伟")
+    }
+    func testUnknownMobileNumberDoesNotCopyLocationIntoSystemRecents() throws {
+        let store = CloudStore(loadSession: false)
+        let peer = "+8613800138000"
+        XCTAssertNotNil(PhoneLocationDirectory.shared?.lookup(peer), "The number has real display metadata")
+        let update = CloudCallKit.presentation(peer: peer, name: store.systemCallerName(peer))
+        XCTAssertEqual(update.remoteHandle?.type, .phoneNumber)
+        XCTAssertEqual(update.remoteHandle?.value, peer)
+        XCTAssertEqual(update.localizedCallerName, peer)
     }
     func testUnknownAndServiceNumbersDoNotAcquireInventedLocation() {
         let store = CloudStore(loadSession: false)
@@ -72,12 +81,12 @@ import CallKit
         }
         let request = Task { await store.dial(peer: "13800138000", route: LineSelection(gateway: gateway, line: line)) }
         await gate.waitUntilRequested()
-        XCTAssertEqual(initial, ["13800138000 · 北京 · 中国移动"], "Call setup must precede a blocked Contacts lookup")
+        XCTAssertEqual(initial, ["13800138000"], "Call setup must precede a blocked Contacts lookup")
         XCTAssertTrue(enriched.isEmpty)
         await gate.finish("李娜")
         await request.value
         await fulfillment(of: [updated], timeout: 2)
-        XCTAssertEqual(enriched, ["李娜 · 北京 · 中国移动"])
+        XCTAssertEqual(enriched, ["李娜"])
     }
 }
 

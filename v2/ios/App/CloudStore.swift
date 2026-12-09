@@ -438,9 +438,9 @@ struct SystemCallRequest: Sendable {
         }?.name ?? resolvedContactNames[normalized] ?? number
     }
     func systemCallerName(_ number: String) -> String {
-        let name = displayName(number)
-        guard let location = PhoneLocationDirectory.shared?.lookup(number) else { return name }
-        return "\(name) · \(location.description)"
+        // CallKit also persists this value in the system Phone recents. Keep
+        // it strictly to contact identity; location/carrier belong in our UI.
+        displayName(number)
     }
     func resolveSystemCallerName(_ number: String) async -> String? {
         guard let owner = credentials?.identity else { return nil }

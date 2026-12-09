@@ -33,6 +33,6 @@ import XCTest
         XCTAssertEqual(store.displayName(""), "")
         XCTAssertEqual(store.displayName("unknown"), "unknown")
         XCTAssertEqual(store.displayName("+8613800138000"), "张伟")
-        XCTAssertEqual(store.systemCallerName("+8613800138000"), "张伟 · 北京 · 中国移动")
+        XCTAssertEqual(store.systemCallerName("+8613800138000"), "张伟")
     }
 }

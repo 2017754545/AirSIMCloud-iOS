@@ -1,6 +1,6 @@
 {
-  "source_revision": "627b6c3628f92350bc3d23fb804dff1425a6c547",
-  "build": "200158",
+  "source_revision": "32650eb82483fd1f6d4879c9729ee1684f029102",
+  "build": "200159",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
     ".github/workflows/ios-audit.yml": "117baa7e6293d8db68eb8d5e615c352d90d18e3f155cca9602006738f08a9017",
@@ -12,7 +12,7 @@
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
     "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/Contents.json": "1658686979dd191f3e9c3ef64ff3024999e4ee347b432d4e8d4d109ff685de17",
     "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/image.png": "2487562a6b78d986ef7445cd968cb38607e21ef42ba015494b2a041897e55d88",
-    "v2/ios/App/CloudStore.swift": "65346378326ab5d9fc5df881379c4d9b2c7bfde9d80511ac2b417c27bfdd02a5",
+    "v2/ios/App/CloudStore.swift": "6b6a04c62f8fcd6ef3a0f48c8fd037c1aaecb54e3d051861ebccc3325dd01e3a",
     "v2/ios/App/Network/AccountModels.swift": "98c5f04e4ddc825151b5ce726a8bd358147ad5dd2722d78dbc0cd377dc121a93",
     "v2/ios/App/Network/CloudAPI.swift": "1895987c87446458950089f186704922ad5218a495555dcc0aea39a6ea752390",
     "v2/ios/App/Platform/CallHardwareIO.c": "9024b4d373c9e26789aabc3d1d52c47efbdb1588a25fe8c401a1abccc775dfe3",
@@ -60,7 +60,7 @@
     "v2/ios/App/UI/VoicemailViews.swift": "e261978ab7c31063fbc3644b3da49388e0c370b2aaf2e71826e1715fa8aa27df",
     "v2/ios/AppTests/AppearanceTests.swift": "fe9c5150b7f451ccaa17345dddfbeed0896a1c701c482bf2480c3de120e39ee6",
     "v2/ios/AppTests/AudioSessionBoundaryTests.swift": "8088d75fd8489eb32e3976b41485c3194a78da04c96e452c46a069b753397a20",
-    "v2/ios/AppTests/CallKitPresentationTests.swift": "791efa408c60974d628c121fe6f649ce7a18d26c88394a55352dcadd18e2c60c",
+    "v2/ios/AppTests/CallKitPresentationTests.swift": "3dff457763755ec48c0c11666360697edf7a0936ccfedce80a9fc0af90cefa2b",
     "v2/ios/AppTests/CallMuteBoundaryTests.swift": "8d53629c331adcf6b71dc7c3ed0e3067d4b3ac20a2d4bddfa02fac8186d519c2",
     "v2/ios/AppTests/CallPCMRingTests.m": "dacb8c41b0cafec38525e855f41e41a98d7fc41f142e3c94b3ca1fe3da114243",
     "v2/ios/AppTests/CallToolsTests.swift": "2c07e15bdf2082ff24f1789720bb524c7311776a3275d5a3207d68db2089585d",
@@ -71,7 +71,7 @@
     "v2/ios/AppTests/HistoryDeletionTests.swift": "c5fde02946cd3794ceaa52d486fedc2c3e9445d48fcab24f36309978be3fa620",
     "v2/ios/AppTests/IncomingEventTests.swift": "56f78c371d2de9ead52167101f143f66744392964acefa0323853e5b126f8143",
     "v2/ios/AppTests/NotificationRoutingTests.swift": "448f25a6947abae9a8aca09837ba6018edb9a90daca28fe81a8af13760395765",
-    "v2/ios/AppTests/PhoneLocationTests.swift": "7f88bb618cdd5b8c27c5e28c8c8e86977ce570f8c7050b3a17f829c3173b8f69",
+    "v2/ios/AppTests/PhoneLocationTests.swift": "81dda2e8a0d5e4c6f73c4dc50a7befd34ea2d2187a7981c4e85e6468ddd680df",
     "v2/ios/AppTests/PhoneNumberSafetyTests.swift": "75824a37db8e159eb6c54c3c3d7eba5a6e3095fd291031f51b12c5063b9fa371",
     "v2/ios/AppTests/PushRegistrationTests.swift": "8d147bd0c8a804516cd177c358bdbb0774d5e61ca842b844720fe5cc1a9b0f13",
     "v2/ios/AppTests/RecordingFailureTests.swift": "51a0abde8fbfcf9551bce2ce23a871da809b8b90149f846b2fb95882191bbd2d",
@@ -101,7 +101,7 @@
     "v2/ios/UITests/HistoryDeletionUITests.swift": "345af62b48d13ee44040d39f29ab03a7f330be566be10c91437c8915ac4490f3",
     "v2/ios/UITests/LaunchPermissionsTests.swift": "e2897a9e00df1f68f6e0d6782db7d3b6f0482b209276c6df2bf13ad9134fec7d",
     "v2/ios/UITests/ThemeSmokeTests.swift": "2625e2604ac15b85cccde60fa3cc3388e23463cb1f568cf530c5cfb93eb1233b",
-    "v2/ios/project.yml": "ec98554a7b5704792fb9a36d80a1942729fd3f4f1fb55eb7f17a7954e6969fe2",
+    "v2/ios/project.yml": "677dc2163d7c7ea17f9dc327cb28b0b048ce9017e5eb0e98125b597c9d3223ad",
     "v2/ios/tools/build-phone-location.py": "4719a47a0fa93d4a05860d1e2abfed1f9252d6ae8fd961792da4f60ed74f77c2",
     "v2/ios/tools/prepare-install.py": "b75abea4710e162108cb57fc1058bfbcf9623188c63927e06d1360b6022a94c9",
     "v2/ios/tools/test-package-policy.py": "55c5225f92d5abbb8c7ef8d64b9ba3ab58823e4607cbbf14c5b9027324b0557b",
@@ -110,7 +110,7 @@
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
   "review_branch": "codex/daybreak-security-round2-20261208",
-  "native_build_source_revision": "714ed010a2bbd731fcb057daf5464e095cce80d1",
-  "native_build_public_commit": "6035b628ae90b01c6be7797af08edfeca0fa5dff",
-  "revision_note": "Signature checker evidence update; native artifact remains bound to its original CI commit."
+  "native_build_source_revision": "32650eb82483fd1f6d4879c9729ee1684f029102",
+  "revision_note": "Signature checker evidence update; native artifact remains bound to its original CI commit.",
+  "version": "2.0.1"
 }
