@@ -68,7 +68,9 @@ class PackagePolicyTests(unittest.TestCase):
                 return verifier.verify(source, hashlib.sha256(source.read_bytes()).hexdigest())
 
     def test_known_main_app_remains_verifiable(self):
-        self.assertEqual(self.check(widget=False, build="200103")["extensions"], [])
+        report=self.check(widget=False, build="200103")
+        self.assertEqual(report["extensions"], [])
+        self.assertEqual(report["signer_sha256"],hashlib.sha256(b"fixture-certificate").hexdigest())
 
     def test_complete_fixture_requires_both_bundle_policies(self):
         self.assertEqual(self.check()["extensions"][0]["bundle_id"], WIDGET)
