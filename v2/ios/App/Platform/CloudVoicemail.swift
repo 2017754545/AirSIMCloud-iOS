@@ -76,6 +76,7 @@ actor VoicemailFiles {
         var offset = 0
     }
     private var download: Download?
+    private var activeSpeech: Set<URL> = []
     init(root: URL? = nil, removeFile: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
         self.removeFile = removeFile
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -125,6 +126,10 @@ actor VoicemailFiles {
         let directory = try directory(owner)
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
         guard urls.count <= 5000 else { throw VoicemailFailure.storage }
+        for url in urls where url.lastPathComponent.hasPrefix("speech-") && !activeSpeech.contains(url) {
+            guard UUID(uuidString: String(url.lastPathComponent.dropFirst(7))) != nil else { continue }
+            try FileManager.default.removeItem(at: url)
+        }
         var result: [LocalVoicemail] = []
         for url in urls where url.pathExtension == "json" {
             guard ((try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 4097) <= 4096 else { throw VoicemailFailure.invalid }
@@ -236,17 +241,19 @@ actor VoicemailFiles {
         let directory = try directory(owner).appendingPathComponent("speech-"+UUID().uuidString,isDirectory:true)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false,
             attributes:[.protectionKey:FileProtectionType.completeUntilFirstUserAuthentication,.posixPermissions:0o700])
+        activeSpeech.insert(directory)
         do {
             return try chunks.enumerated().map { index,data in
                 try Task.checkCancellation()
                 let url = directory.appendingPathComponent("\(index).wav"); try atomic(data,to:url); return url
             }
-        } catch { try? FileManager.default.removeItem(at:directory); throw error }
+        } catch { activeSpeech.remove(directory); try? FileManager.default.removeItem(at:directory); throw error }
     }
     func removeSpeechChunks(_ url: URL, owner: SessionOwner) {
         guard let parent = try? directory(owner), url.deletingLastPathComponent().standardizedFileURL == parent.standardizedFileURL,
               url.lastPathComponent.hasPrefix("speech-"), UUID(uuidString:String(url.lastPathComponent.dropFirst(7))) != nil else { return }
         try? FileManager.default.removeItem(at:url)
+        activeSpeech.remove(url)
     }
     func delete(_ memo: LocalVoicemail, owner: SessionOwner) throws {
         guard memo.acknowledged else { throw VoicemailFailure.storage }

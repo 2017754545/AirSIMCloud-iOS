@@ -38,7 +38,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
         do {
             for path in paths {
                 guard FileManager.default.createFile(atPath: path.path, contents: nil,
-                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else { throw CocoaError(.fileWriteUnknown) }
+                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
                 opened.append(try FileHandle(forWritingTo: path))
             }
         } catch { for file in opened { try? file.close() }; for path in paths { try? FileManager.default.removeItem(at: path) }; throw error }
@@ -102,7 +102,8 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 completion(true, incomplete)
             } catch {
                 try? FileManager.default.removeItem(at: temporary)
-                completion(false, true) // Keep the private raw parts for recovery, never upload them.
+                for path in raw { try? FileManager.default.removeItem(at: path) }
+                completion(false, true)
             }
         }
     }
@@ -170,7 +171,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 guard let self else { return }
                 self.saving = false; self.activeURL = nil
                 if self.owner == savedOwner {
-                    self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，本机音频片段已保留"
+                    self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，临时音频已清理"
                 }
                 self.reload()
             }
@@ -178,6 +179,16 @@ private final class CallRecordingWriter: @unchecked Sendable {
     }
     func reload() {
         guard let directory else { recordings = []; return }
+        // A crash may leave private PCM or a partially assembled CAF behind.
+        // Remove only our exact scratch names; preserve active/final recordings.
+        let all = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in all where url.lastPathComponent.hasPrefix(".") {
+            var name = String(url.lastPathComponent.dropFirst())
+            for suffix in [".local.pcm", ".remote.pcm"] where name.hasSuffix(suffix) { name = String(name.dropLast(suffix.count)) }
+            guard name.hasSuffix(".caf"), UUID(uuidString: String(name.dropLast(4))) != nil,
+                  name != activeURL?.lastPathComponent else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles)) ?? []
         recordings = urls.filter { $0.pathExtension == "caf" && $0 != activeURL }.compactMap { url in
             guard let file = try? AVAudioFile(forReading: url) else { return nil }

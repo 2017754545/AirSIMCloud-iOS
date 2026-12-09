@@ -12,6 +12,27 @@ import AVFAudio
         }
         return predicate()
     }
+    func testReloadPurgesOrphanScratchButPreservesLiveWriterAndOtherFiles() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.bind(owner: SessionOwner(accountId: "scratch", principalId: "owner", deviceId: "iphone"))
+        recorder.start()
+        let live = try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".pcm") }
+        XCTAssertEqual(live.count, 2)
+        let scope = try XCTUnwrap(live.first).split(separator: "/").dropLast().joined(separator: "/")
+        let directory = folder.appendingPathComponent(scope)
+        let orphan = directory.appendingPathComponent(".\(UUID().uuidString).caf.local.pcm")
+        let other = directory.appendingPathComponent("notes.txt")
+        try Data([1, 2]).write(to: orphan); try Data([3]).write(to: other)
+        recorder.reload()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: orphan.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+        for path in live { XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path)) }
+        recorder.append(frame, remote: false); recorder.stop()
+        let saved = await waitUntil { !recorder.saving }; XCTAssertTrue(saved)
+        XCTAssertEqual(recorder.recordings.count, 1)
+    }
     func testPCMWriteFailureStopsVisibleRecordingAndPreservesWrittenAudio() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

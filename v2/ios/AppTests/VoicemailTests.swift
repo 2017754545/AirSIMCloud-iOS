@@ -278,4 +278,19 @@ import Synchronization
         XCTAssertFalse(speech.working);XCTAssertNil(speech.error)
         XCTAssertFalse(try FileManager.default.subpathsOfDirectory(atPath:root.path).contains { $0.hasPrefix("speech-") || $0.contains("/speech-") })
     }
+    func testLoadRemovesCrashedSpeechChunksAndKeepsCurrentRecognitionAudio() async throws {
+        let root=folder();defer { try? FileManager.default.removeItem(at:root) }
+        let files=VoicemailFiles(root:root),(item,wav)=fixture(),memo=try await commit(files,item:item,wav:wav)
+        let active=try await files.speechChunks(memo,owner:owner)
+        let directory=try XCTUnwrap(active.first).deletingLastPathComponent()
+        let orphan=directory.deletingLastPathComponent().appendingPathComponent("speech-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:orphan,withIntermediateDirectories:false)
+        try Data([1,2]).write(to:orphan.appendingPathComponent("0.wav"))
+        let restored=try await files.load(owner)
+        XCTAssertEqual(restored.count,1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:orphan.path))
+        for url in active { XCTAssertTrue(FileManager.default.fileExists(atPath:url.path)) }
+        await files.removeSpeechChunks(directory,owner:owner)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:directory.path))
+    }
 }

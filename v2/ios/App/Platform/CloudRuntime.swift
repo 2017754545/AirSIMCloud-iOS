@@ -78,6 +78,28 @@ import CryptoKit
             }
         }
     }
+    // The secret arrives only over APNs, never in the registration response.
+    // Echo it with the current login and current token so another installation
+    // cannot enable SMS previews by submitting someone else's token.
+    func confirmNotificationReceipt(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        guard userInfo["event"] as? String == "push.challenge" else { return false }
+        guard let store, !store.previewMode, let auth = store.credentials,
+              userInfo["account_id"] as? String == auth.session.accountId,
+              userInfo["device_id"] as? String == auth.session.deviceId,
+              let token = notificationToken,
+              let proofId = userInfo["proof_id"] as? String, UUID(uuidString: proofId) != nil,
+              let proof = userInfo["proof"] as? String, proof.utf8.count == 43,
+              proof.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return true }
+        do {
+            _ = try await store.api.post(PushRegistration.self, path: "devices/push",
+                body: PushReceiptConfirmation(token: token, proofId: proofId, proof: proof), auth: auth)
+        } catch {
+            // Registration retries regenerate an expired receipt challenge.
+            guard self.store === store, store.credentials?.identity == auth.identity else { return true }
+            await registerTokens()
+        }
+        return true
+    }
     static func callUUID(_ eventId: String) -> UUID {
         let bytes = Array(SHA256.hash(data: Data(eventId.utf8)).prefix(16))
         return UUID(uuid: (bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],
@@ -119,6 +141,14 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     let environment: String
     let token: String
     let diagnosticCalls = 1
+}
+private struct PushReceiptConfirmation: Encodable, Sendable {
+    let tokenKind = "background"
+    let environment = "sandbox"
+    let diagnosticCalls = 1
+    let token: String
+    let proofId: String
+    let proof: String
 }
 
 @MainActor final class CloudAppDelegate: NSObject, UIApplicationDelegate,
@@ -172,7 +202,10 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         Task { await CloudRuntime.shared.store?.synchronizeEvents() }
-        completionHandler([.banner, .sound, .badge])
+        if notification.request.content.userInfo["event"] as? String == "push.challenge" {
+            Task { _ = await CloudRuntime.shared.confirmNotificationReceipt(notification.request.content.userInfo) }
+            completionHandler([])
+        } else { completionHandler([.banner, .sound, .badge]) }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
@@ -186,6 +219,7 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         Task {
+            if await CloudRuntime.shared.confirmNotificationReceipt(userInfo) { completionHandler(.newData); return }
             guard let store = CloudRuntime.shared.store, store.credentials != nil else { completionHandler(.noData); return }
             let previous = store.lastSync
             await store.synchronizeEvents()

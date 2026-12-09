@@ -25,6 +25,21 @@ with patch.dict(sys.modules, {"qrcode": types.SimpleNamespace(QRCode=QR, constan
 
 @unittest.skipUnless(os.name == "posix", "requires POSIX ownership and modes")
 class InstallPrivacy(unittest.TestCase):
+    def test_verified_copy_matches_the_open_package_and_is_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"copy.ipa"; data=b"ordinary verified package"
+            tool["verified_copy"](io.BytesIO(data),target,hashlib.sha256(data).hexdigest())
+            self.assertEqual(target.read_bytes(),data)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode),0o600)
+
+    def test_incomplete_copy_does_not_publish_a_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"copy.ipa"
+            with self.assertRaises(ValueError):
+                tool["verified_copy"](io.BytesIO(b"incomplete"),target,hashlib.sha256(b"complete package").hexdigest())
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()),[])
+
     def test_artifacts_are_private_even_when_invoked_with_umask_022(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); package=root/"synthetic.ipa"; package.write_bytes(b"synthetic package")

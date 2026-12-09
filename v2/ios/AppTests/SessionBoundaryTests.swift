@@ -22,6 +22,35 @@ import Synchronization
         }
         return predicate()
     }
+    func testNotificationReceiptUsesCurrentAccountAndAPNsTokenOnly() async throws {
+        let run = UUID().uuidString
+        let requests = Mutex<[Data]>([])
+        SnapshotProtocol.install(run) { response in
+            if response.request.url?.path.hasSuffix("devices/push") == true {
+                requests.withLock { $0.append(response.request.httpBody ?? Data()) }
+                response.finish(object: ["device_id": "iphone-a", "preview_verified": true])
+            } else { response.finish(object: ["messages": [], "events": [], "gateways": [], "calls": []]) }
+        }
+        defer { SnapshotProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(credential("receipt"))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+            configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+        let runtime = CloudRuntime.makeForTesting()
+        runtime.store = store; runtime.notificationToken = String(repeating: "ab", count: 32)
+        let payload: [AnyHashable: Any] = ["event": "push.challenge", "account_id": "account-a", "device_id": "iphone-a",
+            "proof_id": UUID().uuidString, "proof": String(repeating: "A", count: 43)]
+        var wrong = payload; wrong["account_id"] = "account-b"
+        let ignored = await runtime.confirmNotificationReceipt(wrong)
+        XCTAssertTrue(ignored); XCTAssertTrue(requests.withLock { $0.isEmpty })
+        let handled = await runtime.confirmNotificationReceipt(payload)
+        XCTAssertTrue(handled)
+        XCTAssertEqual(requests.withLock { $0.count }, 1)
+        runtime.notificationToken = nil
+        _ = await runtime.confirmNotificationReceipt(payload)
+        XCTAssertEqual(requests.withLock { $0.count }, 1)
+        runtime.store = nil
+    }
     func testLateDialSubmissionCannotClearReplacementLoginCallOrRecording() async throws {
         for account in ["account-a", "account-b"] {
             let run = UUID().uuidString, gate = DialSubmissionGate()

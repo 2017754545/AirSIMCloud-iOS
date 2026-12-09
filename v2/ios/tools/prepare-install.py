@@ -15,7 +15,6 @@ import plistlib
 import re
 import secrets
 import stat
-import shutil
 import sys
 import time
 from urllib.parse import quote, urlencode
@@ -59,6 +58,16 @@ def private_key(path):
         os.close(directory)
 
 
+def package_digest(package):
+    digest = hashlib.sha256()
+    total = 0
+    for chunk in iter(lambda: package.read(1024*1024), b""):
+        total += len(chunk)
+        if total > 1_073_741_824: raise ValueError("source package exceeds size limit")
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
 def main(source, report_path, revision, key_path, output):
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
         raise ValueError("prepare installation on a POSIX host enforcing private ownership and no-follow opens")
@@ -67,9 +76,43 @@ def main(source, report_path, revision, key_path, output):
     if any((parent / ".git").exists() for target in [output, key_path] for parent in target.resolve().parents):
         raise ValueError("install output and key must stay outside the checkout")
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    if report.get("signature_verified") is not True or report.get("sha256") != digest or report.get("bundle_id") != "com.starryxhs.airsim":
-        raise ValueError("a matching macOS signature verification report is required")
+    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as package:
+        info = os.fstat(package.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022 or info.st_nlink != 1 or not 0 < info.st_size <= 1_073_741_824:
+            raise ValueError("source IPA must be a trusted regular file with one link")
+        digest = package_digest(package)
+        if report.get("signature_verified") is not True or report.get("sha256") != digest or report.get("bundle_id") != "com.starryxhs.airsim":
+            raise ValueError("a matching macOS signature verification report is required")
+        _publish(package, report, digest, revision, key_path, output)
+
+
+def verified_copy(package, target, expected):
+    temporary = target.with_name("private-" + secrets.token_hex(16) + ".part")
+    try:
+        package.seek(0)
+        digest = hashlib.sha256()
+        copied_bytes = 0
+        with temporary.open("xb") as copied:
+            for chunk in iter(lambda: package.read(1024*1024), b""):
+                copied_bytes += len(chunk)
+                if copied_bytes > 1_073_741_824: raise ValueError("source package exceeds size limit")
+                digest.update(chunk); copied.write(chunk)
+            copied.flush(); os.fsync(copied.fileno())
+        if digest.hexdigest() != expected:
+            raise ValueError("source package changed while staging")
+        with temporary.open("rb") as copied:
+            if package_digest(copied) != expected:
+                raise ValueError("staged package digest mismatch")
+        os.rename(temporary,target)
+        directory = os.open(target.parent,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try: os.fsync(directory)
+        finally: os.close(directory)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _publish(package, report, digest, revision, key_path, output):
     key = private_key(key_path)
     if not re.fullmatch(rb"[0-9a-f]{64}", key):
         raise ValueError("invalid distribution key")
@@ -83,7 +126,7 @@ def main(source, report_path, revision, key_path, output):
     private_directory(output)
     destination.mkdir(mode=0o700, exist_ok=False)
     ipa_name = f"AirSIMCloudV2-{revision}-signed.ipa"
-    shutil.copyfile(source, destination / ipa_name)
+    verified_copy(package, destination / ipa_name, digest)
     ipa_url, manifest_url, page_url = signed(ipa_name), signed("manifest.plist"), signed("index.html")
     manifest = {"items": [{"assets": [{"kind": "software-package", "url": ipa_url}], "metadata": {
         "bundle-identifier": report["bundle_id"], "bundle-version": report["build"], "kind": "software", "title": "VOXORA"
