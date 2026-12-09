@@ -1,5 +1,5 @@
 {
-  "source_revision": "714ed010a2bbd731fcb057daf5464e095cce80d1",
+  "source_revision": "627b6c3628f92350bc3d23fb804dff1425a6c547",
   "build": "200158",
   "main_bundle_id": "com.starryxhs.airsim",
   "file_sha256": {
@@ -104,10 +104,13 @@
     "v2/ios/project.yml": "ec98554a7b5704792fb9a36d80a1942729fd3f4f1fb55eb7f17a7954e6969fe2",
     "v2/ios/tools/build-phone-location.py": "4719a47a0fa93d4a05860d1e2abfed1f9252d6ae8fd961792da4f60ed74f77c2",
     "v2/ios/tools/prepare-install.py": "b75abea4710e162108cb57fc1058bfbcf9623188c63927e06d1360b6022a94c9",
-    "v2/ios/tools/test-package-policy.py": "46ce0648a3a99c5864fe0b51854ba122853429579b3df668e691a4b47b092012",
+    "v2/ios/tools/test-package-policy.py": "55c5225f92d5abbb8c7ef8d64b9ba3ab58823e4607cbbf14c5b9027324b0557b",
     "v2/ios/tools/test-prepare-install.py": "12f5a0827c472b0a7e772db922381ad430842a471294f0778ad667d59b28173e",
-    "v2/ios/tools/verify-signed-package.py": "f1ae7e2978afccb35ef6a061a3676d32b6184a50a4cb526b72791946c608f450"
+    "v2/ios/tools/verify-signed-package.py": "303f453f246cdd9df86a14d428f0df97f2a9622ce776940fcda78d009a9abab5"
   },
   "scope": "iOS compile source only; no private Git history, server, Android, gateway, distribution or signing material",
-  "review_branch": "codex/daybreak-security-round2-20261208"
+  "review_branch": "codex/daybreak-security-round2-20261208",
+  "native_build_source_revision": "714ed010a2bbd731fcb057daf5464e095cce80d1",
+  "native_build_public_commit": "6035b628ae90b01c6be7797af08edfeca0fa5dff",
+  "revision_note": "Signature checker evidence update; native artifact remains bound to its original CI commit."
 }
