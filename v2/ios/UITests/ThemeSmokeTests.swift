@@ -655,7 +655,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(member.waitForExistence(timeout: 10))
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
         XCTAssertEqual(member.frame.height, totp.frame.height, accuracy: 2)
-        member.tap(); member.typeText("tenant-a/owner-a")
+        member.tap(); member.typeText("demouser")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         let done = app.buttons["login.dismissKeyboard"]
         XCTAssertTrue(done.isHittable); done.tap()

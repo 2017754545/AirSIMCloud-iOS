@@ -8,7 +8,6 @@ settings:
     VOXORA_DISTRIBUTION: testflight
 targets:
   AirSIMCloudV2:
-    productName: Voxora
     dependencies:
       - target: VOXORAWidgets
         embed: true
@@ -17,12 +16,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios
+        PRODUCT_NAME: Voxora
         PRODUCT_MODULE_NAME: AirSIMCloudV2
         CODE_SIGN_ENTITLEMENTS: Config/VOXORA.entitlements
   AirSIMCloudV2Tests:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Voxora.app/Voxora
+        BUNDLE_LOADER: $(TEST_HOST)
   AirSIMCloudV2UITests:
     settings:
       base:
