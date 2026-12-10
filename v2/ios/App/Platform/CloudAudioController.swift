@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AirSIMMedia
 import UIKit
 @preconcurrency import AVFAudio
 
@@ -205,8 +206,8 @@ struct CallIOProgress {
     private(set) var outputMissingSamples: UInt64 = 0
     private var routeObserver: NSObjectProtocol?
     private var interruptionObserver: NSObjectProtocol?
-    init(api: CloudAPI) {
-        transport = CloudMediaTransport(api: api)
+    init(api: CloudAPI,keyProvider:@escaping MediaPeerKeyProvider = {try E2EKeyVault.load(owner:$0,gateway:$1)}) {
+        transport = CloudMediaTransport(api: api,keyProvider:keyProvider)
         interpreter.onSpeak = { [weak self] text, toRemote in self?.speak(text, toRemote: toRemote) }
         routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { @Sendable [weak self] _ in
             Task { @MainActor in

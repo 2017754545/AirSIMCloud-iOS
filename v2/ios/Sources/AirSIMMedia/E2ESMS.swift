@@ -44,7 +44,9 @@ public struct E2ESMS: Codable, Sendable {
         try metadata.validate(now:now)
         let plain=Data(text.utf8)
         guard !plain.isEmpty,plain.count<=16384,!records.isEmpty,records.count<=16 else {throw E2EError.invalidEnvelope}
-        let key=SymmetricKey(size:.bits256),root=key.withUnsafeBytes{Data($0)}
+        let key=SymmetricKey(size:.bits256)
+        var root=key.withUnsafeBytes{Data($0)}
+        defer{root.resetBytes(in:root.startIndex..<root.endIndex)}
         let cipher=try AES.GCM.seal(plain,using:key,authenticating:metadata.authenticatedData)
         guard let payload=cipher.combined else {throw E2EError.invalidEnvelope}
         let recipients=try records.map { record in

@@ -83,7 +83,9 @@ extension CloudStore {
                ["incoming", "outgoing"].contains(direction), let at = event.payload.occurredAt, at.isFinite,
                !delivery.isEmpty, !line.isEmpty, !peer.isEmpty {
                 let message = SMSDTO(gatewayId: event.gatewayId, deliveryId: delivery, actualLineId: line, direction: direction, peer: peer, body: body, occurredAt: at)
-                messages.append(message); match = message
+                guard let owner=credentials?.owner else {return}
+                let decoded=decodeSMS(message,owner)
+                messages.append(decoded); match = decoded
             }
             guard let match else { errorMessage = "该通知对应的短信暂不可用"; return }
             callScreenHidden = presentedCall != nil || pendingDial != nil

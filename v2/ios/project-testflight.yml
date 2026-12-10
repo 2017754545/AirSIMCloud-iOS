@@ -44,6 +44,9 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Notifications]
+    dependencies:
+      - package: AirSIMDomain
+        product: AirSIMMedia
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.notifications

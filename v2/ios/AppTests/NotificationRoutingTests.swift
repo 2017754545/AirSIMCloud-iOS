@@ -36,7 +36,11 @@ import Synchronization
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
         configuration.httpAdditionalHeaders = ["x-airsim-unit-test":run]
-        return CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: configuration)
+        let store=CloudStore(loadSession:false,sessionCoordinator:coordinator,configuration:configuration)
+        // Routing fixtures supply already decoded SMS; cryptographic admission
+        // has independent authenticated-envelope and cross-tenant tests.
+        store.decodeSMS={value,_ in value}
+        return store
     }
     func testExactRetainedEventOpensOlderSMSInsteadOfNewestMessageOrDefaultTab() async throws {
         let run = UUID().uuidString, paths = NotificationPaths()

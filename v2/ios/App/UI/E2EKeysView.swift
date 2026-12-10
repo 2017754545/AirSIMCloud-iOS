@@ -8,7 +8,7 @@ struct E2EKeysView: View {
     @State private var candidate:E2ETrustRecord?
     @State private var failure:String?
     @State private var revision=UUID()
-    private var gatewayIDs:Set<String> {Set(store.gateways.filter{!$0.isPending}.map(\.gatewayId))}
+    private var gatewayIDs:[String] {store.gateways.filter{!$0.isPending}.map(\.gatewayId)}
     var body: some View {
         Form {
             Section {

@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import Observation
 import Darwin
+import AirSIMMedia
 
 struct VoicemailPolicy: Codable, Sendable, Equatable {
     var enabled = false
@@ -68,6 +69,7 @@ enum VoicemailFailure: LocalizedError {
 // All file I/O and authentication of downloaded audio run away from the UI actor.
 actor VoicemailFiles {
     private let root: URL
+    private let requireE2EE:Bool
     private let removeFile: @Sendable (URL) throws -> Void
     private struct Download {
         let token: UUID, directory: URL, temporary: URL
@@ -78,6 +80,7 @@ actor VoicemailFiles {
     private var download: Download?
     private var activeSpeech: Set<URL> = []
     init(root: URL? = nil, removeFile: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
+        requireE2EE=root==nil && Bundle.main.object(forInfoDictionaryKey:"VoxoraDistribution") as? String == "testflight"
         self.removeFile = removeFile
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Voicemail", isDirectory: true)
@@ -168,13 +171,25 @@ actor VoicemailFiles {
         let temporary = directory.appendingPathComponent("download-\(token.uuidString).part")
         guard FileManager.default.createFile(atPath: temporary.path, contents: nil,
             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .posixPermissions: 0o600]) else { throw VoicemailFailure.storage }
+        let handle:FileHandle
+        do{handle=try FileHandle(forWritingTo:temporary)}catch{try? FileManager.default.removeItem(at:temporary);throw error}
         let key = SymmetricKey(size: .bits256), prefix = AES.GCM.Nonce().withUnsafeBytes { Data($0.prefix(8)) }
         let memo = LocalVoicemail(gatewayId: gateway, item: item, receiptId: UUID().uuidString.lowercased(), acknowledged: false)
+        var keyData=key.withUnsafeBytes {Data($0)}
+        defer{keyData.resetBytes(in:keyData.startIndex..<keyData.endIndex)}
+        let wireKey:String
+        do {
+            if requireE2EE {
+                guard let record=try E2EKeyVault.load(owner:owner,gateway:gateway) else {throw E2EError.untrustedPeer}
+                let now=Int64(Date().timeIntervalSince1970*1000)
+                wireKey=try E2EMessage.seal(keyData,record:record,purpose:.voicemailKey,line:item.actualLineId,operation:item.id,
+                    instance:memo.receiptId,generation:Int64(item.generation),expires:now+3600000,now:now).encoded()
+            } else {wireKey=keyData.base64URL}
+        }catch {try? handle.close();try? FileManager.default.removeItem(at:temporary);throw error}
         download = Download(token: token, directory: directory, temporary: temporary, memo: memo,
-            handle: try FileHandle(forWritingTo: temporary), key: key, prefix: prefix)
-        let keyData = key.withUnsafeBytes { Data($0) }
+            handle: handle, key: key, prefix: prefix)
         return VoicemailTransfer(token: token, params: VoicemailTransferParams(id: item.id, sha256: item.sha256, bytes: item.bytes,
-            offset: 0, key: keyData.base64URL, noncePrefix: prefix.base64URL, receiptId: memo.receiptId))
+            offset: 0, key: wireKey, noncePrefix: prefix.base64URL, receiptId: memo.receiptId))
     }
     func append(_ chunk: VoicemailChunk, token: UUID) throws {
         try Task.checkCancellation()
@@ -188,14 +203,24 @@ actor VoicemailFiles {
         let sealed = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: nonce), ciphertext: encrypted.dropLast(16), tag: encrypted.suffix(16))
         let aad = Data("\(item.id):\(item.sha256):\(value.offset):\(item.bytes)".utf8)
         let plain = try AES.GCM.open(sealed, using: value.key, authenticating: aad)
-        try value.handle.write(contentsOf: plain); value.offset += plain.count
-        if value.offset == item.bytes {
-            guard let token = chunk.transferToken, let decoded = Data(base64URL: token), decoded.count == 32 else { throw VoicemailFailure.invalid }
+        if value.offset+plain.count == item.bytes {
+            guard let supplied=chunk.transferToken,let decoded=Data(base64URL:supplied) else {throw VoicemailFailure.invalid}
+            let token:String
+            if decoded.count==60 {
+                let sealed=try AES.GCM.SealedBox(combined:decoded)
+                let aad=Data("voxora.vm.receipt.v1:\(item.id):\(item.sha256):\(item.bytes):\(value.memo.receiptId)".utf8)
+                var proof=try AES.GCM.open(sealed,using:value.key,authenticating:aad)
+                defer{proof.resetBytes(in:proof.startIndex..<proof.endIndex)}
+                guard proof.count==32 else {throw VoicemailFailure.invalid};token=proof.base64URL
+            } else {
+                guard !requireE2EE,decoded.count==32 else {throw VoicemailFailure.invalid};token=supplied
+            }
             guard let expiry = chunk.transferExpiresAt, expiry.isFinite, expiry > Date().timeIntervalSince1970 * 1000,
                   expiry <= Date().timeIntervalSince1970 * 1000 + 20 * 60_000 else { throw VoicemailFailure.invalid }
             value.memo.transferToken = token
             value.memo.transferExpiresAt = expiry
         }
+        try value.handle.write(contentsOf:plain);value.offset += plain.count
         download = value
     }
     func finish(token: UUID) throws -> LocalVoicemail {

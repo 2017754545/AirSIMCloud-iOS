@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import AirSIMMedia
+typealias MediaPeerKeyProvider = @Sendable (SessionOwner,String)throws -> E2ETrustRecord?
 
 enum CloudMediaError: LocalizedError {
     case unavailable, invalidFrame, unconfirmed, untrustedPeer
@@ -35,6 +36,7 @@ private struct MediaLease: Sendable {
 /// One transport per logical device. Keys stay in memory and never appear in a URL or log.
 actor CloudMediaTransport {
     private let api: CloudAPI
+    private let keyProvider:MediaPeerKeyProvider
     private var lease: MediaLease?
     private var pendingStop: MediaLease?
     private var stopOperation: String?
@@ -46,7 +48,7 @@ actor CloudMediaTransport {
     private var sequence: UInt32 = 0
     private var canSend = false
     private var stopped = true
-    init(api: CloudAPI) { self.api = api }
+    init(api: CloudAPI,keyProvider:@escaping MediaPeerKeyProvider = {try E2EKeyVault.load(owner:$0,gateway:$1)}) { self.api = api;self.keyProvider=keyProvider }
 
     func start(call: CallDTO, auth: SessionCredentials, early: Bool,
                ready: @escaping @MainActor @Sendable () -> Void = {},
@@ -74,7 +76,8 @@ actor CloudMediaTransport {
         let commandId = UUID().uuidString.lowercased()
         let wrappedKey:String
         if Bundle.main.object(forInfoDictionaryKey:"VoxoraDistribution") as? String == "testflight" {
-            guard let record=try E2EKeyVault.load(owner:auth.owner,gateway:call.gatewayId) else {throw CloudMediaError.untrustedPeer}
+            guard let record=try keyProvider(auth.owner,call.gatewayId) else {throw CloudMediaError.untrustedPeer}
+            _ = try record.validate(expected:E2EKeyVault.scope(owner:auth.owner,gateway:call.gatewayId),role:.client)
             wrappedKey=try E2EMessage.seal(root,record:record,purpose:.mediaKey,line:call.actualLineId,
                 operation:call.callId,instance:id,generation:Int64(call.generation),expires:expiresAt,
                 now:Int64(Date().timeIntervalSince1970*1000)).encoded()

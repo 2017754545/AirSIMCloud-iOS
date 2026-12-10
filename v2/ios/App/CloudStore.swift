@@ -2,6 +2,7 @@ import SwiftUI
 import Observation
 import Contacts
 import AVFAudio
+import UserNotifications
 
 struct LineSelection: Hashable, Identifiable, Sendable {
     let gateway: GatewayDTO
@@ -66,6 +67,7 @@ struct SystemCallRequest: Sendable {
     var gateways: [GatewayDTO] = []
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
+    @ObservationIgnored var decodeSMS:@MainActor (SMSDTO,SessionOwner)->SMSDTO = {E2ESMSCodec.decode($0,owner:$1)}
     var deletingHistory = false
     @ObservationIgnored var historyRevision = 0
     var gatewayManagementError: String?
@@ -142,7 +144,11 @@ struct SystemCallRequest: Sendable {
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
             guard let self else { return }
-            if old?.identity != next?.identity { SharedWidgetStore.clear() }
+            if old?.identity != next?.identity {
+                SharedWidgetStore.clear()
+                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+                UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            }
             self.audio.recorder.bind(owner: next?.owner)
             if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
@@ -332,7 +338,7 @@ struct SystemCallRequest: Sendable {
             let result = try await (directory, history, sms)
             guard credentials?.identity == auth.identity else { return false }
             guard revision == historyRevision else { return false }
-            gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
+            gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages.map{decodeSMS($0,auth.owner)}
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
             let previousCallID = presentedCall?.id
@@ -603,8 +609,11 @@ struct SystemCallRequest: Sendable {
               route.gateway.online else {
             errorMessage = "所确认的短信线路已不可用，请重新选择并确认"; return false
         }
-        return await submit(kind: "send_sms", route: route, payload: ["peer": draft.peer, "text": draft.text],
-            operationId: draft.id.uuidString.lowercased(), expectedLoginId: draft.loginId)
+        do {
+            let id=draft.id.uuidString.lowercased()
+            let text=try E2ESMSCodec.encode(draft.text,peer:draft.peer,auth:auth,gateway:draft.gatewayId,line:draft.lineId,command:id)
+            return await submit(kind:"send_sms",route:route,payload:["peer":draft.peer,"text":text],operationId:id,expectedLoginId:draft.loginId)
+        }catch {errorMessage="请先在“我的—设备密钥”中导入并核对当前网关密钥";return false}
     }
     @discardableResult
     func submit(kind: String, route: LineSelection, payload: [String: String] = [:], call: CallDTO? = nil, operationId: String? = nil, expectedLoginId: String? = nil) async -> Bool {

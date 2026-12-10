@@ -1,8 +1,18 @@
 import XCTest
 import Synchronization
+import CryptoKit
+import AirSIMMedia
 @testable import AirSIMCloudV2
 
 @MainActor final class SessionBoundaryTests: XCTestCase {
+    private nonisolated static func fixtureTrust(_ owner:SessionOwner,_ gateway:String)throws -> E2ETrustRecord? {
+        let local=P256.KeyAgreement.PrivateKey(),peer=P256.KeyAgreement.PrivateKey()
+        let scope=try E2EScope(accountID:owner.accountId,principalID:owner.principalId,deviceID:owner.deviceId,gatewayID:gateway)
+        return try E2ETrustRecord(scope:scope,localRole:.client,privateKey:local.rawRepresentation,peerPublicKey:peer.publicKey.x963Representation,
+            localKeyID:E2EEnvelope.keyID(local.publicKey),peerKeyID:E2EEnvelope.keyID(peer.publicKey),epoch:1)
+    }
+    private func testTransport(api:CloudAPI)->CloudMediaTransport {CloudMediaTransport(api:api,keyProvider:Self.fixtureTrust)}
+    private func testAudio(api:CloudAPI)->CloudAudioController {CloudAudioController(api:api,keyProvider:Self.fixtureTrust)}
     private let now = 1_800_000_000_000.0
     private func credential(_ token: String, account: String = "account-a", principal: String = "owner-a") -> SessionCredentials {
         SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: account,
@@ -168,7 +178,7 @@ import Synchronization
         let old = credential("old")
         try coordinator.restore(old)
         let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
-        let transport = CloudMediaTransport(api: api)
+        let transport = testTransport(api: api)
         let call = CallDTO(gatewayId: "gateway-a", callId: "exact-call", generation: 7, actualLineId: "sim-2",
                            state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
         do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) }
@@ -203,7 +213,7 @@ import Synchronization
             let old = credential("old")
             try coordinator.restore(old)
             let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
-            let transport = CloudMediaTransport(api: api)
+            let transport = testTransport(api: api)
             var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 1, actualLineId: "sim-1",
                               state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
             do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
@@ -262,7 +272,7 @@ import Synchronization
             let old = credential("old")
             let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
             try coordinator.restore(old)
-            let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+            let transport = testTransport(api: CloudAPI(coordinator: coordinator,
                 configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
             var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
                 state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
@@ -288,7 +298,7 @@ import Synchronization
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         let auth = credential("retry")
         try coordinator.restore(auth)
-        let audio = CloudAudioController(api: CloudAPI(coordinator: coordinator,
+        let audio = testAudio(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
         let call = CallDTO(gatewayId: "gateway-a", callId: "same-call", generation: 7, actualLineId: "sim-2",
             state: "active", peer: "", startedAt: now)
@@ -316,7 +326,7 @@ import Synchronization
         let old = credential("old")
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
-        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+        let transport = testTransport(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SnapshotProtocol.self)))
         let first = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-1",
             state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
@@ -342,7 +352,7 @@ import Synchronization
         let old = credential("old")
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
-        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+        let transport = testTransport(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
         var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
             state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)

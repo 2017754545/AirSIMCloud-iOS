@@ -18,6 +18,25 @@ import Synchronization
         return (item, wav)
     }
     private func folder() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+    func testEncryptedReceiptIsAuthenticatedBeforeWritingTheFinalAudioChunk()async throws {
+        let root=folder();defer{try? FileManager.default.removeItem(at:root)}
+        let files=VoicemailFiles(root:root), (item,wav)=fixture(seconds:1)
+        let plan=try await files.begin(owner:owner,gateway:"gateway-test",item:item)
+        var value=try chunk(plan,item:item,wav:wav,offset:0)
+        let proof=Data(repeating:31,count:32),key=SymmetricKey(data:decode(plan.params.key!))
+        let aad=Data("voxora.vm.receipt.v1:\(item.id):\(item.sha256):\(item.bytes):\(plan.params.receiptId!)".utf8)
+        let sealed=try AES.GCM.seal(proof,using:key,authenticating:aad)
+        let valid=try XCTUnwrap(sealed.combined)
+        func encode(_ data:Data)->String {data.base64EncodedString().replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")}
+        var changed=valid;changed[changed.startIndex+12] ^= 1;value.transferToken=encode(changed)
+        do{try await files.append(value,token:plan.token);XCTFail("Altered receipt must be rejected")}catch{}
+        value.transferToken=encode(valid)
+        try await files.append(value,token:plan.token)
+        let memo=try await files.finish(token:plan.token)
+        XCTAssertEqual(memo.transferToken,encode(proof))
+        let url=try await files.audio(memo,owner:owner)
+        XCTAssertEqual(try Data(contentsOf:url),wav,"Rejected receipt must not leave a duplicate audio chunk")
+    }
     private func decode(_ value: String) -> Data {
         Data(base64Encoded: value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") + String(repeating: "=", count: (4 - value.count % 4) % 4))!
     }
