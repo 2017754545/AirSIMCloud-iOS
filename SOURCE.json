@@ -1,5 +1,5 @@
 {
-  "source_revision": "b3a11a3f60bac61c773025d8197222e5090bc30c",
+  "source_revision": "0c9aa38c7ec2b2880a31ad8688fada5be4418fb9",
   "build": "200161",
   "version": "2.0.3",
   "main_bundle_id": "com.voxora.ios",
@@ -7,7 +7,7 @@
   "review_branch": "codex/voxora-testflight-20261210",
   "file_sha256": {
     ".github/workflows/ios-audit.yml": "8c68540e558a9dde7c8afdd3722447943fa18d9e35943f097a53c9eeced343b1",
-    "ci/boot-simulator.py": "2850af825c923f297806bc5101b403dcff443678935f42e460c8b28dcc8c9bab",
+    "ci/boot-simulator.py": "e60e268f311d9deb179274ec80a81a8ffa6490f2b09a5129cececa4ea1716863",
     "ci/decrypt-ios-verification.swift": "7cff73d098010457570f39de0631c4b0503fc089698440158f82d181d6e802b6",
     "ci/ensure-simulator.py": "d255a7471b4cebab68ff7d0ec28d9f993f2670da592a0be43e0474599d4ec8bd",
     "ci/inspect-native-result.py": "94b23e493e2c8ab937932a07c9c6bbba939bb0a666bd1c8d523cbcd8599df2d8",
