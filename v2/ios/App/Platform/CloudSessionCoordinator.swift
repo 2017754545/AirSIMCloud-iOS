@@ -60,7 +60,7 @@ enum CloudSessionError: LocalizedError {
 
     private func fresh(_ auth: SessionCredentials, now: Double) -> Bool {
         guard now < auth.session.absoluteExpiresAt - 60_000, let verified = auth.verifiedAt else { return false }
-        return verified <= now + 60_000 && now - verified < 25 * 60_000
+        return verified <= now + 60_000
     }
     func authorize(_ supplied: SessionCredentials) async throws -> SessionCredentials {
         guard let current = credentials, current.identity == supplied.identity else { throw CloudSessionError.sessionChanged }
@@ -71,7 +71,7 @@ enum CloudSessionError: LocalizedError {
             // Existing installations without a device grant can keep using their
             // access token until the server rejects it, but never beyond its cap.
             if now < current.session.absoluteExpiresAt,
-               current.verifiedAt == nil || (current.verifiedAt! <= now + 60_000 && now - current.verifiedAt! < 30 * 60_000) { return current }
+               current.verifiedAt == nil || current.verifiedAt! <= now + 60_000 { return current }
             try clear(); throw CloudSessionError.signInRequired
         }
         guard let expires = current.refreshExpiresAt, expires > now,
@@ -142,6 +142,6 @@ enum CloudSessionError: LocalizedError {
         guard let current = credentials, current.accessToken == auth.accessToken, rotation == nil else { return }
         // A fresh access token being rejected is a revocation, not an expiry.
         if fresh(current, now: clock()) { rejected(auth) }
-        // An idle/expired token is renewed once by the next connection attempt.
+        // An expired token is renewed once by the next connection attempt.
     }
 }

@@ -5,9 +5,9 @@ import Synchronization
 @MainActor final class SessionRefreshTests: XCTestCase {
     private let now = 1_800_000_000_000.0
     private func credential(_ token: String, identity: String? = "login-a", verified: Double? = nil,
-                            device: String = "iphone-a", remember: Bool = true) -> SessionCredentials {
+                            device: String = "iphone-a", remember: Bool = true, expiring: Bool = false, expiry: Double? = nil) -> SessionCredentials {
         SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: "account-a",
-            principalId: "owner-a", deviceId: device, absoluteExpiresAt: now + 12 * 60 * 60_000),
+            principalId: "owner-a", deviceId: device, absoluteExpiresAt: expiry ?? now + (expiring ? 30_000 : 12 * 60 * 60_000)),
             refreshToken: remember ? "refresh-\(token)" : nil,
             refreshExpiresAt: remember ? now + 30 * 24 * 60 * 60_000 : nil,
             refreshIdleExpiresAt: remember ? now + 7 * 24 * 60 * 60_000 : nil,
@@ -16,7 +16,7 @@ import Synchronization
     func testConcurrentForegroundPushAndCallTasksShareOneRotation() async throws {
         var writes: [SessionCredentials] = [], requests = 0
         let coordinator = CloudSessionCoordinator(persist: { writes.append($0) }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         coordinator.renew = { auth in
             requests += 1
@@ -43,7 +43,7 @@ import Synchronization
     }
     func testLostRefreshResponseIsNeverReplayedIncludingAfterRestart() async throws {
         var stored: SessionCredentials?, requests = 0
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         let coordinator = CloudSessionCoordinator(persist: { stored = $0 }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
         coordinator.renew = { _ in requests += 1; throw URLError(.timedOut) }
@@ -61,7 +61,7 @@ import Synchronization
         XCTAssertEqual(requests, 1)
     }
     func testNewLoginCannotBeOverwrittenByLateRefresh() async throws {
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         var resume: CheckedContinuation<SessionCredentials, Never>?, discarded: [String] = []
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
@@ -81,7 +81,7 @@ import Synchronization
     func testLogoutWhileRefreshingCannotResurrectCredentials() async throws {
         var resume: CheckedContinuation<SessionCredentials, Never>?
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         coordinator.renew = { _ in await withCheckedContinuation { resume = $0 } }
         let pending = Task { try await coordinator.authorize(old) }
@@ -94,7 +94,7 @@ import Synchronization
     func testLockedKeychainDoesNotSendOneShotToken() async throws {
         var requests = 0
         let coordinator = CloudSessionCoordinator(persist: { _ in throw SessionVault.VaultError.unavailable }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         coordinator.renew = { _ in requests += 1; return self.credential("new") }
         do { _ = try await coordinator.authorize(old); XCTFail("Expected locked Keychain") } catch {}
@@ -107,7 +107,7 @@ import Synchronization
             if value.accessToken == "new" { throw SessionVault.VaultError.unavailable }
             stored = value
         }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         coordinator.renew = { _ in self.credential("new", identity: nil) }
         coordinator.discard = { discarded.append($0.accessToken) }
@@ -118,7 +118,7 @@ import Synchronization
         XCTAssertEqual(discarded, ["new"])
     }
     func testRefreshRejectsAnotherDeviceAndExtendedGrantLifetime() async throws {
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         for wrongDevice in [true, false] {
             let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
             try coordinator.restore(old)
@@ -131,10 +131,23 @@ import Synchronization
             XCTAssertNil(coordinator.credentials)
         }
     }
+    func testInactivityDoesNotClearOrRotateAnUnexpiredLogin() async throws {
+        for remembered in [false, true] {
+            var requests = 0
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            let old = credential("idle", verified: now - 11 * 60 * 60_000, remember: remembered)
+            try coordinator.restore(old)
+            coordinator.renew = { _ in requests += 1; throw URLError(.notConnectedToInternet) }
+            let current = try await coordinator.authorize(old)
+            XCTAssertEqual(current.accessToken, old.accessToken)
+            XCTAssertEqual(coordinator.credentials?.identity, old.identity)
+            XCTAssertEqual(requests, 0, "Inactivity must not trigger a network request or sign-out")
+        }
+    }
     func testNoRememberedGrantExpiresWithoutSilentLoginOrRetry() async throws {
         var requests = 0
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000, remember: false)
+        let old = credential("old", verified: now - 31 * 60_000, remember: false, expiry: now - 1)
         try coordinator.restore(old)
         coordinator.renew = { _ in requests += 1; return self.credential("new") }
         do { _ = try await coordinator.authorize(old); XCTFail("MFA must be required") } catch {}
@@ -144,7 +157,7 @@ import Synchronization
     func testOldResponseCannotClearOrExtendRotatedOrReplacedLogin() async throws {
         var time = now
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { time })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         coordinator.renew = { _ in self.credential("new") }
         let new = try await coordinator.authorize(old)
@@ -179,7 +192,7 @@ import Synchronization
         configuration.protocolClasses = [SessionStubProtocol.self]
         configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
-        let old = credential("old", verified: now - 31 * 60_000)
+        let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
         let new = credential("new", identity: nil)
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase

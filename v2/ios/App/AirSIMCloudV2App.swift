@@ -161,7 +161,7 @@ struct LoginView: View {
     @AppStorage("cloud-v2-member") private var member = ""
     @State private var password = ""
     @State private var totp = ""
-    @State private var rememberDevice = false
+    private let rememberDevice = true
     @State private var verification = LoginVerification()
     private enum Field: Hashable { case member, password, totp }
     @FocusState private var focusedField: Field?
@@ -189,8 +189,6 @@ struct LoginView: View {
                         let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                         if digits != value { totp = digits }
                     }
-            } footer: {
-                Text("输入分配给你的用户名，无需填写账户前缀。")
             }
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             if verification.mode == .email {
@@ -212,9 +210,8 @@ struct LoginView: View {
                 }
             }
             Section {
-                Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
-            } footer: {
-                Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
+                Text("登录状态由此 iPhone 的钥匙串安全保存，空闲或锁屏不会自动退出。主动退出或授权失效后需要重新登录。")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Button {

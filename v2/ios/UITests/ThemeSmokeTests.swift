@@ -683,12 +683,8 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertEqual(app.alerts.count, 0, "Startup errors must fail the theme check")
             XCTAssertTrue(app.buttons["login.submit"].exists)
             XCTAssertTrue(app.buttons["login.submit"].isHittable)
-            let remembered = app.switches["login.rememberDevice"]
-            XCTAssertTrue(remembered.exists)
-            XCTAssertEqual(remembered.value as? String, "0")
-            tapSwitchControl(remembered)
-            XCTAssertEqual(remembered.value as? String, "1")
-            tapSwitchControl(remembered)
+            XCTAssertFalse(app.switches["login.rememberDevice"].exists)
+            XCTAssertFalse(app.staticTexts["输入分配给你的用户名，无需填写账户前缀。"].exists)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "login-\(theme)"
             screenshot.lifetime = .keepAlways
