@@ -3,7 +3,7 @@ import json, os, subprocess, sys
 from pathlib import Path
 
 def run(*args):
-    return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
+    return subprocess.check_output(["xcrun", "simctl", *args], text=True,timeout=60).strip()
 
 def version(value):
     return tuple(int(x) for x in value.split("."))

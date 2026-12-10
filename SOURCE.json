@@ -1,15 +1,15 @@
 {
-  "source_revision": "6c1c35ffd8d49e6990652e84e41f1834c0012934",
+  "source_revision": "5426122fcf24fe1ab46e7fb3f4dbf793b7ec8913",
   "build": "200160",
   "version": "2.0.2",
   "main_bundle_id": "com.voxora.ios",
   "scope": "testflight-compile-and-isolation",
   "review_branch": "codex/voxora-testflight-20261210",
   "file_sha256": {
-    ".github/workflows/ios-audit.yml": "15f6546d1f77c8986b88ec9679e3fb1d04dae0e4fef80863582da9e1e660d5a5",
+    ".github/workflows/ios-audit.yml": "4da4c33690a09f52f045f8f335ba5694c36884468aefbfa4491a4e25588e91a5",
     "ci/boot-simulator.py": "2850af825c923f297806bc5101b403dcff443678935f42e460c8b28dcc8c9bab",
     "ci/decrypt-ios-verification.swift": "7cff73d098010457570f39de0631c4b0503fc089698440158f82d181d6e802b6",
-    "ci/ensure-simulator.py": "a485f14722db0dd443c3041c98894a1266773446dcb87b32d556c5b3db03a208",
+    "ci/ensure-simulator.py": "d255a7471b4cebab68ff7d0ec28d9f993f2670da592a0be43e0474599d4ec8bd",
     "ci/inspect-native-result.py": "94b23e493e2c8ab937932a07c9c6bbba939bb0a666bd1c8d523cbcd8599df2d8",
     "ci/merge-ios-test-summaries.py": "c246c451cfba3aa15cfa404fce6fe8f4830f852c34747956738d166a9957a84a",
     "ci/sample-native-hangs.py": "5a9a21bb87097e527fd8d5e7749bfe46968b8c6bc70523de463c3fb98202e50c",
@@ -107,7 +107,7 @@
     "v2/ios/Config/Widgets-Info.plist": "70481731b6dac2592a27b0f3473bdc282258a5d55f53284c59a565cd94df356f",
     "v2/ios/Config/Widgets.entitlements": "a42a19f085649a05369fba0b0a773959d20efd282ec1c53cf89b2ae8e384b50e",
     "v2/ios/IOS27_UI_RESEARCH.md": "7b4a31f19d15551cfebb7ef9c591ada67b35104dd1c0284d580a7f78156792b1",
-    "v2/ios/Notifications/NotificationService.swift": "ea8f605be7d9590d2bea14cd396b7812e301465b1f89ae0b87b4495623aa8dbc",
+    "v2/ios/Notifications/NotificationService.swift": "fca7119c5ac758758ecd45bf1c8097c4b4fa300fc63000df59be31223c63a16e",
     "v2/ios/Package.swift": "82b20cbdbce46abf73e0f8a7d269e223e19d6efd6542549fba1fe73595af9674",
     "v2/ios/README.md": "b834a3fab4bef059391e6766a27b436ee36b79007c70ec073e3acd6ea51aa3a3",
     "v2/ios/Sources/AirSIMDomain/AccountModels.swift": "503b35a6f23a2ddd6a0325771399fd202a16b57d484664b9abe05cd6b63a3803",
@@ -141,12 +141,16 @@
     "v2/ios/tools/build_approval.py": "0f01532caa0fe4096cc8fd058504cff1b80b7c8dfaa0429e78482e4d14ba1bb2",
     "v2/ios/tools/prepare-install.py": "b75abea4710e162108cb57fc1058bfbcf9623188c63927e06d1360b6022a94c9",
     "v2/ios/tools/sign-local.py": "6d7c9cafcd8afadeb992e963a69bd32302fb3081a15e4983b79640c78412b2f1",
+    "v2/ios/tools/sign-testflight-local.py": "10a5e26f0fb16f92687e9b7722eb95f3207e362dfa5a0ec8f14f4949cc689645",
     "v2/ios/tools/test-build-approval.py": "5643ec0ec8f9b4c8c8bf8a3d73110db2a34bf842cd9aea23e13e8afd209d55b6",
     "v2/ios/tools/test-catalog-approval.py": "5fc5e46c4dd79348cc94c0f219f966dd30bef97094a6af164604b5026e53691f",
     "v2/ios/tools/test-ci-build-approval.py": "834cb379e938063eff9e0c1c47c107b24de285ba2871736ebe90742af3a4c43d",
     "v2/ios/tools/test-package-policy.py": "55c5225f92d5abbb8c7ef8d64b9ba3ab58823e4607cbbf14c5b9027324b0557b",
     "v2/ios/tools/test-prepare-install.py": "12f5a0827c472b0a7e772db922381ad430842a471294f0778ad667d59b28173e",
-    "v2/ios/tools/verify-signed-package.py": "303f453f246cdd9df86a14d428f0df97f2a9622ce776940fcda78d009a9abab5"
+    "v2/ios/tools/test-testflight-package.py": "69f71c13e3f7ef97fd46e63d62e46b55596d5d7a1d7bf8561397d1d77c5cc88c",
+    "v2/ios/tools/testflight_package.py": "6121af023b341b6cbdf2a3e649f73ccd4426c0eff698b4b9868074a11603134c",
+    "v2/ios/tools/verify-signed-package.py": "303f453f246cdd9df86a14d428f0df97f2a9622ce776940fcda78d009a9abab5",
+    "v2/ios/tools/verify-testflight-package.py": "b87baa6eea11c16000e63f17b1eee301dfe6fd6ef468846a28bb6ca5cd94045c"
   },
   "revision_note": "Unsigned TestFlight compilation. Authenticated endpoint encryption covers SMS bodies, media roots and voicemail transfers; no signing private keys or server configuration included."
 }

@@ -54,6 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+          python3 v2/ios/tools/test-testflight-package.py
+          python3 v2/ios/tools/test-ci-build-approval.py
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
       - name: Generate project
         run: |
@@ -88,6 +90,20 @@ jobs:
       - name: Verify native regressions and navigation
         if: inputs.validation_scope != 'compile'
         run: bash ci/test-ios.sh
+      - name: Clean up this attempt's simulator
+        if: always() && inputs.validation_scope != 'compile'
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          path=Path('build/simulator-identity.json')
+          if path.exists():
+              identity=json.loads(path.read_text())
+              if identity.get('job_identity')==os.environ['GITHUB_RUN_ID']+':'+os.environ['GITHUB_RUN_ATTEMPT']:
+                  for action in ['shutdown','delete']:
+                      try: subprocess.run(['xcrun','simctl',action,identity['udid']],timeout=30,check=False)
+                      except subprocess.TimeoutExpired: print('Job-specific simulator cleanup timed out')
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
