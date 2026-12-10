@@ -162,37 +162,63 @@ struct LoginView: View {
     @State private var password = ""
     @State private var totp = ""
     @State private var rememberDevice = false
+    private enum Field: Hashable { case member, password, totp }
+    @FocusState private var focusedField: Field?
     var body: some View {
         NativeSettingsPage(title: "Voxora") {
             Section {
-                VStack(spacing: 16) {
-                    VOXORABrandHeader()
+                VStack(spacing: 12) {
+                    Image("VOXORAMark").resizable().scaledToFit().frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 16)).accessibilityHidden(true)
                     Text("登录 Voxora").font(.title2.weight(.semibold))
-                }.frame(maxWidth: .infinity).padding(.vertical, 24)
+                    Text("让声音连接世界").font(.subheadline).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity).padding(.vertical, 12)
             }.listRowBackground(Color.clear)
             Section {
-                loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
-                SecureField("密码", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
-                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
+                TextField("用户名", text: $member).textContentType(.username)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focusedField, equals: .member).submitLabel(.next)
+                    .onSubmit { focusedField = .password }.frame(minHeight: 44).accessibilityIdentifier("login.member")
+                SecureField("密码", text: $password).textContentType(.password)
+                    .focused($focusedField, equals: .password).submitLabel(.next)
+                    .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password")
+                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp")
+                    .onChange(of: totp) { _, value in
+                        let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                        if digits != value { totp = digits }
+                    }
             } footer: {
                 if E2ESMSCodec.required {Text("请填写分配给你的完整测试登录名，格式为“账户/用户名”。")}
             }
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             Section {
                 Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
             } footer: {
                 Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
             }
+            Section {
+                Button {
+                    focusedField = nil
+                    Task {
+                        let success = await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice)
+                        totp = ""
+                        if success { password = "" }
+                    }
+                } label: { Text("登录").font(.headline).frame(maxWidth: .infinity, minHeight: 28) }
+                    .buttonStyle(.borderedProminent).controlSize(.regular)
+                    .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
+                    .accessibilityIdentifier("login.submit")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+            }
             Section { NavigationLink("连接与账号帮助") { HelpView() } }
-        }.navigationBarTitleDisplayMode(.large).safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                Task { await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
-            } label: { Text("登录").frame(maxWidth: .infinity, minHeight: 32) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
-                .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
+        }.navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { focusedField = nil }.accessibilityIdentifier("login.dismissKeyboard")
+            }
         }
-    }
-    private func loginField(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text, prompt: Text(title).foregroundColor(p.subtle)).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
     }
 }

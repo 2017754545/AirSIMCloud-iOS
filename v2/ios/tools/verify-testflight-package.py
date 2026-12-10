@@ -38,7 +38,7 @@ def verify(source,expected,expected_certificate):
    for name,value in entitlements.items():require(allowed_value(value,profile['Entitlements'].get(name)),'Unauthorized entitlement')
    command('openssl','x509','-inform','DER','-in',str(certificate_prefix)+'0','-checkend','0','-noout')
    verified.append(identifier)
-  return dict(bundle_id=MAIN,build='200160',version='2.0.2',sha256=expected,signer_sha256=expected_certificate,
+  return dict(bundle_id=MAIN,build='200161',version='2.0.3',sha256=expected,signer_sha256=expected_certificate,
    macos_signature_verified=True,verified_bundles=verified,app_store_profiles=True,private_key_imported=False)
 
 if __name__=='__main__':

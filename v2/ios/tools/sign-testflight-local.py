@@ -23,7 +23,7 @@ def sign(source,destination,config_path,approval_path):
  root=external(config['credential_directory']);config_dir=Path(__file__).resolve().parents[1]/'Config'
  raw=Path(source).read_bytes();require(0<len(raw)<=256*1024*1024,'Invalid package size')
  proof=verify_approval(Path(approval_path).read_bytes(),external(config['approval_public_key']).read_bytes(),'ios-signing',hashlib.sha256(raw).hexdigest(),len(raw))
- require(proof['claims']=={'bundle_id':MAIN,'build':'200160','version':'2.0.2'},'Approval does not cover TestFlight identity')
+ require(proof['claims']=={'bundle_id':MAIN,'build':'200161','version':'2.0.3'},'Approval does not cover TestFlight identity')
  password=(root/'distribution.password').read_text().strip()
  key,certificate,chain=pkcs12.load_key_and_certificates((root/'distribution.p12').read_bytes(),password.encode())
  require(key is not None and certificate is not None and certificate.not_valid_after_utc>datetime.now(timezone.utc),'Invalid distribution identity')
@@ -62,7 +62,7 @@ def sign(source,destination,config_path,approval_path):
     require(macho_entitlements(archive.read(prefix+info['CFBundleExecutable']))==expected[identifier],'Signed entitlements differ for '+identifier)
     require(prefix+'_CodeSignature/CodeResources' in archive.namelist(),'Missing signed resources')
   destination.parent.mkdir(exist_ok=True,parents=True);destination.write_bytes(staged.read_bytes())
- report={'bundle_id':MAIN,'version':'2.0.2','build':'200160','source_revision':proof['source_revision'],'build_identity':proof['build_identity'],
+ report={'bundle_id':MAIN,'version':'2.0.3','build':'200161','source_revision':proof['source_revision'],'build_identity':proof['build_identity'],
   'source_sha256':hashlib.sha256(raw).hexdigest(),'signed_sha256':hashlib.sha256(destination.read_bytes()).hexdigest(),'signed_package':str(destination),
   'signer_sha256':hashlib.sha256(cert).hexdigest(),'extensions':list(TARGETS)[1:],'local_entitlements_verified':True,'macos_signature_verified':False,'private_key_uploaded':False}
  destination.with_suffix('.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))

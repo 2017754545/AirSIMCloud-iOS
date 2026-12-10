@@ -239,15 +239,10 @@ struct SystemCallRequest: Sendable {
         defer { busy = false }
         do {
             let previous = credentials
-            let request = LoginRequest(
-                accountId: account?.trimmingCharacters(in: .whitespacesAndNewlines),
-                principalId: account == nil ? nil : member.trimmingCharacters(in: .whitespacesAndNewlines), password: password, totp: totp,
-                device: LoginDevice(deviceId: device?.trimmingCharacters(in: .whitespacesAndNewlines), deviceLabel: "iPhone"),
-                rememberDevice: rememberDevice, username: account == nil ? member.trimmingCharacters(in: .whitespacesAndNewlines) : nil)
+            let request = try LoginRequest.make(account: account, member: member, device: device,
+                password: password, totp: totp, rememberDevice: rememberDevice)
             let response = try await api.post(SessionCredentials.self, path: "session/login", body: request)
-            guard (request.accountId == nil || response.session.accountId == request.accountId),
-                  response.session.principalId == (request.principalId ?? request.username),
-                  (request.device.deviceId == nil || response.session.deviceId == request.device.deviceId),
+            guard request.permits(response.session),
                   !response.session.accountId.isEmpty, !response.session.deviceId.isEmpty, !response.accessToken.isEmpty,
                   !response.session.sessionId.isEmpty, response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
                   rememberDevice == (response.refreshToken?.isEmpty == false) else {

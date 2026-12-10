@@ -9,7 +9,7 @@ class TestFlightPolicyTests(unittest.TestCase):
    for identifier,(_,_,point) in TARGETS.items():
     if identifier==omit:continue
     prefix='Payload/Voxora.app/' if identifier==MAIN else 'Payload/Voxora.app/PlugIns/'+identifier+'.appex/'
-    info=dict(CFBundleIdentifier=identifier,CFBundleVersion='200160',CFBundleShortVersionString='2.0.2',VoxoraDistribution='testflight')
+    info=dict(CFBundleIdentifier=identifier,CFBundleVersion='200161',CFBundleShortVersionString='2.0.3',VoxoraDistribution='testflight')
     if point:info['NSExtension']={'NSExtensionPointIdentifier':point}
     z.writestr(prefix+'Info.plist',plistlib.dumps(info))
    if extra:z.writestr(extra,b'forbidden')

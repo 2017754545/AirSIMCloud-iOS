@@ -13,7 +13,7 @@ struct VOXORABrandHeader: View {
 
 struct VOXORAIntroduction: View {
     private let paragraphs = [
-        "Voxora 连接你的 iPhone 与已授权的安卓或 Linux 网关，让电话、短信和多条 SIM 线路在一个应用中集中管理。",
+        "Voxora 连接你的 iPhone 与已授权的安卓网关，让电话、短信和多条 SIM 线路在一个应用中集中管理。",
         "在 iPhone 上接打电话、收发短信，查看通话记录和网关在线状态，并分别设置默认拨号与短信线路。",
         "通话时可使用拨号键盘输入分机或客服菜单，手动录音，或开启同声传译查看双方原文与译文。关闭翻译面板后，仍可在通话页面查看翻译内容。",
         "语音信箱集中保存来电留言，支持播放和语音转文字。设备与线路按账号授权管理，方便在多设备之间使用。"

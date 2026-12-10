@@ -5,6 +5,30 @@ import AirSIMMedia
 @testable import AirSIMCloudV2
 
 @MainActor final class SessionBoundaryTests: XCTestCase {
+    func testQualifiedLoginAcceptsSuccessfulResponseAndRejectsOtherTenant() async throws {
+        for wrongTenant in [false, true] {
+            let run = UUID().uuidString
+            let requests = Mutex<[[String: String]]>([])
+            SnapshotProtocol.install(run) { response in
+                if response.request.url?.path.hasSuffix("session/login") == true {
+                    let body = (try? JSONSerialization.jsonObject(with: response.request.httpBody ?? Data())) as? [String: Any] ?? [:]
+                    requests.withLock { $0.append(["account": body["account_id"] as? String ?? "", "principal": body["principal_id"] as? String ?? ""]) }
+                    response.finish(object: ["access_token": "login-fixture-token", "session": ["session_id": "login-fixture-session",
+                        "account_id": wrongTenant ? "another-tenant" : "tenant-a", "principal_id": "owner-a", "device_id": "iphone-a",
+                        "absolute_expires_at": Date().timeIntervalSince1970 * 1000 + 3_600_000]], status: 201)
+                } else { response.finish(object: ["messages": [], "events": [], "next_after": 0, "gateways": [], "calls": []]) }
+            }
+            defer { SnapshotProtocol.remove(run) }
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {})
+            let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+                configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+            let success = await store.signIn(member: "tenant-a/owner-a", password: "fixture password", totp: "123456")
+            XCTAssertEqual(success, !wrongTenant)
+            XCTAssertEqual(requests.withLock { $0 }, [["account": "tenant-a", "principal": "owner-a"]])
+            XCTAssertEqual(coordinator.credentials?.session.accountId, wrongTenant ? nil : "tenant-a")
+            XCTAssertEqual(store.errorMessage == nil, !wrongTenant)
+        }
+    }
     private nonisolated static func fixtureTrust(_ owner:SessionOwner,_ gateway:String)throws -> E2ETrustRecord? {
         let local=P256.KeyAgreement.PrivateKey(),peer=P256.KeyAgreement.PrivateKey()
         let scope=try E2EScope(accountID:owner.accountId,principalID:owner.principalId,deviceID:owner.deviceId,gatewayID:gateway)

@@ -649,6 +649,26 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["拨号键盘"].exists)
     }
+    @MainActor func testLoginFieldsKeepEqualHeightsAndKeyboardDismisses() {
+        let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
+        let member = app.textFields["login.member"], password = app.secureTextFields["login.password"], totp = app.textFields["login.totp"]
+        XCTAssertTrue(member.waitForExistence(timeout: 10))
+        XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
+        XCTAssertEqual(member.frame.height, totp.frame.height, accuracy: 2)
+        member.tap(); member.typeText("tenant-a/owner-a")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let done = app.buttons["login.dismissKeyboard"]
+        XCTAssertTrue(done.isHittable); done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        totp.tap(); totp.typeText("123456")
+        XCTAssertTrue(done.isHittable)
+        let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-number-pad-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
+        done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let submit = app.buttons["login.submit"]
+        XCTAssertTrue(submit.isHittable); XCTAssertGreaterThanOrEqual(submit.frame.height, 40); XCTAssertLessThanOrEqual(submit.frame.height, 64)
+        let form = XCTAttachment(screenshot: app.screenshot()); form.name = "login-unified-fields"; form.lifetime = .keepAlways; add(form)
+        app.terminate()
+    }
     @MainActor func testLoginAcrossAppearanceModes() throws {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()

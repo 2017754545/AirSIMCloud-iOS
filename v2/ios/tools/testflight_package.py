@@ -29,7 +29,7 @@ def inventory(archive,signed=False):
   if identifier!=MAIN:
    require(path.startswith(main+'PlugIns/') and path.count('/')==4,'Nested extension forbidden')
    require(info.get('NSExtension',{}).get('NSExtensionPointIdentifier')==TARGETS[identifier][2],'Wrong extension type')
-  require(str(info.get('CFBundleVersion'))=='200160' and info.get('CFBundleShortVersionString')=='2.0.2','TestFlight version differs')
+  require(str(info.get('CFBundleVersion'))=='200161' and info.get('CFBundleShortVersionString')=='2.0.3','TestFlight version differs')
   require((path.removesuffix('Info.plist')+'embedded.mobileprovision' in names)==signed,'Unexpected provisioning mode')
   result[identifier]=(path.removesuffix('Info.plist'),info)
  require(result[MAIN][1].get('VoxoraDistribution')=='testflight','Not the isolated test build')

@@ -106,6 +106,9 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
   security) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
+  security-login) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginFieldsKeepEqualHeightsAndKeyboardDismisses) ;;
   gateway) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayJoinShowsPendingAndRejectsMalformedCode
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayDetailReflectsSnapshotChanges
@@ -182,7 +185,7 @@ if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history-swipe" ]; then
   TEST_ACTION=test-without-building
   set +e
 fi
-if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "gateway" ]; then
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
   xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 \
     -parallel-testing-enabled NO \
     -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
@@ -220,7 +223,7 @@ if [ -d build/ThemeSmoke.xcresult ]; then
   xcrun xcresulttool export diagnostics --path build/ThemeSmoke.xcresult --output-path build/test-diagnostics || echo 'Native diagnostics remain in xcresult'
   xcrun xcresulttool get test-results summary --path build/ThemeSmoke.xcresult > build/tests-summary.json || true
 fi
-if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "gateway" ]; then
+if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
   cp build/tests-summary.json build/ui-tests-summary.json
   python3 ci/merge-ios-test-summaries.py build/unit-tests-summary.json build/ui-tests-summary.json build/tests-summary.json
   if [ "$UNIT_RESULT" -ne 0 ]; then RESULT=$UNIT_RESULT; fi

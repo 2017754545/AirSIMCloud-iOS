@@ -2,6 +2,36 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class CloudContractTests: XCTestCase {
+    func testQualifiedLoginChecksTenantAndPrincipalSeparately() throws {
+        let request = try LoginRequest.make(account: nil, member: " tenant-a/owner-a ", device: "iphone-a",
+            password: "fixture password", totp: "123456", rememberDevice: true)
+        XCTAssertEqual(request.accountId, "tenant-a"); XCTAssertEqual(request.principalId, "owner-a"); XCTAssertNil(request.username)
+        func session(_ account: String = "tenant-a", _ principal: String = "owner-a", _ device: String = "iphone-a") -> LoginSession {
+            .init(sessionId: "session", accountId: account, principalId: principal, deviceId: device, absoluteExpiresAt: 1_900_000_000_000)
+        }
+        XCTAssertTrue(request.permits(session()))
+        XCTAssertFalse(request.permits(session("tenant-b")))
+        XCTAssertFalse(request.permits(session("tenant-a", "owner-b")))
+        XCTAssertFalse(request.permits(session("tenant-a", "owner-a", "iphone-b")))
+        XCTAssertFalse(request.permits(session("tenant-a", "tenant-a/owner-a")))
+    }
+    func testLoginKeepsLegacyAndExplicitIdentityBindings() throws {
+        let legacy = try LoginRequest.make(account: nil, member: "owner-a", device: nil,
+            password: "password", totp: "123456", rememberDevice: false)
+        XCTAssertEqual(legacy.username, "owner-a"); XCTAssertNil(legacy.accountId)
+        XCTAssertTrue(legacy.permits(.init(sessionId: "s", accountId: "configured-tenant", principalId: "owner-a", deviceId: "d", absoluteExpiresAt: 1)))
+        let explicit = try LoginRequest.make(account: "tenant-a", member: "owner-a", device: nil,
+            password: "password", totp: "123456", rememberDevice: false)
+        XCTAssertNil(explicit.username); XCTAssertEqual(explicit.accountId, "tenant-a")
+        for malformed in ["", "/owner-a", "tenant-a/", "tenant-a/owner-a/extra", "tenant-a/own\ner-a"] {
+            XCTAssertThrowsError(try LoginRequest.make(account: nil, member: malformed, device: nil, password: "p", totp: "123456", rememberDevice: false))
+        }
+    }
+    func testLoginIdentityDoesNotCollapseUnicodeTenantSpellings() throws {
+        let request = try LoginRequest.make(account: nil, member: "caf\u{00e9}/owner", device: nil,
+            password: "password", totp: "123456", rememberDevice: false)
+        XCTAssertFalse(request.permits(.init(sessionId: "s", accountId: "cafe\u{0301}", principalId: "owner", deviceId: "d", absoluteExpiresAt: 1)))
+    }
     func testGatewayNameAndCarrierLabelsUseReportedMetadata() throws {
         let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
         let bytes = Data(#"{"gateway_id":"g","kind":"android","online":true,"capabilities":[],"lines":[],"display_name":"我的小米","last_seen_at":1234}"#.utf8)

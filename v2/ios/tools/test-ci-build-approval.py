@@ -22,8 +22,8 @@ class ApprovalEvidenceTests(unittest.TestCase):
   self.tests=dict(result='Passed',failedTests=0,skippedTests=0,passedTests=144,devicesAndConfigurations=[dict(device=dict(deviceName='iPhone 16 Pro Max',osVersion='27.2'))])
  def evidence(self):
   raw=archive({'build/build-info.json':json.dumps(self.info),'build/tests-summary.json':json.dumps(self.tests),
-   'build/AirSIMCloudV2-BUILD-ONLY-unsigned.ipa':self.ipa})
-  return raw,dict(name='AirSIM-iOS-27-audit',expired=False,workflow_run=dict(id=123),digest='sha256:'+hashlib.sha256(raw).hexdigest())
+   'build/'+('Voxora' if self.config.get('bundle_id')=='com.voxora.ios' else 'AirSIMCloudV2')+'-BUILD-ONLY-unsigned.ipa':self.ipa})
+  return raw,dict(name='Voxora-iOS-27-audit' if self.config.get('bundle_id')=='com.voxora.ios' else 'AirSIM-iOS-27-audit',expired=False,workflow_run=dict(id=123),digest='sha256:'+hashlib.sha256(raw).hexdigest())
  def check(self,raw=None,artifact=None,ipa=None):
   original,metadata=self.evidence()
   return module.verify_evidence(self.config,self.run,artifact or metadata,original if raw is None else raw,self.ipa if ipa is None else ipa,self.manifest,self.workflow)

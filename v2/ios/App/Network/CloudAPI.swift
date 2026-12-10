@@ -36,6 +36,34 @@ struct LoginRequest: Encodable, Sendable {
     let device: LoginDevice
     var rememberDevice = false
     var username: String? = nil
+
+    static func make(account: String?, member: String, device: String?, password: String,
+                     totp: String, rememberDevice: Bool) throws -> Self {
+        let member = member.trimmingCharacters(in: .whitespacesAndNewlines)
+        let account = account?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let device = device?.trimmingCharacters(in: .whitespacesAndNewlines)
+        func valid(_ value: String) -> Bool {
+            !value.isEmpty && value.count <= 128 && !value.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+        }
+        guard valid(member), device.map(valid) ?? true else { throw CloudError.invalidLoginName }
+        var accountID = account, principalID = account == nil ? nil : member, username: String? = account == nil ? member : nil
+        if let account { guard valid(account) else { throw CloudError.invalidLoginName } }
+        else if member.contains("/") {
+            let parts = member.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 2, parts.allSatisfy(valid) else { throw CloudError.invalidLoginName }
+            accountID = parts[0]; principalID = parts[1]; username = nil
+        }
+        return Self(accountId: accountID, principalId: principalID, password: password, totp: totp,
+                    device: LoginDevice(deviceId: device, deviceLabel: "iPhone"),
+                    rememberDevice: rememberDevice, username: username)
+    }
+    func permits(_ session: LoginSession) -> Bool {
+        func exact(_ left: String, _ right: String) -> Bool { left.utf8.elementsEqual(right.utf8) }
+        guard let principal = principalId ?? username, exact(session.principalId, principal) else { return false }
+        if let accountId, !exact(session.accountId, accountId) { return false }
+        if let deviceID = device.deviceId, !exact(session.deviceId, deviceID) { return false }
+        return true
+    }
 }
 private struct RefreshRequest: Encodable, Sendable {
     let accountId, principalId, refreshToken: String
@@ -196,6 +224,7 @@ final class CloudRedirectPolicy: NSObject, URLSessionTaskDelegate {
 enum CloudError: LocalizedError {
     case server(String, Int)
     case invalidResponse
+    case invalidLoginName
     var code: String? { if case .server(let code, _) = self { code } else { nil } }
     var status: Int? { if case .server(_, let status) = self { status } else { nil } }
     var errorDescription: String? {
@@ -225,6 +254,7 @@ enum CloudError: LocalizedError {
             default: return "操作未完成（\(code)，\(status)）"
             }
         case .invalidResponse: return "云端响应无效，请稍后重试"
+        case .invalidLoginName: return "请输入有效的登录名，测试账号格式为“账户/用户名”"
         }
     }
 }
@@ -232,7 +262,7 @@ enum CloudError: LocalizedError {
 actor CloudAPI {
     // The signed TestFlight application must never use the existing V2 service.
     static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "VoxoraDistribution") as? String == "testflight"
-        ? "https://airsim.bg5ipl.top:18443/v2/" : "https://airsim.bg5ipl.top/v2/")!
+        ? "https://voxora.bg5ipl.top/v2/" : "https://airsim.bg5ipl.top/v2/")!
     static func trusted(_ url: URL) -> Bool {
         url.scheme == "https" && url.host == baseURL.host && (url.port ?? 443) == (baseURL.port ?? 443)
             && url.user == nil && url.password == nil && url.path.hasPrefix("/v2/")

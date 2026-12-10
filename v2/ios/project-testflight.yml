@@ -2,12 +2,13 @@ include: [project.yml]
 settings:
   base:
     DEVELOPMENT_TEAM: HWUA93HFW5
-    MARKETING_VERSION: '2.0.2'
-    CURRENT_PROJECT_VERSION: '200160'
+    MARKETING_VERSION: '2.0.3'
+    CURRENT_PROJECT_VERSION: '200161'
     VOXORA_PUSH_ENVIRONMENT: production
     VOXORA_DISTRIBUTION: testflight
 targets:
   AirSIMCloudV2:
+    productName: Voxora
     dependencies:
       - target: VOXORAWidgets
         embed: true
@@ -16,6 +17,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios
+        PRODUCT_MODULE_NAME: AirSIMCloudV2
         CODE_SIGN_ENTITLEMENTS: Config/VOXORA.entitlements
   AirSIMCloudV2Tests:
     settings:

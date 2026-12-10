@@ -1,4 +1,4 @@
-name: AirSIM iOS 27 audit
+name: Voxora iOS verification
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe, gateway, security, compile]
+        options: [history, history-swipe, gateway, security, security-login, compile]
 permissions:
   contents: read
 concurrency:
@@ -26,9 +26,10 @@ jobs:
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
       AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
       AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
-      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security') && '0' || '1' }}
+      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
       PROJECT_SPEC: ${{ inputs.project_spec || 'project.yml' }}
+      APP_PRODUCT: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora' || 'AirSIMCloudV2' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -44,13 +45,13 @@ jobs:
         if: inputs.validation_scope != 'compile'
         run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test domain and package policy
-        if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile' && inputs.validation_scope != 'security'
+        if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile' && inputs.validation_scope != 'security' && inputs.validation_scope != 'security-login'
         run: |
           set -euo pipefail
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
       - name: Verify package policy for security regression
-        if: inputs.validation_scope == 'security'
+        if: inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login'
         run: |
           set -euo pipefail
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
@@ -71,8 +72,8 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios-device \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-device.log
           mkdir -p build/package/Payload
-          cp -R build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app build/package/Payload/
-          cd build/package && zip -qry ../AirSIMCloudV2-BUILD-ONLY-unsigned.ipa Payload
+          cp -R "build/ios-device/Build/Products/Release-iphoneos/$APP_PRODUCT.app" build/package/Payload/
+          cd build/package && zip -qry "../$APP_PRODUCT-BUILD-ONLY-unsigned.ipa" Payload
       - name: Verify compile identity
         if: inputs.validation_scope == 'compile'
         run: |
@@ -82,7 +83,7 @@ jobs:
           source=json.loads(Path('SOURCE.json').read_text())
           for name,expected in source['file_sha256'].items():
               assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==expected,name
-          info=plistlib.loads(Path('build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app/Info.plist').read_bytes())
+          info=plistlib.loads(Path('build/ios-device/Build/Products/Release-iphoneos',os.environ['APP_PRODUCT']+'.app','Info.plist').read_bytes())
           assert info['CFBundleIdentifier']==source.get('main_bundle_id','com.starryxhs.airsim')
           assert str(info['CFBundleVersion'])==str(source['build'])
           Path('build/build-info.json').write_text(json.dumps(dict(public_commit=os.environ['GITHUB_SHA'],source_revision=source['source_revision'],build=str(source['build']),validation_scope='compile',signed=False,real_device_acceptance=False,source_hashes_verified=len(source['file_sha256'])),indent=2))
@@ -107,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: AirSIM-iOS-27-audit
+          name: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora-iOS-27-audit' || 'AirSIM-iOS-27-audit' }}
           path: |
             build/*.ipa
             build/ThemeSmoke.xcresult
