@@ -13,7 +13,14 @@ import Observation
     private(set) var hasMoreSessions = false
     private var nextSession: String?
 
+    func canManageMembers(_ store: CloudStore) -> Bool {
+        guard let auth = store.credentials, let profile else { return false }
+        return profile.role == .owner && profile.sessionId == auth.session.sessionId
+            && profile.accountId == auth.session.accountId && profile.principalId == auth.session.principalId
+    }
+
     func loadProfile(_ store: CloudStore) async {
+        profile = nil; members = []; created = nil
         guard !store.previewMode, let auth = store.credentials else { return }
         do {
             let result = try await store.api.get(AccountProfile.self, path: "account", auth: auth)
@@ -24,7 +31,7 @@ import Observation
         } catch { handle(error, store: store, auth: auth) }
     }
     func loadMembers(_ store: CloudStore) async {
-        guard !store.previewMode, let auth = store.credentials, !loading else { return }
+        guard !store.previewMode, let auth = store.credentials, !loading, canManageMembers(store) else { members = []; return }
         loading = true; defer { loading = false }
         do {
             let result = try await store.api.get(AccountMembersResponse.self, path: "members", auth: auth)
@@ -50,15 +57,17 @@ import Observation
             hasMoreSessions = result.sessions.count == 50 && result.nextBefore != nil && result.nextBefore != cursor
         } catch { handle(error, store: store, auth: auth) }
     }
-    func createMember(_ store: CloudStore, principal: String, name: String, role: AccountRole) async -> Bool {
-        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner,
-              AccountFormValidation.memberID(principal), AccountFormValidation.name(name) else { return false }
+    func createMember(_ store: CloudStore, principal: String, name: String, role: AccountRole, email: String = "") async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, canManageMembers(store),
+              AccountFormValidation.username(principal), AccountFormValidation.name(name) else { return false }
+        guard profile?.loginVerification != .email || AccountFormValidation.email(email) else { return false }
         busy = true; defer { busy = false }
         do {
             let result = try await store.api.post(OneTimeMemberCredentials.self, path: "members",
-                body: ["principal_id": principal, "display_name": name, "role": role.rawValue], auth: auth)
+                body: ["principal_id": principal, "username": principal.lowercased(), "display_name": name, "role": role.rawValue, "email": email], auth: auth)
             guard sameSession(store, auth), result.principalId == principal, result.role == role,
-                  !result.temporaryPassword.isEmpty, result.totpUri.hasPrefix("otpauth://totp/") else { throw CloudError.invalidResponse }
+                  !result.temporaryPassword.isEmpty,
+                  (result.verification == .email || result.totpUri?.hasPrefix("otpauth://totp/") == true) else { throw CloudError.invalidResponse }
             created = result
             await loadMembers(store)
             return true
@@ -70,7 +79,7 @@ import Observation
         }
     }
     func updateMember(_ store: CloudStore, member: AccountMember, role: AccountRole, status: MemberStatus) async -> Bool {
-        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner, member.status != .revoked else { return false }
+        guard !busy, !store.previewMode, let auth = store.credentials, canManageMembers(store), member.status != .revoked else { return false }
         busy = true; defer { busy = false }
         do {
             let result = try await store.api.post(MemberMutationResponse.self, path: "members/\(CloudAPI.component(member.id))",
@@ -97,6 +106,16 @@ import Observation
             } else { handle(error, store: store, auth: auth) }
             return false
         }
+    }
+    func changeUsername(_ store: CloudStore, username: String) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, AccountFormValidation.username(username) else { return false }
+        busy = true; defer { busy = false }
+        do {
+            let result = try await store.api.post(PasswordChangeResponse.self, path: "account/username",
+                body: ["username": username.lowercased()], auth: auth)
+            guard sameSession(store, auth), result.changed, result.signInRequired else { throw CloudError.invalidResponse }
+            return store.clearLocalSession()
+        } catch { handle(error, store: store, auth: auth); return false }
     }
     func revokeSession(_ store: CloudStore, session: AccountSession) async -> Bool {
         guard !busy, !store.previewMode, let auth = store.credentials, session.revokedAt == nil else { return false }

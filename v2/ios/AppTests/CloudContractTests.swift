@@ -2,6 +2,16 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class CloudContractTests: XCTestCase {
+    func testShortLoginAliasBindsCanonicalNameWithoutRenamingEncryptedIdentity() throws {
+        let request = try LoginRequest.make(account: nil, member: "ZhongHX", device: nil,
+            password: "fixture password", totp: "123456", rememberDevice: false)
+        var session = LoginSession(sessionId: "s", accountId: "immutable-tenant", principalId: "immutable-member", deviceId: "iphone", absoluteExpiresAt: 1)
+        XCTAssertFalse(request.permits(session))
+        session.loginName = "zhonghx"; XCTAssertTrue(request.permits(session))
+        session.loginName = "anotheruser"; XCTAssertFalse(request.permits(session))
+        XCTAssertEqual(session.accountId, "immutable-tenant"); XCTAssertEqual(session.principalId, "immutable-member")
+        for name in ["a/b", "ab", "user\n", "ｕｓｅｒ", "user name"] { XCTAssertFalse(AccountFormValidation.username(name)) }
+    }
     func testQualifiedLoginChecksTenantAndPrincipalSeparately() throws {
         let request = try LoginRequest.make(account: nil, member: " tenant-a/owner-a ", device: "iphone-a",
             password: "fixture password", totp: "123456", rememberDevice: true)

@@ -162,6 +162,7 @@ struct LoginView: View {
     @State private var password = ""
     @State private var totp = ""
     @State private var rememberDevice = false
+    @State private var verification = LoginVerification()
     private enum Field: Hashable { case member, password, totp }
     @FocusState private var focusedField: Field?
     var body: some View {
@@ -182,16 +183,34 @@ struct LoginView: View {
                 SecureField("密码", text: $password).textContentType(.password)
                     .focused($focusedField, equals: .password).submitLabel(.next)
                     .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password")
-                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                TextField(verification.codePrompt, text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
                     .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp")
                     .onChange(of: totp) { _, value in
                         let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                         if digits != value { totp = digits }
                     }
             } footer: {
-                if E2ESMSCodec.required {Text("请填写分配给你的完整测试登录名，格式为“账户/用户名”。")}
+                Text("输入分配给你的用户名，无需填写账户前缀。")
             }
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            if verification.mode == .email {
+                Section {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let wait = max(0, Int(ceil(verification.resendAt.timeIntervalSince(context.date))))
+                        Button(verification.sending ? "正在发送…" : wait > 0 ? "\(wait) 秒后重新发送" : "发送邮箱验证码") {
+                            focusedField = nil; totp = ""
+                            Task { await verification.send(store.api, member: member, password: password) }
+                        }.disabled(verification.sending || wait > 0 || member.isEmpty || password.isEmpty || store.busy)
+                            .accessibilityIdentifier("login.sendEmailCode")
+                    }
+                } footer: { Text("验证码发送至账号绑定邮箱，5 分钟内有效。") }
+            }
+            if let error = verification.errorMessage {
+                Section {
+                    Text(error).font(.footnote).foregroundStyle(.secondary)
+                    if verification.mode == nil { Button("重新连接") { Task { await verification.load(store.api) } } }
+                }
+            }
             Section {
                 Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
             } footer: {
@@ -201,19 +220,23 @@ struct LoginView: View {
                 Button {
                     focusedField = nil
                     Task {
-                        let success = await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice)
+                        let success = await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice, emailChallenge: verification.challenge)
                         totp = ""
+                        verification.invalidate()
                         if success { password = "" }
                     }
                 } label: { Text("登录").font(.headline).frame(maxWidth: .infinity, minHeight: 28) }
                     .buttonStyle(.borderedProminent).controlSize(.regular)
-                    .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
+                    .disabled(store.busy || verification.sending || !verification.canSubmit || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
                     .accessibilityIdentifier("login.submit")
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .listRowBackground(Color.clear)
             }
             Section { NavigationLink("连接与账号帮助") { HelpView() } }
         }.navigationBarTitleDisplayMode(.inline)
+        .task { await verification.load(store.api) }
+        .onChange(of: member) { _, _ in verification.invalidate(); totp = "" }
+        .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

@@ -27,6 +27,7 @@ struct LoginSession: Codable, Sendable {
     let principalId: String
     let deviceId: String
     let absoluteExpiresAt: Double
+    var loginName: String? = nil
 }
 struct LoginRequest: Encodable, Sendable {
     let accountId: String?
@@ -36,6 +37,8 @@ struct LoginRequest: Encodable, Sendable {
     let device: LoginDevice
     var rememberDevice = false
     var username: String? = nil
+    var emailCode: String? = nil
+    var emailChallenge: String? = nil
 
     static func make(account: String?, member: String, device: String?, password: String,
                      totp: String, rememberDevice: Bool) throws -> Self {
@@ -59,7 +62,15 @@ struct LoginRequest: Encodable, Sendable {
     }
     func permits(_ session: LoginSession) -> Bool {
         func exact(_ left: String, _ right: String) -> Bool { left.utf8.elementsEqual(right.utf8) }
-        guard let principal = principalId ?? username, exact(session.principalId, principal) else { return false }
+        if let principalId {
+            guard exact(session.principalId, principalId) else { return false }
+        } else if let username {
+            // A canonical public alias is returned only after both factors
+            // were verified against its immutable tenant/principal binding.
+            if let alias = session.loginName {
+                guard AccountFormValidation.username(username), exact(alias, username.lowercased()) else { return false }
+            } else if !exact(session.principalId, username) { return false }
+        } else { return false }
         if let accountId, !exact(session.accountId, accountId) { return false }
         if let deviceID = device.deviceId, !exact(session.deviceId, deviceID) { return false }
         return true
@@ -340,7 +351,7 @@ actor CloudAPI {
         }
         return .pending
     }
-    func get<T: Decodable & Sendable>(_ type: T.Type, path: String, auth: SessionCredentials) async throws -> T {
+    func get<T: Decodable & Sendable>(_ type: T.Type, path: String, auth: SessionCredentials? = nil) async throws -> T {
         try await request(type, path: path, method: "GET", body: nil, auth: auth)
     }
     func post<T: Decodable & Sendable, B: Encodable & Sendable>(_ type: T.Type, path: String, body: B, auth: SessionCredentials? = nil) async throws -> T {

@@ -4,7 +4,7 @@ enum AccountRole: String, Codable, CaseIterable, Identifiable, Sendable {
     case owner, `operator`, viewer
     var id: String { rawValue }
     var label: String {
-        switch self { case .owner: "所有者"; case .operator: "操作员"; case .viewer: "只读成员" }
+        switch self { case .owner: "管理员"; case .operator: "操作员"; case .viewer: "只读成员" }
     }
 }
 enum MemberStatus: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -18,6 +18,8 @@ struct AccountProfile: Decodable, Sendable {
     let accountId, principalId: String
     let role: AccountRole
     let displayName, sessionId: String
+    var username: String? = nil
+    var loginVerification: LoginVerificationMode? = nil
     var name: String { displayName.isEmpty ? principalId : displayName }
 }
 struct AccountMember: Decodable, Identifiable, Sendable {
@@ -40,7 +42,10 @@ struct OneTimeMemberCredentials: Decodable, Identifiable, Sendable {
     var id: String { principalId }
     let principalId: String
     let role: AccountRole
-    let temporaryPassword, totpUri: String
+    let temporaryPassword: String
+    var totpUri: String? = nil
+    var username: String? = nil
+    var verification: LoginVerificationMode? = nil
 }
 struct AccountSession: Decodable, Identifiable, Sendable {
     var id: String { sessionId }
@@ -59,6 +64,12 @@ struct AccountSessionsResponse: Decodable, Sendable { let sessions: [AccountSess
 struct PasswordChangeResponse: Decodable, Sendable { let changed, signInRequired: Bool }
 
 enum AccountFormValidation {
+    static func username(_ value: String) -> Bool {
+        value.range(of: "^[a-zA-Z][a-zA-Z0-9_.-]{2,31}$", options: .regularExpression) == (value.startIndex..<value.endIndex)
+    }
+    static func email(_ value: String) -> Bool {
+        value.utf8.count <= 254 && value.range(of: "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}$", options: .regularExpression) == (value.startIndex..<value.endIndex)
+    }
     static func memberID(_ value: String) -> Bool {
         value.count >= 3 && value.utf8.count <= 128 && !controls(value)
     }

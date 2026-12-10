@@ -233,14 +233,15 @@ struct SystemCallRequest: Sendable {
         gateways.flatMap { gateway in gateway.lines.filter { forSMS ? $0.smsCapable : $0.callCapable }.map { LineSelection(gateway: gateway, line: $0) } }
     }
     @discardableResult
-    func signIn(account: String? = nil, member: String, device: String? = nil, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true) async -> Bool {
+    func signIn(account: String? = nil, member: String, device: String? = nil, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true, emailChallenge: String? = nil) async -> Bool {
         guard !busy else { return false }
         busy = true
         defer { busy = false }
         do {
             let previous = credentials
-            let request = try LoginRequest.make(account: account, member: member, device: device,
+            var request = try LoginRequest.make(account: account, member: member, device: device,
                 password: password, totp: totp, rememberDevice: rememberDevice)
+            if let emailChallenge { request.emailCode = totp; request.emailChallenge = emailChallenge }
             let response = try await api.post(SessionCredentials.self, path: "session/login", body: request)
             guard request.permits(response.session),
                   !response.session.accountId.isEmpty, !response.session.deviceId.isEmpty, !response.accessToken.isEmpty,

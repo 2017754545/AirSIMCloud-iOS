@@ -20,6 +20,7 @@ struct AccountSecurityView: View {
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
             }.listRowBackground(Color.clear)
             Section("安全") {
+                NavigationLink { ChangeUsernameView(store: store) } label: { CloudRow(title: "修改用户名", symbol: "person.crop.circle", disclosure: false) }
                 NavigationLink { ChangePasswordView(store: store) } label: { CloudRow(title: "修改密码", symbol: "lock", disclosure: false) }
 
                 NativeValueRow(title: "角色", value: model.profile?.role.label ?? "尚未确认")
@@ -28,7 +29,7 @@ struct AccountSecurityView: View {
 
                 NavigationLink { AccountSessionsView(store: store) } label: { CloudRow(title: "登录设备与会话", symbol: "rectangle.stack.person.crop", disclosure: false) }
             }
-            if model.profile?.role == .owner {
+            if model.canManageMembers(store) {
                 Section("管理") {
                     NavigationLink { MembersView(store: store) } label: {
                         CloudRow(title: "成员管理", symbol: "person.2", disclosure: false)
@@ -40,7 +41,7 @@ struct AccountSecurityView: View {
                     .frame(maxWidth: .infinity).buttonStyle(.borderless).disabled(store.busy)
             }
         }.navigationBarTitleDisplayMode(.inline)
-            .task { await model.loadProfile(store) }
+            .task(id: store.credentials?.identity) { await model.loadProfile(store) }
             .modifier(AccountFeedback(model: model, store: store))
             .confirmationDialog("退出此设备", isPresented: $confirm, titleVisibility: .visible) {
                 Button("退出登录", role: .destructive) { Task { await store.signOut() } }
@@ -55,6 +56,7 @@ struct MembersView: View {
     @State private var model: AccountManager
     @State private var principal = ""
     @State private var name = ""
+    @State private var email = ""
     @State private var role = AccountRole.operator
     @Environment(\.scenePhase) private var phase
     init(store: CloudStore, model: AccountManager = AccountManager()) {
@@ -62,6 +64,7 @@ struct MembersView: View {
     }
     var body: some View {
         NativeSettingsPage(title: "成员管理") {
+            if model.canManageMembers(store) {
             Section {
                 if model.members.isEmpty { CloudRow(title: model.loading ? "正在读取成员" : "暂无成员资料", symbol: "person.2", disclosure: false) }
                 ForEach(model.members) { member in
@@ -71,23 +74,27 @@ struct MembersView: View {
                 }
             }
             Section("新建成员") {
-            AccountInput(title: "成员 ID（至少 3 位）", text: $principal).accessibilityIdentifier("members.new.id")
+            AccountInput(title: "用户名（3–32 位）", text: $principal).accessibilityIdentifier("members.new.id")
             AccountInput(title: "成员名称", text: $name).accessibilityIdentifier("members.new.name")
+                if model.profile?.loginVerification == .email {
+                    AccountInput(title: "接收验证码的邮箱", text: $email).keyboardType(.emailAddress).accessibilityIdentifier("members.new.email")
+                }
                 Picker("成员权限", selection: $role) {
                     ForEach(AccountRole.allCases) { item in Text(item.label).tag(item) }
                 }.font(.body).frame(minHeight: 52)
             }
             Button("新建账号") {
                 Task {
-                    if await model.createMember(store, principal: principal.trimmingCharacters(in: .whitespacesAndNewlines), name: name.trimmingCharacters(in: .whitespacesAndNewlines), role: role) { principal = ""; name = "" }
+                    if await model.createMember(store, principal: principal.trimmingCharacters(in: .whitespacesAndNewlines), name: name.trimmingCharacters(in: .whitespacesAndNewlines), role: role, email: email.trimmingCharacters(in: .whitespacesAndNewlines)) { principal = ""; name = ""; email = "" }
                 }
-            }.buttonStyle(.borderless).disabled(model.busy || model.profile?.role != .owner || !AccountFormValidation.memberID(principal.trimmingCharacters(in: .whitespacesAndNewlines)) || !AccountFormValidation.name(name.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }.buttonStyle(.borderless).disabled(model.busy || !AccountFormValidation.username(principal.trimmingCharacters(in: .whitespacesAndNewlines)) || !AccountFormValidation.name(name.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .accessibilityIdentifier("members.create")
-            Text("新账号的初始密码和验证器资料只显示一次。修改权限会使该成员已登录的会话失效。")
+            Text(model.profile?.loginVerification == .email ? "初始密码只显示一次，登录验证码发送至成员绑定邮箱。修改权限后需要重新登录。" : "新账号的初始密码和验证器资料只显示一次。修改权限后需要重新登录。")
                 .font(.footnote).foregroundStyle(p.subtle)
+            } else { Text("正在核对管理权限").foregroundStyle(.secondary) }
         }.navigationBarTitleDisplayMode(.inline)
-            .task { await model.loadProfile(store); if model.profile?.role == .owner { await model.loadMembers(store) } }
-            .refreshable { await model.loadMembers(store) }
+            .task(id: store.credentials?.identity) { await model.loadProfile(store); if model.canManageMembers(store) { await model.loadMembers(store) } }
+            .refreshable { await model.loadProfile(store); if model.canManageMembers(store) { await model.loadMembers(store) } }
             .modifier(AccountFeedback(model: model, store: store))
             .sheet(item: $model.created, onDismiss: { model.created = nil }) { _ in
                 OneTimeAccountView(credentials: $model.created)
@@ -112,6 +119,7 @@ struct MemberDetailView: View {
     }
     var body: some View {
         NativeSettingsPage(title: member.name) {
+            if model.canManageMembers(store) {
             Section {
                 NativeValueRow(title: "成员 ID", value: member.id)
                 Picker("成员权限", selection: $role) { ForEach(AccountRole.allCases) { Text($0.label).tag($0) } }.frame(minHeight: 52)
@@ -122,7 +130,8 @@ struct MemberDetailView: View {
                 .font(.footnote).foregroundStyle(p.subtle)
             Button("保存更改") { confirm = true }.buttonStyle(.borderless)
                 .disabled(model.busy || model.profile?.role != .owner || member.status == .revoked || (role == member.role && status == member.status))
-        }.navigationBarTitleDisplayMode(.inline).task { await model.loadProfile(store) }
+            } else { Text("正在核对管理权限").foregroundStyle(.secondary) }
+        }.navigationBarTitleDisplayMode(.inline).task(id: store.credentials?.identity) { await model.loadProfile(store) }
             .modifier(AccountFeedback(model: model, store: store))
             .confirmationDialog("保存成员更改", isPresented: $confirm, titleVisibility: .visible) {
                 Button(status == .revoked ? "撤销该成员" : "确认保存", role: status == .revoked ? .destructive : nil) {
@@ -130,6 +139,27 @@ struct MemberDetailView: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: { Text("\(member.name) · \(role.label) · \(status.label)") }
+    }
+}
+
+struct ChangeUsernameView: View {
+    @Bindable var store: CloudStore
+    @State private var model = AccountManager()
+    @State private var username = ""
+    @State private var confirm = false
+    var body: some View {
+        NativeSettingsPage(title: "修改用户名") {
+            AccountInput(title: "新用户名", text: $username)
+            Text("3–32 位，以字母开头，可包含数字、点、下划线和短横线。修改后使用新用户名重新登录。")
+                .font(.footnote).foregroundStyle(.secondary)
+            Button("重新验证身份") { model.needsReauthentication = true }.buttonStyle(.borderless)
+            Button("确认修改") { confirm = true }.buttonStyle(.borderless)
+                .disabled(model.busy || !AccountFormValidation.username(username))
+        }.modifier(AccountFeedback(model: model, store: store))
+            .confirmationDialog("修改用户名并退出登录", isPresented: $confirm, titleVisibility: .visible) {
+                Button("确认修改") { Task { _ = await model.changeUsername(store, username: username) } }
+                Button("取消", role: .cancel) {}
+            }
     }
 }
 
@@ -142,7 +172,7 @@ struct ChangePasswordView: View {
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "修改密码") {
-            Section { NativeValueRow(title: "验证方式", value: "密码与验证器") }
+            Section { NativeValueRow(title: "验证方式", value: model.profile?.loginVerification == .email ? "密码与邮箱验证码" : "密码与验证码") }
             Button("重新验证身份") { model.needsReauthentication = true }.buttonStyle(.borderless)
             SecureField("新密码（至少 12 位）", text: $password, prompt: Text("新密码（至少 12 位）").foregroundColor(p.subtle))
                 .textContentType(.newPassword).accessibilityIdentifier("password.new")
@@ -154,6 +184,7 @@ struct ChangePasswordView: View {
                 .disabled(model.busy || !AccountFormValidation.password(password) || password != repeated)
                 .accessibilityIdentifier("password.submit")
         }.navigationBarTitleDisplayMode(.inline).modifier(AccountFeedback(model: model, store: store))
+            .task(id: store.credentials?.identity) { await model.loadProfile(store) }
             .confirmationDialog("修改密码并退出所有设备", isPresented: $confirm, titleVisibility: .visible) {
                 Button("确认修改", role: .destructive) {
                     Task { _ = await model.changePassword(store, password: password); password = ""; repeated = "" }
@@ -227,9 +258,10 @@ struct OneTimeAccountView: View {
                 Text("请立即保存在安全位置。关闭后不会再次显示。")
                     .font(.footnote).foregroundStyle(p.secondary)
                 if phase == .active, let value = credentials {
-                    Text("账号：\(value.principalId)").font(.system(size: 13, design: .monospaced))
+                    Text("账号：\(value.username ?? value.principalId)").font(.system(size: 13, design: .monospaced))
                     Text("初始密码：\(value.temporaryPassword)").font(.system(size: 13, design: .monospaced)).privacySensitive()
-                    Text("验证器：\(value.totpUri)").font(.system(size: 12, design: .monospaced)).privacySensitive()
+                    if let uri = value.totpUri { Text("验证器：\(uri)").font(.system(size: 12, design: .monospaced)).privacySensitive() }
+                    if value.verification == .email { Text("登录验证码发送至成员绑定的邮箱。") }
                 } else { Text("账号资料已隐藏").font(.footnote).foregroundStyle(p.subtle) }
                 Button("完成") { credentials = nil; dismiss() }.buttonStyle(.borderless)
             }.padding(24)
@@ -253,23 +285,40 @@ private struct AccountReauthenticationView: View {
     @State private var password = ""
     @State private var totp = ""
     @State private var error: String?
+    @State private var verification = LoginVerification()
+    @FocusState private var editing: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "验证身份") {
             Text(store.credentials?.session.principalId ?? "").font(.headline)
-            SecureField("当前密码", text: $password, prompt: Text("当前密码").foregroundColor(p.subtle)).textContentType(.password)
-            TextField("六位验证器代码", text: $totp, prompt: Text("六位验证器代码").foregroundColor(p.subtle)).textContentType(.oneTimeCode).keyboardType(.numberPad)
+            SecureField("当前密码", text: $password, prompt: Text("当前密码").foregroundColor(p.subtle)).textContentType(.password).focused($editing)
+            TextField(verification.codePrompt, text: $totp).textContentType(.oneTimeCode).keyboardType(.numberPad).focused($editing)
+                .onChange(of: totp) { _, value in let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)); if digits != value { totp = digits } }
+            if verification.mode == .email {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let wait = max(0, Int(ceil(verification.resendAt.timeIntervalSince(context.date))))
+                    Button(wait > 0 ? "\(wait) 秒后重新发送" : "发送邮箱验证码") {
+                        guard let auth = store.credentials else { return }
+                        editing = false; totp = ""
+                        Task { await verification.send(store.api, account: auth.session.accountId, member: auth.session.principalId, device: auth.session.deviceId, password: password) }
+                    }.disabled(wait > 0 || verification.sending || password.isEmpty)
+                }
+            }
+            if let failure = verification.errorMessage { Text(failure).font(.footnote).foregroundStyle(p.negative) }
             if let error { Text(error).font(.footnote).foregroundStyle(p.negative) }
             Button("确认验证") {
                 guard let auth = store.credentials else { dismiss(); return }
                 Task {
-                    let accepted = await store.signIn(account: auth.session.accountId, member: auth.session.principalId, device: auth.session.deviceId, password: password, totp: totp, rememberDevice: auth.refreshExpiresAt != nil, reportError: false)
+                    let accepted = await store.signIn(account: auth.session.accountId, member: auth.session.principalId, device: auth.session.deviceId, password: password, totp: totp, rememberDevice: auth.refreshExpiresAt != nil, reportError: false, emailChallenge: verification.challenge)
                     password = ""; totp = ""
                     if accepted { dismiss() } else { error = "验证未完成，请检查密码与当前六位验证码" }
                 }
-            }.buttonStyle(.borderless).disabled(store.busy || password.isEmpty || totp.count != 6)
+            }.buttonStyle(.borderless).disabled(store.busy || verification.sending || !verification.canSubmit || password.isEmpty || totp.count != 6)
         }.navigationBarTitleDisplayMode(.inline).toolbar { Button("取消") { dismiss() } }
+            .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { editing = false } } }
+            .task { await verification.load(store.api) }
+            .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
             .onDisappear { password = ""; totp = "" }
     }
 }
