@@ -20,9 +20,19 @@ def main():
     kind = next((t for t in device_types if t["name"] == model), None)
     if kind is None:
         raise RuntimeError("Requested iPhone model is not supported by this Xcode installation")
+    identity_path=Path("build/simulator-identity.json")
+    job_identity=os.environ.get("GITHUB_RUN_ID","")+":"+os.environ.get("GITHUB_RUN_ATTEMPT","")
+    # A self-hosted runner may retain an unhealthy simulator from an earlier
+    # job. Reuse only the device created by this attempt, never another job's.
+    if identity_path.exists():
+        prior=json.loads(identity_path.read_text())
+        if prior.get("job_identity")==job_identity and prior.get("model")==model:
+            for runtime in runtimes:
+                if prior.get("runtime")==runtime["identifier"] and any(d["udid"]==prior.get("udid") for d in devices.get(runtime["identifier"],[])):
+                    print(prior["udid"]);return
     failure = None
     for runtime in sorted(runtimes, key=lambda r: version(r["version"]), reverse=True):
-        selected = next((d for d in devices.get(runtime["identifier"], []) if d["name"] == model and d.get("isAvailable", True)), None)
+        selected = None
         if selected is None:
             try:
                 udid = run("create", model, kind["identifier"], runtime["identifier"])
@@ -33,7 +43,7 @@ def main():
             udid = selected["udid"]
         Path("build").mkdir(exist_ok=True)
         Path("build/simulator-identity.json").write_text(json.dumps({"model": model, "udid": udid,
-            "runtime": runtime["identifier"], "os_version": runtime["version"], "minimum_required": list(minimum)}, indent=2))
+            "runtime": runtime["identifier"], "os_version": runtime["version"], "minimum_required": list(minimum),"job_identity":job_identity}, indent=2))
         print(udid)
         return
     raise RuntimeError("Unable to create requested device on an iOS 27+ runtime") from failure

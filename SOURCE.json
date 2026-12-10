@@ -1,5 +1,5 @@
 {
-  "source_revision": "c4b955d4332da1622ac47440fdfc95ea66e4ff19",
+  "source_revision": "6c1c35ffd8d49e6990652e84e41f1834c0012934",
   "build": "200160",
   "version": "2.0.2",
   "main_bundle_id": "com.voxora.ios",
@@ -7,12 +7,13 @@
   "review_branch": "codex/voxora-testflight-20261210",
   "file_sha256": {
     ".github/workflows/ios-audit.yml": "15f6546d1f77c8986b88ec9679e3fb1d04dae0e4fef80863582da9e1e660d5a5",
+    "ci/boot-simulator.py": "2850af825c923f297806bc5101b403dcff443678935f42e460c8b28dcc8c9bab",
     "ci/decrypt-ios-verification.swift": "7cff73d098010457570f39de0631c4b0503fc089698440158f82d181d6e802b6",
-    "ci/ensure-simulator.py": "9dd1e094a16224192552851e043a8be64c86dd00035b08453a436458fc70e787",
+    "ci/ensure-simulator.py": "a485f14722db0dd443c3041c98894a1266773446dcb87b32d556c5b3db03a208",
     "ci/inspect-native-result.py": "94b23e493e2c8ab937932a07c9c6bbba939bb0a666bd1c8d523cbcd8599df2d8",
     "ci/merge-ios-test-summaries.py": "c246c451cfba3aa15cfa404fce6fe8f4830f852c34747956738d166a9957a84a",
     "ci/sample-native-hangs.py": "5a9a21bb87097e527fd8d5e7749bfe46968b8c6bc70523de463c3fb98202e50c",
-    "ci/test-ios.sh": "0b9084c4fd5166a70393c9d42d20d510a34eeb7296e883cae9aadeb7b5e71493",
+    "ci/test-ios.sh": "379adbe58baa54c49f33b22333599b80a371d75ede582300f9a5f6aa7887ac4e",
     "ci/verify-ios-audit-baseline.py": "34c576bc5e35b4d4cdeab187b4413950850b9d0b76c5b083566a017edd268457",
     "v2/ios/App/AccountManager.swift": "42b2a9512f7d77558b3ea38dbf0f6e9064db97b8c6dc15e55ba2d50637d5d85b",
     "v2/ios/App/AirSIMCloudV2App.swift": "e5174f3ce4c465367593828c1290c75baff45337fe55c39394adb0e9d9527dc0",
@@ -135,17 +136,17 @@
     "v2/ios/project-testflight.yml": "c805041c0902709865977268cdb12c1b779e6b7453c08741f6215f64a310ec0b",
     "v2/ios/project.yml": "ea2c70abdb55cdfb81e5cf5fa9789cfa4fcd7e646f145da5dd793d65266c0866",
     "v2/ios/tools/approve-catalog-release.py": "226305d2b70632573b222074c0d8567e97bff9ca23fbcbeac33b83cc0548c7eb",
-    "v2/ios/tools/approve-ci-build.py": "12498ad4a676692b382a111f58009b011cc4d6e564c3d9bdc17bea8b391ef4bd",
+    "v2/ios/tools/approve-ci-build.py": "09d3eb18af17ccadf831c7c7004dd0acb95078c993f41f1eb237f7728303ff78",
     "v2/ios/tools/build-phone-location.py": "4719a47a0fa93d4a05860d1e2abfed1f9252d6ae8fd961792da4f60ed74f77c2",
     "v2/ios/tools/build_approval.py": "0f01532caa0fe4096cc8fd058504cff1b80b7c8dfaa0429e78482e4d14ba1bb2",
     "v2/ios/tools/prepare-install.py": "b75abea4710e162108cb57fc1058bfbcf9623188c63927e06d1360b6022a94c9",
     "v2/ios/tools/sign-local.py": "6d7c9cafcd8afadeb992e963a69bd32302fb3081a15e4983b79640c78412b2f1",
     "v2/ios/tools/test-build-approval.py": "5643ec0ec8f9b4c8c8bf8a3d73110db2a34bf842cd9aea23e13e8afd209d55b6",
     "v2/ios/tools/test-catalog-approval.py": "5fc5e46c4dd79348cc94c0f219f966dd30bef97094a6af164604b5026e53691f",
-    "v2/ios/tools/test-ci-build-approval.py": "590ce7435ad4a2dd1dd773adf373492e0bdc1faf561b3d0a26c3f006b1288b37",
+    "v2/ios/tools/test-ci-build-approval.py": "834cb379e938063eff9e0c1c47c107b24de285ba2871736ebe90742af3a4c43d",
     "v2/ios/tools/test-package-policy.py": "55c5225f92d5abbb8c7ef8d64b9ba3ab58823e4607cbbf14c5b9027324b0557b",
     "v2/ios/tools/test-prepare-install.py": "12f5a0827c472b0a7e772db922381ad430842a471294f0778ad667d59b28173e",
     "v2/ios/tools/verify-signed-package.py": "303f453f246cdd9df86a14d428f0df97f2a9622ce776940fcda78d009a9abab5"
   },
-  "revision_note": "Unsigned compilation only. HPKE primitives are not yet integrated into production messaging/media. No signing private keys or server configuration included."
+  "revision_note": "Unsigned TestFlight compilation. Authenticated endpoint encryption covers SMS bodies, media roots and voicemail transfers; no signing private keys or server configuration included."
 }

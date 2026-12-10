@@ -80,9 +80,23 @@ def verify_evidence(config,run,artifact,archive,ipa,manifest,workflow):
         require(hashlib.sha256(original).digest()==hashlib.sha256(ipa).digest(),"signing input differs from the original CI artifact")
     with zipfile.ZipFile(io.BytesIO(ipa)) as z:
         names=[n for n in z.namelist() if n.startswith("Payload/") and n.count("/")==2 and n.endswith(".app/Info.plist")]
-        require(len(names)==1 and not any(n.endswith("embedded.mobileprovision") or ".appex/" in n for n in z.namelist()),"unsigned app structure differs")
+        require(len(names)==1 and not any(n.endswith("embedded.mobileprovision") for n in z.namelist()),"unsigned app structure differs")
         info=plistlib.loads(z.read(names[0]))
-        require(info.get("CFBundleIdentifier")=="com.starryxhs.airsim" and str(info.get("CFBundleVersion"))==str(config["build"]),"compiled app identity differs")
+        bundle_id=config.get("bundle_id","com.starryxhs.airsim")
+        require(bundle_id in {"com.starryxhs.airsim","com.voxora.ios"},"unsupported approved app identity")
+        require(info.get("CFBundleIdentifier")==bundle_id and str(info.get("CFBundleVersion"))==str(config["build"]),"compiled app identity differs")
+        extension_paths=[n for n in z.namelist() if n.endswith(".appex/Info.plist")]
+        expected_extensions={"com.voxora.ios.widgets":"com.apple.widgetkit-extension",
+            "com.voxora.ios.notifications":"com.apple.usernotifications.service"} if bundle_id=="com.voxora.ios" else {}
+        require(len(extension_paths)==len(expected_extensions),"unsigned extension count differs")
+        seen=set()
+        for path in extension_paths:
+            require(path.startswith(names[0].removesuffix("Info.plist")+"PlugIns/") and path.count("/")==4,"unexpected nested extension")
+            extension=plistlib.loads(z.read(path));identifier=extension.get("CFBundleIdentifier")
+            require(identifier in expected_extensions and identifier not in seen,"unsigned extension identity differs")
+            require(extension.get("NSExtension",{}).get("NSExtensionPointIdentifier")==expected_extensions[identifier],"unsigned extension type differs")
+            require(extension.get("CFBundleVersion")==info["CFBundleVersion"] and extension.get("CFBundleShortVersionString")==info["CFBundleShortVersionString"],"unsigned extension version differs")
+            seen.add(identifier)
         return {"bundle_id":info["CFBundleIdentifier"],"build":str(info["CFBundleVersion"]),"version":info["CFBundleShortVersionString"]}
 
 def issue(config_path,run_id,archive_path,ipa_path,output):

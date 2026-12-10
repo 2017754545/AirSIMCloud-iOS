@@ -130,8 +130,7 @@ fi
 mkdir -p build
 # Retained native stacks show UIKit system media stalling in AVPlayer/CoreAudio on the CI simulator.
 # This changes only the disposable simulator preference; app media paths and test assertions remain intact.
-xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
-xcrun simctl bootstatus "$DEVICE_ID" -b
+python3 ci/boot-simulator.py "$DEVICE_ID"
 xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.preferences.sounds keyboard -bool false
 xcrun simctl spawn "$DEVICE_ID" defaults read com.apple.preferences.sounds keyboard | tee build/keyboard-click-preference.txt
 # Suppress the OS QuickPath onboarding movie in the disposable simulator.
@@ -197,8 +196,7 @@ if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM
   # simulator process and assertions before starting the separate UI-test host.
   xcrun simctl terminate "$DEVICE_ID" com.starryxhs.airsim 2>/dev/null || true
   xcrun simctl shutdown "$DEVICE_ID"
-  xcrun simctl boot "$DEVICE_ID"
-  xcrun simctl bootstatus "$DEVICE_ID" -b
+  python3 ci/boot-simulator.py "$DEVICE_ID"
   python3 ci/sample-native-hangs.py "$DEVICE_ID" &
   SAMPLE_PID=$!
   UI_SELECTION=()

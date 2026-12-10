@@ -51,5 +51,20 @@ class ApprovalEvidenceTests(unittest.TestCase):
  def test_build_version_mismatch_cannot_approve(self):
   self.info['build']='200159'
   with self.assertRaises(ValueError):self.check()
+ def test_testflight_requires_both_exact_extensions(self):
+  self.config['bundle_id']='com.voxora.ios'
+  info=dict(CFBundleIdentifier='com.voxora.ios',CFBundleVersion='200158',CFBundleShortVersionString='2.0.0')
+  files={'Payload/Voxora.app/Info.plist':plistlib.dumps(info)}
+  for name,point in [('widgets','com.apple.widgetkit-extension'),('notifications','com.apple.usernotifications.service')]:
+   extension=dict(info,CFBundleIdentifier='com.voxora.ios.'+name,NSExtension=dict(NSExtensionPointIdentifier=point))
+   files['Payload/Voxora.app/PlugIns/'+name+'.appex/Info.plist']=plistlib.dumps(extension)
+  self.ipa=archive(files)
+  self.assertEqual(self.check()['bundle_id'],'com.voxora.ios')
+  del files['Payload/Voxora.app/PlugIns/widgets.appex/Info.plist'];self.ipa=archive(files)
+  with self.assertRaises(ValueError):self.check()
+ def test_legacy_approval_still_rejects_extensions(self):
+  self.ipa=archive({'Payload/VOXORA.app/Info.plist':plistlib.dumps(dict(CFBundleIdentifier='com.starryxhs.airsim',CFBundleVersion='200158',CFBundleShortVersionString='2.0.0')),
+   'Payload/VOXORA.app/PlugIns/other.appex/Info.plist':plistlib.dumps({})})
+  with self.assertRaises(ValueError):self.check()
 
 if __name__=='__main__':unittest.main()
