@@ -197,9 +197,20 @@ if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM
   wait "$SAMPLE_PID" 2>/dev/null || true
   # The unit-test host uses real system CallKit/Siri frameworks. Release its
   # simulator process and assertions before starting the separate UI-test host.
-  xcrun simctl terminate "$DEVICE_ID" com.starryxhs.airsim 2>/dev/null || true
+  SIMULATOR_APP="build/ios-simulator/Build/Products/Debug-iphonesimulator/${APP_PRODUCT:-AirSIMCloudV2}.app"
+  SIMULATOR_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$SIMULATOR_APP/Info.plist")
+  case "$SIMULATOR_BUNDLE_ID" in com.starryxhs.airsim|com.voxora.ios) ;; *) echo 'Unexpected simulator application identity'; exit 1;; esac
+  xcrun simctl terminate "$DEVICE_ID" "$SIMULATOR_BUNDLE_ID" 2>/dev/null || true
   xcrun simctl shutdown "$DEVICE_ID"
   python3 ci/boot-simulator.py "$DEVICE_ID"
+  if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
+    # Warm the selected app after the unit-host restart. This uses only the
+    # Debug memory-only fixture; all login assertions still run in XCTest.
+    SIMCTL_CHILD_AIRSIM_UI_CAPTURE=home xcrun simctl launch --terminate-running-process "$DEVICE_ID" "$SIMULATOR_BUNDLE_ID"
+    sleep 5
+    xcrun simctl io "$DEVICE_ID" screenshot build/login-prewarm.png
+    xcrun simctl terminate "$DEVICE_ID" "$SIMULATOR_BUNDLE_ID"
+  fi
   python3 ci/sample-native-hangs.py "$DEVICE_ID" &
   SAMPLE_PID=$!
   UI_SELECTION=()

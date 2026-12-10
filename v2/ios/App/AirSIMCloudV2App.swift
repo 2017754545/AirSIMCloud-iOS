@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main struct VOXORACloudV2App: App {
     @UIApplicationDelegateAdaptor(CloudAppDelegate.self) private var appDelegate
@@ -166,6 +167,19 @@ struct LoginView: View {
     private enum Field: Hashable { case member, password, totp }
     @FocusState private var focusedField: Field?
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onChange(of: focusedField) { _, field in reveal(field, in: proxy) }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { _ in
+                    reveal(focusedField, in: proxy)
+                }
+        }
+    }
+    private func reveal(_ field: Field?, in proxy: ScrollViewProxy) {
+        guard let field else { return }
+        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(field, anchor: .center) }
+    }
+    private var form: some View {
         NativeSettingsPage(title: "Voxora") {
             Section {
                 VStack(spacing: 12) {
@@ -179,12 +193,12 @@ struct LoginView: View {
                 TextField("用户名", text: $member).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focusedField, equals: .member).submitLabel(.next)
-                    .onSubmit { focusedField = .password }.frame(minHeight: 44).accessibilityIdentifier("login.member")
+                    .onSubmit { focusedField = .password }.frame(minHeight: 44).accessibilityIdentifier("login.member").id(Field.member)
                 SecureField("密码", text: $password).textContentType(.password)
                     .focused($focusedField, equals: .password).submitLabel(.next)
-                    .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password")
+                    .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password").id(Field.password)
                 TextField(verification.codePrompt, text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
-                    .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp")
+                    .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp").id(Field.totp)
                     .onChange(of: totp) { _, value in
                         let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                         if digits != value { totp = digits }

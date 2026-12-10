@@ -663,6 +663,9 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         totp.tap(); totp.typeText("123456")
         XCTAssertTrue(done.isHittable)
+        XCTAssertTrue(totp.isHittable)
+        XCTAssertGreaterThanOrEqual(totp.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(totp.frame.maxY, done.frame.minY + 1, "The focused code field must stay above the keyboard toolbar")
         let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-number-pad-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
         done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let submit = app.buttons["login.submit"]
