@@ -68,6 +68,7 @@ struct AccountView: View {
             }
         }.environment(\.nativeSettings, true).scrollContentBackground(.hidden).background(p.background).navigationTitle("我的")
             .navigationDestination(isPresented: $store.openVoicemailInbox) { VoicemailInboxView(store: store) }
+            .navigationDestination(isPresented: $store.openDeviceStatus) { DevicesView(store: store) }
             .task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
@@ -300,7 +301,7 @@ struct AboutView: View {
         NativeSettingsPage(title: "关于") {
             VOXORAIntroduction()
             Section {
-                NativeValueRow(title: "VOXORA", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
+                NativeValueRow(title: "Voxora", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
                 NativeValueRow(title: "离线号段库", value: "497,210 条")
                 NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
@@ -484,7 +485,7 @@ struct ContactDetailView: View {
                     ContactCallHistoryView(store: store, name: resolved.name, numbers: resolved.numbers)
                 } label: { Text("通话记录") }
                     .accessibilityIdentifier("contact.history")
-            } footer: { Text("轻点号码，在拨号键盘确认后使用 VOXORA 拨打") }
+            } footer: { Text("轻点号码，在拨号键盘确认后使用 Voxora 拨打") }
                 .listRowBackground(p.card)
             NativeContactManagementSection(actions: contactActions, name: resolved.name, numbers: resolved.numbers, contactID: resolved.id)
             }

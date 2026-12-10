@@ -12,7 +12,7 @@ enum VoicemailSpeechFailure: LocalizedError {
     case permission, unavailable, empty, timeout
     var errorDescription: String? {
         switch self {
-        case .permission: "请在系统设置中允许 VOXORA 使用语音识别，再重试听写。"
+        case .permission: "请在系统设置中允许 Voxora 使用语音识别，再重试听写。"
         case .unavailable: "此语言的本机语音识别暂不可用，请检查系统听写语言资源后重试。"
         case .empty: "未识别到清晰语音，可以播放原音或重新听写。"
         case .timeout: "听写暂未完成，请稍后重试。"

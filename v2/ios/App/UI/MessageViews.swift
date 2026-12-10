@@ -47,7 +47,7 @@ struct MessagesView: View {
             .confirmationDialog("删除所选短信会话？",isPresented:$confirmDelete,titleVisibility:.visible) {
                 Button("删除会话",role:.destructive) { let selected=deletingThreads;Task { await store.deleteHistory(threads:selected) } }
                 Button("取消",role:.cancel) { deletingThreads=[] }
-            } message: { Text("这些会话将从 VOXORA 中删除，网关上的原始短信不受影响。") }
+            } message: { Text("这些会话将从 Voxora 中删除，网关上的原始短信不受影响。") }
             .navigationDestination(item: $store.openedMessage) { message in
                 MessageThreadView(store: store, message: message, initialMessageID: message.id).id(message.id)
             }
@@ -196,7 +196,7 @@ struct MessageThreadView: View {
                     Task { await store.deleteHistory(messages:[selected]) }
                 }
                 Button("取消",role:.cancel) { deletingMessage=nil }
-            } message: { Text("将从 VOXORA 中删除这条短信，网关上的原始短信不受影响。") }
+            } message: { Text("将从 Voxora 中删除这条短信，网关上的原始短信不受影响。") }
         }
     }
     private func messageBubble(_ item: SMSDTO) -> some View {

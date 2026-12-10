@@ -2,6 +2,11 @@ name: AirSIM iOS 27 audit
 on:
   workflow_dispatch:
     inputs:
+      project_spec:
+        description: Native application identity to compile
+        type: choice
+        default: project.yml
+        options: [project.yml, project-testflight.yml]
       validation_scope:
         description: Native regression scope
         type: choice
@@ -23,6 +28,7 @@ jobs:
       AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
       AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
+      PROJECT_SPEC: ${{ inputs.project_spec || 'project.yml' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -45,12 +51,16 @@ jobs:
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
       - name: Verify package policy for security regression
         if: inputs.validation_scope == 'security'
-        run: python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+        run: |
+          set -euo pipefail
+          python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
+          swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
       - name: Generate project
         run: |
           set -euo pipefail
           cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          cd v2/ios && xcodegen generate
+          case "$PROJECT_SPEC" in project.yml|project-testflight.yml) ;; *) exit 1;; esac
+          cd v2/ios && xcodegen generate --spec "$PROJECT_SPEC"
       - name: Build iPhone Release
         if: inputs.validation_scope != 'history-swipe'
         run: |

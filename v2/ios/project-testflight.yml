@@ -1,0 +1,40 @@
+include: [project.yml]
+settings:
+  base:
+    DEVELOPMENT_TEAM: HWUA93HFW5
+    MARKETING_VERSION: '2.0.2'
+    CURRENT_PROJECT_VERSION: '200160'
+    VOXORA_PUSH_ENVIRONMENT: production
+    VOXORA_DISTRIBUTION: testflight
+targets:
+  AirSIMCloudV2:
+    dependencies:
+      - target: VOXORAWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios
+        CODE_SIGN_ENTITLEMENTS: Config/VOXORA.entitlements
+  AirSIMCloudV2Tests:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.tests
+  AirSIMCloudV2UITests:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.uitests
+  VOXORAWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets]
+    dependencies:
+      - package: AirSIMDomain
+        product: AirSIMDomain
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.widgets
+        INFOPLIST_FILE: Config/Widgets-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Config/Widgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES

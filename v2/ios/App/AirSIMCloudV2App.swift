@@ -34,7 +34,9 @@ import SwiftUI
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
                 }
                 .onOpenURL { url in
-                    store.receiveDialURL(url)
+                    if WidgetNavigation.isDeviceStatus(url) {
+                        if store.credentials != nil { store.tab = 3; store.openDeviceStatus = true }
+                    } else { store.receiveDialURL(url) }
                 }
                 .task {
                     if themeName != theme.rawValue { themeName = theme.rawValue }
@@ -81,7 +83,7 @@ struct CloudRootView: View {
             ActiveCallView(store: store, initialCall: store.presentedCall, initialPending: store.pendingDial)
                 .id(store.presentedCall?.id ?? store.pendingDial?.id.uuidString ?? "none")
         }
-        .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+        .alert("Voxora", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
         .confirmationDialog(store.externalDialTitle, isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
@@ -161,11 +163,11 @@ struct LoginView: View {
     @State private var totp = ""
     @State private var rememberDevice = false
     var body: some View {
-        NativeSettingsPage(title: "VOXORA") {
+        NativeSettingsPage(title: "Voxora") {
             Section {
                 VStack(spacing: 16) {
                     VOXORABrandHeader()
-                    Text("登录 VOXORA").font(.title2.weight(.semibold))
+                    Text("登录 Voxora").font(.title2.weight(.semibold))
                 }.frame(maxWidth: .infinity).padding(.vertical, 24)
             }.listRowBackground(Color.clear)
             Section {

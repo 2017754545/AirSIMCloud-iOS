@@ -84,6 +84,7 @@ struct SystemCallRequest: Sendable {
     var dialedNumber = ""
     var tab = 0
     var openVoicemailInbox = false
+    var openDeviceStatus = false
     var openedMessage: SMSDTO?
     var openedCall: CallDTO?
     var openedVoicemail: LocalVoicemail?
@@ -141,6 +142,7 @@ struct SystemCallRequest: Sendable {
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
             guard let self else { return }
+            if old?.identity != next?.identity { SharedWidgetStore.clear() }
             self.audio.recorder.bind(owner: next?.owner)
             if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
@@ -278,6 +280,7 @@ struct SystemCallRequest: Sendable {
         return true
     }
     private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
+        SharedWidgetStore.clear()
         let queuedNotification = owner.flatMap { expected in
             pendingNotification.flatMap { target in
                 (notificationOwner == nil || notificationOwner == expected) && target.permits(expected) ? target : nil
@@ -288,6 +291,7 @@ struct SystemCallRequest: Sendable {
         }
         voicemail.reset()
         openVoicemailInbox = false
+        openDeviceStatus = false
         notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID(); pendingNotification = queuedNotification
         notificationOwner = queuedNotification == nil ? nil : owner
         notificationOpening = false; openedMessage = nil; openedCall = nil; openedVoicemail = nil; callScreenHidden = false
@@ -358,6 +362,7 @@ struct SystemCallRequest: Sendable {
             callKit.synchronize(calls)
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
+            SharedWidgetStore.save(auth: auth, gateways: gateways)
             if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
             if pendingNotification != nil { processPendingNotification() }
             return true

@@ -13,6 +13,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     CURRENT_PROJECT_VERSION: '200159'
     MARKETING_VERSION: '2.0.1'
+    VOXORA_PUSH_ENVIRONMENT: sandbox
+    VOXORA_DISTRIBUTION: private
 targets:
   AirSIMCloudV2:
     type: application

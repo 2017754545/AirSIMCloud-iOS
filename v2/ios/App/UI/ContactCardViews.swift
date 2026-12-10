@@ -101,7 +101,7 @@ struct ContactCallHistoryView: View {
     var body: some View {
         List {
             if calls.isEmpty {
-                ContentUnavailableView("还没有通话记录", systemImage: "phone", description: Text("与\(name)的 VOXORA 通话会显示在这里"))
+                ContentUnavailableView("还没有通话记录", systemImage: "phone", description: Text("与\(name)的 Voxora 通话会显示在这里"))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(calls) { call in

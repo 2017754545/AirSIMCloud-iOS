@@ -66,7 +66,7 @@ private actor ContactEditorLoader {
                 let contact = CNMutableContact()
                 contact.phoneNumbers = numbers.map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
                 editor = EditableContact(contact: contact.copy() as! CNContact, existing: false)
-            } catch { self.error = "请在系统设置中允许 VOXORA 访问联系人，再新建联系人。" }
+            } catch { self.error = "请在系统设置中允许 Voxora 访问联系人，再新建联系人。" }
         }
     }
     func open(_ identifier: String, adding number: String?) {
