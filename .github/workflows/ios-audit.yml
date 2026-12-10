@@ -81,7 +81,7 @@ jobs:
           for name,expected in source['file_sha256'].items():
               assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==expected,name
           info=plistlib.loads(Path('build/ios-device/Build/Products/Release-iphoneos/AirSIMCloudV2.app/Info.plist').read_bytes())
-          assert info['CFBundleIdentifier']=='com.starryxhs.airsim'
+          assert info['CFBundleIdentifier']==source.get('main_bundle_id','com.starryxhs.airsim')
           assert str(info['CFBundleVersion'])==str(source['build'])
           Path('build/build-info.json').write_text(json.dumps(dict(public_commit=os.environ['GITHUB_SHA'],source_revision=source['source_revision'],build=str(source['build']),validation_scope='compile',signed=False,real_device_acceptance=False,source_hashes_verified=len(source['file_sha256'])),indent=2))
           PY

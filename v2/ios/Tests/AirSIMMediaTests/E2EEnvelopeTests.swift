@@ -3,6 +3,30 @@ import CryptoKit
 @testable import AirSIMMedia
 
 final class E2EEnvelopeTests: XCTestCase {
+    func testTenantIdentifiersCompareExactUTF8Bytes() throws {
+        XCTAssertNotEqual(try scope("\u{e9}"), try scope("e\u{301}"))
+        XCTAssertNotEqual(try scope(principal:"\u{e9}"), try scope(principal:"e\u{301}"))
+    }
+    // Public test keys from the CFRG RFC 9180 vectors, never production keys.
+    // https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/master/test-vectors.json
+    func testOfficialRFC9180AuthenticatedP256Vector() throws {
+        guard #available(macOS 14, *) else { throw XCTSkip("HPKE requires macOS 14") }
+        func hex(_ value: String) throws -> Data {
+            var result = Data(); var cursor = value.startIndex
+            while cursor < value.endIndex {
+                let end = value.index(cursor, offsetBy: 2)
+                result.append(try XCTUnwrap(UInt8(value[cursor..<end], radix: 16))); cursor = end
+            }
+            return result
+        }
+        let privateKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: hex("d9f10996a02cd6c9dbda1d1f225f18f781ea3c893b8c2a6cb2e266e59f3cd9a9"))
+        let sender = try P256.KeyAgreement.PublicKey(x963Representation: hex("04ece9b48cc98ee03ba742fe1218a3fbec960cc34b6e1defdcd3285276f39028e95b90f9526607565888766a1101f429dc3ec87364b5c8c613f0a081881950427f"))
+        var recipient = try HPKE.Recipient(privateKey: privateKey, ciphersuite: .P256_SHA256_AES_GCM_256,
+            info: hex("4f6465206f6e2061204772656369616e2055726e"),
+            encapsulatedKey: hex("04a7aeac79fda402674ef247c12d6f5fdfd21498d896b67ff04ec181382d4516b7662be32b4a2ae817c2d57104ecb6fcaa527438939810612d1b3d0af36ffc66ce"), authenticatedBy: sender)
+        XCTAssertEqual(try recipient.open(hex("59b9890aabf94c1d502c39d8d356989ab0880ed43e984255db7b32a8d7b0ad5beba799a4ec326a0ddca3dd5e5d"),
+            authenticating: hex("436f756e742d30")), try hex("4265617574792069732074727574682c20747275746820626561757479"))
+    }
     private let now: Int64 = 1_000_000
     private func scope(_ account: String = "tenant-a", principal: String = "member-a") throws -> E2EScope {
         try E2EScope(accountID: account, principalID: principal, deviceID: "iphone", gatewayID: "gateway")
@@ -25,7 +49,8 @@ final class E2EEnvelopeTests: XCTestCase {
         let sender = try peer(a, role: .client, scope: tenant)
         XCTAssertEqual(try E2EEnvelope.open(sealed, expectedContext: expected, recipient: b, sender: sender, now: now), plaintext)
         XCTAssertNotEqual(sealed.ciphertext, plaintext)
-        var changed = sealed.ciphertext; changed[0] ^= 1
+        // CryptoKit may return a Data slice whose first index is not zero.
+        var changed = sealed.ciphertext; changed[changed.startIndex] ^= 1
         XCTAssertThrowsError(try E2EEnvelope.open(E2ESealedEnvelope(encapsulatedKey: sealed.encapsulatedKey, ciphertext: changed),
             expectedContext: expected, recipient: b, sender: sender, now: now))
         for altered in [try context(a,b,scope:tenant,generation:2), try context(a,b,scope:tenant,operation:"other-call"),

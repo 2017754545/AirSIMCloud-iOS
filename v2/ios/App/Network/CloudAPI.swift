@@ -15,6 +15,11 @@ struct SessionCredentials: Codable, Sendable {
 }
 struct SessionOwner: Equatable, Sendable {
     let accountId, principalId, deviceId: String
+    static func == (left: Self, right: Self) -> Bool {
+        left.accountId.utf8.elementsEqual(right.accountId.utf8)
+            && left.principalId.utf8.elementsEqual(right.principalId.utf8)
+            && left.deviceId.utf8.elementsEqual(right.deviceId.utf8)
+    }
 }
 struct LoginSession: Codable, Sendable {
     let sessionId: String

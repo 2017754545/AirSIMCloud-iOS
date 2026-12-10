@@ -13,20 +13,20 @@ struct VOXORABrandHeader: View {
 
 struct VOXORAIntroduction: View {
     private let paragraphs = [
-        "Voxora 是基于 AIRSIM 云通信平台打造的新一代智能通信应用。",
-        "通过整合云端服务、移动终端与实体 SIM 网关，将 iPhone、Android 设备及 Linux 网关连接为统一的通信生态系统。",
-        "Voxora 支持云端电话、短信收发、多设备管理、多 SIM 卡线路管理、原生通话体验及高级语音功能，让用户能够更加便捷地管理不同设备与通信线路。",
-        "以云端技术为核心，以语音连接为基础，Voxora 致力于打造更加灵活、安全、便捷的现代通信体验。"
+        "Voxora 连接你的 iPhone 与已授权的安卓或 Linux 网关，让电话、短信和多条 SIM 线路在一个应用中集中管理。",
+        "在 iPhone 上接打电话、收发短信，查看通话记录和网关在线状态，并分别设置默认拨号与短信线路。",
+        "通话时可使用拨号键盘输入分机或客服菜单，手动录音，或开启同声传译查看双方原文与译文。关闭翻译面板后，仍可在通话页面查看翻译内容。",
+        "语音信箱集中保存来电留言，支持播放和语音转文字。设备与线路按账号授权管理，方便在多设备之间使用。"
     ]
-    private let capabilities = ["云端电话与语音通信", "多设备及多 SIM 卡管理", "短信收发与会话管理", "原生 iOS 通话体验", "语音录音与音频处理", "语音信箱与手动同声传译", "云端设备管理与实时状态监控", "账号安全与设备授权管理"]
+    private let capabilities = ["电话接听与拨打", "短信收发与会话管理", "多设备与多 SIM 线路", "通话键盘与手动录音", "双向同声传译", "语音信箱与语音转文字", "网关状态与设备授权"]
     var body: some View {
         Section { VOXORABrandHeader() }
         Section("关于 Voxora") { ForEach(paragraphs, id: \.self) { Text($0).padding(.vertical, 4) } }
         Section("核心能力") { ForEach(capabilities, id: \.self) { Text($0) } }
         Section {} footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Powered by AIRSIM")
-                Text("Voxora — 让连接超越边界。")
+                Text("需配合兼容网关、有效 SIM 卡及网络连接使用。")
+                Text("语音识别与翻译的可用性取决于设备、系统版本、语言资源及相关权限。")
             }
         }
     }

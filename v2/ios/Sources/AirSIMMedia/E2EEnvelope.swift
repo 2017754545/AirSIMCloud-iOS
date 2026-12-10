@@ -17,6 +17,13 @@ public struct E2EScope: Equatable, Sendable {
             $0.value < 32 || (127...159).contains($0.value)
         }
     }
+    public static func == (left: Self, right: Self) -> Bool {
+        // Swift String equality folds canonically equivalent Unicode. Routing
+        // identifiers and database tenant keys require exact UTF-8 bytes.
+        zip([left.accountID,left.principalID,left.deviceID,left.gatewayID],
+            [right.accountID,right.principalID,right.deviceID,right.gatewayID])
+            .allSatisfy { pair in pair.0.utf8.elementsEqual(pair.1.utf8) }
+    }
 }
 
 public enum E2EPurpose: String, Sendable {
