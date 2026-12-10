@@ -230,9 +230,11 @@ enum CloudError: LocalizedError {
 }
 
 actor CloudAPI {
-    static let baseURL = URL(string: "https://airsim.bg5ipl.top/v2/")!
+    // The signed TestFlight application must never use the existing V2 service.
+    static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "VoxoraDistribution") as? String == "testflight"
+        ? "https://airsim.bg5ipl.top:18443/v2/" : "https://airsim.bg5ipl.top/v2/")!
     static func trusted(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host == baseURL.host && (url.port == nil || url.port == 443)
+        url.scheme == "https" && url.host == baseURL.host && (url.port ?? 443) == (baseURL.port ?? 443)
             && url.user == nil && url.password == nil && url.path.hasPrefix("/v2/")
             && !url.path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
     }
@@ -244,6 +246,13 @@ actor CloudAPI {
     }
     static func component(_ identifier: String) -> String {
         identifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? ""
+    }
+    static func socketEndpoint(_ path: String) throws -> URL {
+        let http = try endpoint(path)
+        guard var parts = URLComponents(url: http, resolvingAgainstBaseURL: false) else { throw CloudError.invalidResponse }
+        parts.scheme = "wss"
+        guard let socket = parts.url else { throw CloudError.invalidResponse }
+        return socket
     }
     private let session: URLSession
     private let coordinator: CloudSessionCoordinator?

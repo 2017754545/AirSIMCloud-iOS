@@ -1,0 +1,46 @@
+import XCTest
+import CryptoKit
+@testable import AirSIMMedia
+
+final class E2ETrustRecordTests:XCTestCase {
+    private func pair()throws -> (E2ETrustRecord,E2ETrustRecord) {
+        let client=P256.KeyAgreement.PrivateKey(),gateway=P256.KeyAgreement.PrivateKey()
+        let scope=try E2EScope(accountID:"tenant",principalID:"owner",deviceID:"iphone",gatewayID:"gateway")
+        return (try E2ETrustRecord(scope:scope,localRole:.client,privateKey:client.rawRepresentation,peerPublicKey:gateway.publicKey.x963Representation,
+            localKeyID:E2EEnvelope.keyID(client.publicKey),peerKeyID:E2EEnvelope.keyID(gateway.publicKey),epoch:1),
+            try E2ETrustRecord(scope:scope,localRole:.gateway,privateKey:gateway.rawRepresentation,peerPublicKey:client.publicKey.x963Representation,
+            localKeyID:E2EEnvelope.keyID(gateway.publicKey),peerKeyID:E2EEnvelope.keyID(client.publicKey),epoch:1))
+    }
+    func testRecordScopeAndRoleCannotBeReassigned()throws {
+        let (client,_)=try pair()
+        let decoded=try JSONDecoder().decode(E2ETrustRecord.self,from:JSONEncoder().encode(client))
+        XCTAssertNoThrow(try decoded.validate(expected:client.scope,role:.client))
+        XCTAssertThrowsError(try decoded.validate(expected:client.scope,role:.gateway))
+        let other=try E2EScope(accountID:"other",principalID:"owner",deviceID:"iphone",gatewayID:"gateway")
+        XCTAssertThrowsError(try decoded.validate(expected:other,role:.client))
+    }
+    func testHybridSMSAuthenticatesMetadataAndAllowsReadingOldHistory()throws {
+        guard #available(macOS 14,*)else{throw XCTSkip("HPKE requires macOS 14")}
+        let (client,gateway)=try pair()
+        let at:Int64=1796860000000
+        let metadata=E2ESMSMetadata(accountID:"tenant",deviceID:"iphone",gatewayID:"gateway",lineID:"line",deliveryID:"message",direction:"incoming",peer:"service",occurredAt:at)
+        let sealed=try E2ESMS.seal("测试短信 Hello",metadata:metadata,records:[gateway],now:at)
+        let encoded=try sealed.encoded()
+        XCTAssertFalse(encoded.contains("测试短信"))
+        let decoded=try E2ESMS.decode(encoded)
+        XCTAssertEqual(try decoded.open(record:client,expected:metadata,now:at+30*86400000),"测试短信 Hello")
+        let other=E2ESMSMetadata(accountID:"tenant",deviceID:"iphone",gatewayID:"gateway",lineID:"other",deliveryID:"message",direction:"incoming",peer:"service",occurredAt:at)
+        XCTAssertThrowsError(try decoded.open(record:client,expected:other,now:at))
+        XCTAssertThrowsError(try E2ESMS.decode(encoded+"!"))
+    }
+    func testMediaKeyWrappingNeverSerializesItsPlaintextRoot()throws {
+        guard #available(macOS 14,*)else{throw XCTSkip("HPKE requires macOS 14")}
+        let (client,gateway)=try pair(),plain=Data(repeating:73,count:32)
+        let message=try E2EMessage.seal(plain,record:client,purpose:.mediaKey,line:"line",operation:"call",instance:"session",generation:1,expires:1120000,now:1000000)
+        let value=try message.encoded()
+        XCTAssertFalse(value.contains(plain.base64EncodedString()))
+        let decoded=try E2EMessage.decode(value)
+        XCTAssertEqual(try decoded.open(record:gateway,purpose:.mediaKey,line:"line",operation:"call",instance:"session",generation:1,now:1000000),plain)
+        XCTAssertThrowsError(try decoded.open(record:gateway,purpose:.mediaKey,line:"line",operation:"other-call",instance:"session",generation:1,now:1000000))
+    }
+}

@@ -3,6 +3,25 @@ import CryptoKit
 @testable import AirSIMMedia
 
 final class E2EEnvelopeTests: XCTestCase {
+    func testAndroidAuthenticatedEnvelopeInteroperability() throws {
+        guard #available(macOS 14, *) else { throw XCTSkip("HPKE requires macOS 14") }
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "android-auth", withExtension: "json"))
+        let fixture = try JSONDecoder().decode([String:String].self, from: Data(contentsOf:url))
+        func bytes(_ name: String) throws -> Data {
+            let text=try XCTUnwrap(fixture[name]);var data=Data();var index=text.startIndex
+            while index<text.endIndex { let end=text.index(index,offsetBy:2);data.append(try XCTUnwrap(UInt8(text[index..<end],radix:16)));index=end }
+            return data
+        }
+        let a=try P256.KeyAgreement.PrivateKey(rawRepresentation:bytes("a"))
+        let b=try P256.KeyAgreement.PrivateKey(rawRepresentation:bytes("b"))
+        XCTAssertEqual(a.publicKey.x963Representation,try bytes("ap"))
+        XCTAssertEqual(b.publicKey.x963Representation,try bytes("bp"))
+        let tenant=try scope(), expected=try context(a,b,scope:tenant)
+        XCTAssertEqual(expected.authenticatedData,try bytes("aad"))
+        let envelope=try E2ESealedEnvelope(encapsulatedKey:bytes("enc"),ciphertext:bytes("ct"))
+        XCTAssertEqual(try E2EEnvelope.open(envelope,expectedContext:expected,recipient:b,
+            sender:peer(a,role:.client,scope:tenant),now:now),Data(repeating:7,count:32))
+    }
     func testTenantIdentifiersCompareExactUTF8Bytes() throws {
         XCTAssertNotEqual(try scope("\u{e9}"), try scope("e\u{301}"))
         XCTAssertNotEqual(try scope(principal:"\u{e9}"), try scope(principal:"e\u{301}"))

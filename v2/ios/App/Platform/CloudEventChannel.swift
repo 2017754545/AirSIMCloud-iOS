@@ -15,7 +15,8 @@ struct ClientEventEnvelope: Decodable, Sendable {
             let auth: SessionCredentials
             do { auth = try await api.credentials(for: supplied) } catch { return }
             guard !Task.isCancelled else { return }
-            var request = URLRequest(url: URL(string: "wss://airsim.bg5ipl.top/v2/client/socket")!)
+            guard let endpoint = try? CloudAPI.socketEndpoint("client/socket") else { return }
+            var request = URLRequest(url: endpoint)
             request.timeoutInterval = 15
             request.setValue("Bearer \(auth.accessToken)", forHTTPHeaderField: "Authorization")
             request.setValue(auth.session.accountId, forHTTPHeaderField: "x-airsim-account-id")

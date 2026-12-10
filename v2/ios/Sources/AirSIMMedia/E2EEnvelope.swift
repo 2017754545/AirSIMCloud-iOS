@@ -5,7 +5,7 @@ public enum E2EError: Error, Equatable {
     case invalidContext, untrustedPeer, expired, invalidEnvelope
 }
 
-public struct E2EScope: Equatable, Sendable {
+public struct E2EScope: Equatable, Codable, Sendable {
     public let accountID, principalID, deviceID, gatewayID: String
     public init(accountID: String, principalID: String, deviceID: String, gatewayID: String) throws {
         guard [accountID, principalID, deviceID, gatewayID].allSatisfy(Self.validID) else { throw E2EError.invalidContext }
@@ -26,19 +26,19 @@ public struct E2EScope: Equatable, Sendable {
     }
 }
 
-public enum E2EPurpose: String, Sendable {
+public enum E2EPurpose: String, Codable, Sendable {
     case mediaKey = "media-key", sms = "sms", voicemailKey = "voicemail-key"
     var maximumLifetime: Int64 { self == .sms ? 7 * 86400_000 : 3600_000 }
     var maximumBytes: Int { self == .sms ? 32768 : 32 }
 }
-public enum E2ERole: String, Sendable {
+public enum E2ERole: String, Codable, Sendable {
     case client, gateway
     var opposite: Self { self == .client ? .gateway : .client }
 }
 
 /// The scope is taken from the active local login, never from an envelope supplied
 /// by the relay. Every routing field is authenticated by the HPKE key schedule.
-public struct E2EContext: Sendable {
+public struct E2EContext: Codable, Sendable {
     public let scope: E2EScope
     public let purpose: E2EPurpose
     public let senderRole: E2ERole
@@ -60,6 +60,10 @@ public struct E2EContext: Sendable {
         self.senderKeyID = senderKeyID; self.recipientKeyID = recipientKeyID
     }
     func validate(now: Int64) throws {
+        // Decoding must enforce the same constraints as the public initializer.
+        _ = try E2EScope(accountID:scope.accountID,principalID:scope.principalID,deviceID:scope.deviceID,gatewayID:scope.gatewayID)
+        _ = try E2EContext(scope:scope,purpose:purpose,senderRole:senderRole,lineID:lineID,operationID:operationID,
+            instanceID:instanceID,generation:generation,senderKeyID:senderKeyID,recipientKeyID:recipientKeyID,expiresAt:expiresAt)
         guard now > 0, expiresAt > now, expiresAt - now <= purpose.maximumLifetime else { throw E2EError.expired }
     }
     /// UTF-8 fields, each with an unsigned 16-bit big-endian byte length.

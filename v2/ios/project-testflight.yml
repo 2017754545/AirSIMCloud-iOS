@@ -11,6 +11,8 @@ targets:
     dependencies:
       - target: VOXORAWidgets
         embed: true
+      - target: VoxoraNotifications
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios
@@ -36,5 +38,17 @@ targets:
         INFOPLIST_FILE: Config/Widgets-Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Config/Widgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  VoxoraNotifications:
+    type: app-extension
+    platform: iOS
+    sources: [Notifications]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.notifications
+        INFOPLIST_FILE: Config/Notifications-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Config/Notifications.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES

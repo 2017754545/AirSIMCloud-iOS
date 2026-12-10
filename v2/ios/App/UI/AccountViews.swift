@@ -28,6 +28,11 @@ struct AccountView: View {
                     .accessibilityIdentifier("account.security")
             }
             Section("设备与线路") {
+                if Bundle.main.object(forInfoDictionaryKey:"VoxoraDistribution") as? String == "testflight" {
+                    NavigationLink {E2EKeysView(store:store)} label: {
+                        NativeSettingsLabel(title:"设备密钥",symbol:"key",color:.blue)
+                    }
+                }
                 NavigationLink { DevicesView(store: store) } label: {
                     NativeSettingsLabel(title: "设备状态", symbol: "iphone", value: "\(store.gateways.filter(\.online).count) 台在线", color: .gray)
                 }.accessibilityIdentifier("account.devices")
@@ -250,7 +255,7 @@ struct ConnectionView: View {
     var body: some View {
         NativeSettingsPage(title: "检查云端连接") {
             Section {
-                NativeValueRow(title: "云端地址", value: "airsim.bg5ipl.top")
+                NativeValueRow(title: "云端地址", value: CloudAPI.baseURL.port.map { "\(CloudAPI.baseURL.host ?? ""):\($0)" } ?? (CloudAPI.baseURL.host ?? ""))
                 NativeValueRow(title: "传输加密", value: "HTTPS")
                 NativeValueRow(title: "最近同步", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步")
             }

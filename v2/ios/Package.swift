@@ -12,6 +12,6 @@ let package = Package(
         .target(name: "AirSIMDomain"),
         .testTarget(name: "AirSIMDomainTests", dependencies: ["AirSIMDomain"]),
         .target(name: "AirSIMMedia"),
-        .testTarget(name: "AirSIMMediaTests", dependencies: ["AirSIMMedia"])
+        .testTarget(name: "AirSIMMediaTests", dependencies: ["AirSIMMedia"], resources: [.process("Fixtures")])
     ]
 )
