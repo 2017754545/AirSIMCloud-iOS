@@ -11,7 +11,7 @@ import AirSIMMedia
             let requests = Mutex<[[String: String]]>([])
             SnapshotProtocol.install(run) { response in
                 if response.request.url?.path.hasSuffix("session/login") == true {
-                    let body = (try? JSONSerialization.jsonObject(with: response.request.httpBody ?? Data())) as? [String: Any] ?? [:]
+                    let body = (try? JSONSerialization.jsonObject(with: response.bodyData())) as? [String: Any] ?? [:]
                     requests.withLock { $0.append(["account": body["account_id"] as? String ?? "", "principal": body["principal_id"] as? String ?? ""]) }
                     response.finish(object: ["access_token": "login-fixture-token", "session": ["session_id": "login-fixture-session",
                         "account_id": wrongTenant ? "another-tenant" : "tenant-a", "principal_id": "owner-a", "device_id": "iphone-a",
@@ -61,7 +61,7 @@ import AirSIMMedia
         let requests = Mutex<[Data]>([])
         SnapshotProtocol.install(run) { response in
             if response.request.url?.path.hasSuffix("devices/push") == true {
-                requests.withLock { $0.append(response.request.httpBody ?? Data()) }
+                requests.withLock { $0.append(response.bodyData()) }
                 response.finish(object: ["device_id": "iphone-a", "preview_verified": true])
             } else { response.finish(object: ["messages": [], "events": [], "gateways": [], "calls": []]) }
         }
@@ -533,6 +533,20 @@ private final class SnapshotProtocol: URLProtocol, @unchecked Sendable {
         handler(self)
     }
     override func stopLoading() { terminal.withLock { $0 = true } }
+    // URLSession may convert an HTTP body into a stream before URLProtocol receives it.
+    // Read the actual submitted bytes instead of treating a missing httpBody as {}.
+    func bodyData() -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open(); defer { stream.close() }
+        var body = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            body.append(contentsOf: buffer.prefix(count))
+        }
+        return body
+    }
     func finish(owner: String) {
         guard let url = request.url else { return }
         let object: [String: Any]

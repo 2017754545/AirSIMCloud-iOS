@@ -528,7 +528,7 @@ struct CallIOProgress {
             } catch {
                 guard self.revision == version else { return }
                 self.device.stop(); self.running = false
-                if !Task.isCancelled { self.mediaFailed(error.localizedDescription, version: version) }
+                if !Task.isCancelled { self.mediaFailed(error.userFacingDescription, version: version) }
             }
         }
     }

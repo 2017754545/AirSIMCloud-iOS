@@ -120,7 +120,7 @@ enum VoicemailSpeechAudio {
                 try await files.saveTranscript(value, memo: memo, owner: owner)
                 try Task.checkCancellation()
                 if self.epoch == epoch { transcript = value }
-            } catch is CancellationError {} catch { if self.epoch == epoch { self.error = error.localizedDescription } }
+            } catch is CancellationError {} catch { if self.epoch == epoch { self.error = error.userFacingDescription } }
             if let directory { await files.removeSpeechChunks(directory, owner: owner) }
             if self.epoch == epoch { working = false; operation = nil }
         }

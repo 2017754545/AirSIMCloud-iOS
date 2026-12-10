@@ -49,7 +49,7 @@ extension CloudStore {
             if let openedMessage,removedMessages.contains(openedMessage.id) { self.openedMessage=nil }
             return true
         } catch {
-            if credentials?.identity==auth.identity { errorMessage=error.localizedDescription }
+            if credentials?.identity==auth.identity { errorMessage=error.userFacingDescription }
             return false
         }
     }

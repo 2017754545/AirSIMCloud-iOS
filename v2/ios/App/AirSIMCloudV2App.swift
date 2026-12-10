@@ -237,10 +237,12 @@ struct LoginView: View {
         .task { await verification.load(store.api) }
         .onChange(of: member) { _, _ in verification.invalidate(); totp = "" }
         .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("完成") { focusedField = nil }.accessibilityIdentifier("login.dismissKeyboard")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if focusedField != nil {
+                HStack {
+                    Spacer()
+                    Button("完成") { focusedField = nil }.accessibilityIdentifier("login.dismissKeyboard")
+                }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar)
             }
         }
     }

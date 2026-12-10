@@ -78,7 +78,7 @@ private struct VoicemailGatewaySettings: View {
         guard let auth = store.credentials else { return }; saving = true; error = nil
         Task { defer { saving = false }
             do { try await store.voicemail.setPolicy(policy, gateway: gateway.id, auth: auth) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = error.userFacingDescription }
         }
     }
 }
@@ -153,7 +153,7 @@ struct VoicemailDetailView: View {
                             Button { playback.seek(0) } label: { Image(systemName:"backward.end.fill") }.accessibilityLabel("从头播放")
                             Spacer()
                             Button(playback.playing ? "暂停" : "播放", systemImage: playback.playing ? "pause.fill" : "play.fill") {
-                                guard let url else { return }; do { try playback.toggle(url) } catch { self.error = error.localizedDescription }
+                                guard let url else { return }; do { try playback.toggle(url) } catch { self.error = error.userFacingDescription }
                             }.labelStyle(.iconOnly).font(.system(size:34)).disabled(url == nil || callActive)
                             Spacer()
                             Button("删除留言",systemImage:"trash",role:.destructive) { deleting=true }
@@ -198,7 +198,7 @@ struct VoicemailDetailView: View {
             .task {
                 guard !store.previewMode, let auth = store.credentials else { return }
                 do { url = try await store.voicemail.files.audio(memo, owner: auth.owner) }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = error.userFacingDescription }
                 await transcription.load(memo,files:store.voicemail.files,owner:auth.owner)
             }
             .onDisappear { playback.stop(deactivate: !callActive);transcription.cancel() }
@@ -206,7 +206,7 @@ struct VoicemailDetailView: View {
             .confirmationDialog("删除此留言？", isPresented: $deleting, titleVisibility: .visible) {
                 Button("删除留言", role: .destructive) {
                     guard let auth = store.credentials else { return }; playback.stop();transcription.cancel()
-                    Task { do { try await store.voicemail.delete(current, auth: auth); dismiss() } catch { self.error = error.localizedDescription } }
+                    Task { do { try await store.voicemail.delete(current, auth: auth); dismiss() } catch { self.error = error.userFacingDescription } }
                 }
             }
     }

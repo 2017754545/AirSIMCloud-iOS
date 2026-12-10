@@ -388,7 +388,7 @@ private extension Data {
                         for memo in try await self.files.load(auth.owner) where memo.gatewayId == gateway.id && !memo.acknowledged { try await self.ack(memo, auth: auth) }
                         self.gatewayErrors.removeValue(forKey: gateway.id)
                     } catch {
-                        try self.check(auth); self.gatewayErrors[gateway.id] = error.localizedDescription
+                        try self.check(auth); self.gatewayErrors[gateway.id] = error.userFacingDescription
                     }
                 }
                 let refreshed = try await self.files.load(auth.owner); try self.check(auth); self.messages = refreshed
@@ -396,7 +396,7 @@ private extension Data {
                     ? (self.gatewayErrors.isEmpty ? "已同步；网关仅在此 iPhone 保存并校验成功后删除原件" : "部分网关尚未同步，原件保留在网关")
                     : (gateways.isEmpty ? "本机留言可离线播放；联网后继续同步" : "当前网关尚未提供语音信箱，本机已有留言会保留")
             } catch {
-                if self.identity == auth.identity { self.status = error.localizedDescription }
+                if self.identity == auth.identity { self.status = error.userFacingDescription }
             }
         }
     }

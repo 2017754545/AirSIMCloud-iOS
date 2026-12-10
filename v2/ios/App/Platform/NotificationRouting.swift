@@ -67,7 +67,7 @@ extension CloudStore {
         } catch {
             guard !Task.isCancelled, notificationRevision == revision, credentials?.identity == auth.identity else { return }
             errorMessage = (error as? CloudError)?.status == 404
-                ? "这条通知的内容已过期或在当前账号中不可用" : "打开通知失败：\(error.localizedDescription)"
+                ? "这条通知的内容已过期或在当前账号中不可用" : "打开通知失败：\(error.userFacingDescription)"
         }
     }
     func openNotificationContent(_ event: CloudEventDTO, identity: String) async {

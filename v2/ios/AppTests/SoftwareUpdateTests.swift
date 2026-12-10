@@ -27,7 +27,7 @@ final class SoftwareUpdateTests: XCTestCase {
         return SignedReleaseCatalog(payload: base64(payload), signature: base64(try key.signature(for: payload).derRepresentation))
     }
     private func response(_ items: [SoftwareRelease]? = nil, installed: Int = 200137, state: String = "update_available",
-                          published: Double? = nil, expiry: Double? = nil, host: String = "https://airsim.bg5ipl.top",
+                          published: Double? = nil, expiry: Double? = nil, host: String = "https://" + CloudAPI.baseURL.host!,
                           seconds: Int = 1_800_003_600) throws -> SoftwareUpdateResponse {
         let items = items ?? [release()], latest = items.first { $0.platform == "ios" }
         let prefix = "\(host)/updates-v2/ios/\(String(repeating: "a", count: 40))/"

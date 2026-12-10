@@ -41,7 +41,7 @@ struct EmailLoginChallenge: Decodable, Sendable {
             resendAt = Date(timeIntervalSince1970: result.resendAfter / 1000)
         } catch {
             guard generation == requestGeneration, !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = error.userFacingDescription
         }
     }
 }

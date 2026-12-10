@@ -255,7 +255,6 @@ struct ConnectionView: View {
     var body: some View {
         NativeSettingsPage(title: "检查云端连接") {
             Section {
-                NativeValueRow(title: "云端地址", value: CloudAPI.baseURL.port.map { "\(CloudAPI.baseURL.host ?? ""):\($0)" } ?? (CloudAPI.baseURL.host ?? ""))
                 NativeValueRow(title: "传输加密", value: "HTTPS")
                 NativeValueRow(title: "最近同步", value: store.lastSync.map { cloudDate($0.timeIntervalSince1970 * 1000) } ?? "尚未同步")
             }

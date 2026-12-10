@@ -17,6 +17,13 @@ def bounded(command,timeout,check=False):
 # can otherwise acknowledge `boot` while bootstatus and subsequent simctl
 # requests stall. Every operation remains confined to this attempt's UDID.
 simulator=Path(os.environ.get('DEVELOPER_DIR','/Applications/Xcode.app/Contents/Developer'))/'Applications/Simulator.app'
+# This disposable runner must exercise the on-screen keyboard, not its host's
+# hardware keyboard. Otherwise focus can appear briefly without any keyboard.
+if not bounded(['/usr/bin/defaults','write','com.apple.iphonesimulator','ConnectHardwareKeyboard','-bool','false'],15,True):
+    raise SystemExit('Could not configure the simulator software keyboard')
+if not bounded(['/usr/bin/defaults','write','com.apple.iphonesimulator','DevicePreferences','-dict-add',device,
+                '{ ConnectHardwareKeyboard = 0; }'],15,True):
+    raise SystemExit('Could not configure this job-specific simulator keyboard')
 for attempt in range(2):
     if attempt:
         print('Retrying startup of this attempt\'s simulator',flush=True)

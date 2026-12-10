@@ -138,6 +138,6 @@ import Observation
         if failure?.code == "reauthentication_required" { needsReauthentication = true }
         else if failure?.status == 401 {
             if store.clearLocalSession() { store.errorMessage = "会话已失效，请重新登录" }
-        } else { errorMessage = error.localizedDescription }
+        } else { errorMessage = error.userFacingDescription }
     }
 }

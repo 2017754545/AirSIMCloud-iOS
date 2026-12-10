@@ -266,11 +266,26 @@ enum CloudError: LocalizedError {
             case "invalid_display_name": return "请输入有效的成员名称"
             case "invalid_role", "invalid_member_status": return "所选成员权限或状态无效"
             case "session_not_found": return "该登录会话已不可用，请刷新列表"
-            default: return "操作未完成（\(code)，\(status)）"
+            default: return "操作未完成（\(status)），请稍后重试"
             }
         case .invalidResponse: return "云端响应无效，请稍后重试"
         case .invalidLoginName: return "请输入邀请方提供的用户名"
         }
+    }
+}
+
+enum ConnectionPrivacy {
+    static func redact(_ value: String) -> String {
+        value.replacingOccurrences(of: #"(?i)(?:https?://|wss?://)?(?<![a-z0-9.-])(?:voxora\.bg5ipl\.top|airsim\.bg5ipl\.top|123\.60\.79\.97)(?![a-z0-9.-])(?::[0-9]+)?(?:/[^\s\"'<>，。；）)]*)?"#,
+            with: "服务连接", options: .regularExpression)
+    }
+}
+extension Error {
+    var userFacingDescription: String {
+        if (self as NSError).domain == NSURLErrorDomain {
+            return "网络连接暂不可用，请检查网络后重试"
+        }
+        return ConnectionPrivacy.redact(localizedDescription)
     }
 }
 

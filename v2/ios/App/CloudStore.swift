@@ -169,7 +169,7 @@ struct SystemCallRequest: Sendable {
         guard loadSession else { return }
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = error.userFacingDescription }
         audio.recorder.bind(owner: credentials?.owner)
         restoreLinePreferences()
         callKit.onControl = { [weak self] call, kind, digit in
@@ -257,7 +257,7 @@ struct SystemCallRequest: Sendable {
             await synchronizeEvents()
             return true
         } catch {
-            if reportError { errorMessage = error.localizedDescription }
+            if reportError { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -273,7 +273,7 @@ struct SystemCallRequest: Sendable {
         } catch {
             guard credentials?.identity == auth.identity else { return }
             if (error as? CloudError)?.status == 401 { clearLocalSession() }
-            else { errorMessage = "退出未完成：\(error.localizedDescription)" }
+            else { errorMessage = "退出未完成：\(error.userFacingDescription)" }
         }
     }
     @discardableResult
@@ -281,7 +281,7 @@ struct SystemCallRequest: Sendable {
         notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID()
         pendingNotification = nil; notificationOwner = nil; externalDial = nil
         do { try sessionCoordinator.clear() }
-        catch { errorMessage = error.localizedDescription; return false }
+        catch { errorMessage = error.userFacingDescription; return false }
         return true
     }
     private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
@@ -372,7 +372,7 @@ struct SystemCallRequest: Sendable {
             if pendingNotification != nil { processPendingNotification() }
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -636,7 +636,7 @@ struct SystemCallRequest: Sendable {
             else { await refresh() }
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -658,7 +658,7 @@ struct SystemCallRequest: Sendable {
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -677,7 +677,7 @@ struct SystemCallRequest: Sendable {
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { gatewayManagementError = error.localizedDescription }
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
             return false
         }
     }
@@ -693,7 +693,7 @@ struct SystemCallRequest: Sendable {
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { gatewayManagementError = error.localizedDescription }
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
             return false
         }
     }
@@ -766,7 +766,7 @@ struct SystemCallRequest: Sendable {
             }
             return nil
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return nil
         }
     }
@@ -789,7 +789,7 @@ struct SystemCallRequest: Sendable {
             }
         } catch {
             if !Task.isCancelled, credentials?.identity == auth.identity, (error as? CloudError)?.status != 404 {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userFacingDescription
             }
             return nil
         }
