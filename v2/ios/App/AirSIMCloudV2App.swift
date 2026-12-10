@@ -174,6 +174,8 @@ struct LoginView: View {
                 loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
                 SecureField("密码", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
                 TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
+            } footer: {
+                if E2ESMSCodec.required {Text("请填写分配给你的完整测试登录名，格式为“账户/用户名”。")}
             }
             Section {
                 Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")

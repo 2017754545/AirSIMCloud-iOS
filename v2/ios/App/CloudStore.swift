@@ -68,6 +68,9 @@ struct SystemCallRequest: Sendable {
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
     @ObservationIgnored var decodeSMS:@MainActor (SMSDTO,SessionOwner)->SMSDTO = {E2ESMSCodec.decode($0,owner:$1)}
+    @ObservationIgnored var encodeSMS:@MainActor (String,String,SessionCredentials,String,String,String)throws->String = {
+        try E2ESMSCodec.encode($0,peer:$1,auth:$2,gateway:$3,line:$4,command:$5)
+    }
     var deletingHistory = false
     @ObservationIgnored var historyRevision = 0
     var gatewayManagementError: String?
@@ -611,7 +614,7 @@ struct SystemCallRequest: Sendable {
         }
         do {
             let id=draft.id.uuidString.lowercased()
-            let text=try E2ESMSCodec.encode(draft.text,peer:draft.peer,auth:auth,gateway:draft.gatewayId,line:draft.lineId,command:id)
+            let text=try encodeSMS(draft.text,draft.peer,auth,draft.gatewayId,draft.lineId,id)
             return await submit(kind:"send_sms",route:route,payload:["peer":draft.peer,"text":text],operationId:id,expectedLoginId:draft.loginId)
         }catch {errorMessage="请先在“我的—设备密钥”中导入并核对当前网关密钥";return false}
     }
