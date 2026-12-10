@@ -114,6 +114,7 @@ import Observation
             let result = try await store.api.post(PasswordChangeResponse.self, path: "account/username",
                 body: ["username": username.lowercased()], auth: auth)
             guard sameSession(store, auth), result.changed, result.signInRequired else { throw CloudError.invalidResponse }
+            UserDefaults.standard.set(username.lowercased(), forKey: "cloud-v2-member")
             return store.clearLocalSession()
         } catch { handle(error, store: store, auth: auth); return false }
     }

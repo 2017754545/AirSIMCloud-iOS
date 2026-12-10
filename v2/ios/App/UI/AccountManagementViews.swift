@@ -20,6 +20,7 @@ struct AccountSecurityView: View {
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
             }.listRowBackground(Color.clear)
             Section("安全") {
+                if let username = model.profile?.username { NativeValueRow(title: "用户名", value: username) }
                 NavigationLink { ChangeUsernameView(store: store) } label: { CloudRow(title: "修改用户名", symbol: "person.crop.circle", disclosure: false) }
                 NavigationLink { ChangePasswordView(store: store) } label: { CloudRow(title: "修改密码", symbol: "lock", disclosure: false) }
 
@@ -59,6 +60,7 @@ struct MembersView: View {
     @State private var email = ""
     @State private var role = AccountRole.operator
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
     init(store: CloudStore, model: AccountManager = AccountManager()) {
         self.store = store; _model = State(initialValue: model)
     }
@@ -101,6 +103,7 @@ struct MembersView: View {
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).interactiveDismissDisabled()
             }
             .onChange(of: phase) { _, value in if value == .background { model.created = nil } }
+            .onChange(of: model.profile?.role) { _, role in if let role, role != .owner { dismiss() } }
     }
 }
 
@@ -291,7 +294,7 @@ private struct AccountReauthenticationView: View {
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "验证身份") {
-            Text(store.credentials?.session.principalId ?? "").font(.headline)
+            Text(store.credentials?.session.loginName ?? "验证当前账号").font(.headline)
             SecureField("当前密码", text: $password, prompt: Text("当前密码").foregroundColor(p.subtle)).textContentType(.password).focused($editing)
             TextField(verification.codePrompt, text: $totp).textContentType(.oneTimeCode).keyboardType(.numberPad).focused($editing)
                 .onChange(of: totp) { _, value in let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)); if digits != value { totp = digits } }

@@ -252,7 +252,11 @@ enum CloudError: LocalizedError {
             case "invalid_gateway_join": return "请输入网关显示的六位字母数字加入码"
             case "gateway_join_rate_limited", "gateway_join_limit": return "加入或确认次数较多，请稍后重试"
             case "gateway_busy": return "请先结束该网关的通话并等待当前操作完成，再移除网关"
-            case "login_rate_limited": return "尝试次数较多，请稍后重试"
+            case "login_rate_limited", "email_rate_limited": return "尝试次数较多，请稍后再获取验证码"
+            case "email_unavailable": return "验证码邮件暂时发送失败，请稍后重试"
+            case "invalid_email": return "请输入有效的邮箱地址"
+            case "invalid_login_name": return "用户名需为 3–32 位，以字母开头，可包含数字、点、下划线和短横线"
+            case "login_name_unavailable": return "这个用户名暂不可用，请换一个"
             case "reauthentication_required": return "请先重新验证密码与验证器代码，再执行安全操作"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
             case "member_exists": return "这个成员 ID 已存在，请先检查成员列表"
@@ -265,7 +269,7 @@ enum CloudError: LocalizedError {
             default: return "操作未完成（\(code)，\(status)）"
             }
         case .invalidResponse: return "云端响应无效，请稍后重试"
-        case .invalidLoginName: return "请输入有效的登录名，测试账号格式为“账户/用户名”"
+        case .invalidLoginName: return "请输入邀请方提供的用户名"
         }
     }
 }
