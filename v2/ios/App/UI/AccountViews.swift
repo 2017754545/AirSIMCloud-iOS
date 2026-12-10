@@ -287,7 +287,7 @@ struct HelpView: View {
     var body: some View {
         NativeSettingsPage(title: "帮助中心") {
             Section {
-                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和验证器当前六位代码。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { NativeSettingsLabel(title: "登录与账号", symbol: "person.fill", color: .gray) }
+                NavigationLink { GuideView(title: "登录与账号", text: "输入用户名、密码和登录页面要求的验证码。邮箱验证码发送到账号绑定邮箱，五分钟内有效。登录后可使用账号已授权的网关与 SIM。首次打开应用会依次申请麦克风和通知权限，可在「我的 → 通知与系统权限」检查授权状态。") } label: { NativeSettingsLabel(title: "登录与账号", symbol: "person.fill", color: .gray) }
                 NavigationLink { GuideView(title: "电话与选卡", text: "拨号前选择设备和 SIM。最近通话回拨使用记录中的原网关与 SIM；原线路不可用时，请明确选择其他线路，不会自动借用另一张卡。") } label: { NativeSettingsLabel(title: "电话与选卡", symbol: "phone.fill", color: .green) }
                 NavigationLink { GuideView(title: "短信与通知", text: "短信通过所选网关的 SIM 发送。系统接受发送不代表对方收到。允许系统通知后，收到的新短信可显示提醒。") } label: { NativeSettingsLabel(title: "短信与通知", symbol: "message.fill", color: .green) }
             }

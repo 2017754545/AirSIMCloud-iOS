@@ -1,5 +1,5 @@
 {
-  "source_revision": "8d9137ce36a0d735bbd9179fc5ce7045982b114b",
+  "source_revision": "d966af210882a0e3e83ce5a0485c260375e5a914",
   "build": "200161",
   "version": "2.0.3",
   "main_bundle_id": "com.voxora.ios",
@@ -57,7 +57,7 @@
     "v2/ios/App/Platform/WidgetNavigation.swift": "c676300b033a0ea79eb6a2a8a48d86f460d314b4e7191cc83ecfbefeef04b7d9",
     "v2/ios/App/Resources/PhoneLocation.json": "d4c99ad40bb4728ba3a1764f02aad7fbb9704a7e2ccd000d76de70284dddebfd",
     "v2/ios/App/UI/AccountManagementViews.swift": "6d3f1b56d89aebfff9fe7bfbe172fc0ae215c5839f5e56525483db689c5f02df",
-    "v2/ios/App/UI/AccountViews.swift": "8d29b9a3d0df85f693fb65db1269fda0e83effc5167fa28b9c636e35e2b65af8",
+    "v2/ios/App/UI/AccountViews.swift": "28e3274c2f1e9baf493a0251148cfe2987cd5d700a206b6bcfaa176f9a45846f",
     "v2/ios/App/UI/ActiveCallView.swift": "34f5e35b2ec3e9cc0165eac936beeec3cb848fe5db754794816cde3c541f69a6",
     "v2/ios/App/UI/CallToolsViews.swift": "38abecb8afeb52b62e84487c8c20deeea3839b66fed307d60441327599775ff8",
     "v2/ios/App/UI/CloudTheme.swift": "c1db2136163adb08799616c9be7c9f121d908ad4a8f7087c9b478fc074e805fe",
