@@ -57,6 +57,9 @@ enum E2EKeyVault {
             guard SecItemAdd(query.merging(values){_,new in new} as CFDictionary,nil)==errSecSuccess else {throw SessionVault.VaultError.unavailable}
         } else if status != errSecSuccess {throw SessionVault.VaultError.unavailable}
     }
+    static func matchesDeletionOwner(accountID:String,principalID:String,deviceID:String,owner:SessionOwner) -> Bool {
+        SessionOwner(accountId:accountID,principalId:principalID,deviceId:deviceID) == owner
+    }
     static func eraseForDeletedAccount(_ owner: SessionOwner) throws {
         var lookup: [String: Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,
             kSecReturnAttributes as String:true,kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitAll]
@@ -68,7 +71,7 @@ enum E2EKeyVault {
         for entry in entries {
             guard let bytes = entry[kSecValueData as String] as? Data, bytes.count <= 8192,
                   let record = try? JSONDecoder().decode(E2ETrustRecord.self,from:bytes),
-                  record.scope.accountID == owner.accountId,record.scope.principalID == owner.principalId,record.scope.deviceID == owner.deviceId,
+                  matchesDeletionOwner(accountID:record.scope.accountID,principalID:record.scope.principalID,deviceID:record.scope.deviceID,owner:owner),
                   let key = entry[kSecAttrAccount as String] as? String else { continue }
             let current = try query(record.scope), archived = try query(record.scope,keyID:record.localKeyID)
             let exact = [current,archived].first { $0[kSecAttrAccount as String] as? String == key }

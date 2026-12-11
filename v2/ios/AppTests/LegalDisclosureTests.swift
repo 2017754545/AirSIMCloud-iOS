@@ -30,6 +30,13 @@ import CryptoKit
         XCTAssertFalse(unicode.permits(SessionOwner(accountId:"cafe\u{0301}",principalId:"member-a",deviceId:"iphone")))
         XCTAssertThrowsError(try decoder.decode(AccountDeletionAcknowledgement.self,from:Data(#"{"deleted":true}"#.utf8)))
     }
+    func testEndpointKeyErasureMatchesOpaqueOwnerBytesWithoutUnicodeFolding() {
+        let owner=SessionOwner(accountId:"caf\u{00e9}",principalId:"member",deviceId:"iphone")
+        XCTAssertTrue(E2EKeyVault.matchesDeletionOwner(accountID:owner.accountId,principalID:owner.principalId,deviceID:owner.deviceId,owner:owner))
+        XCTAssertFalse(E2EKeyVault.matchesDeletionOwner(accountID:"cafe\u{0301}",principalID:owner.principalId,deviceID:owner.deviceId,owner:owner))
+        XCTAssertFalse(E2EKeyVault.matchesDeletionOwner(accountID:owner.accountId,principalID:"another-member",deviceID:owner.deviceId,owner:owner))
+        XCTAssertFalse(E2EKeyVault.matchesDeletionOwner(accountID:owner.accountId,principalID:owner.principalId,deviceID:"another-device",owner:owner))
+    }
     private func folder(_ root:URL,_ owner:SessionOwner) throws -> URL {
         let bytes = try JSONEncoder().encode([owner.accountId,owner.principalId,owner.deviceId])
         return root.appendingPathComponent(SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined(),isDirectory:true)
