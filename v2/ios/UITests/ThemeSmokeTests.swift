@@ -547,6 +547,24 @@ final class ThemeSmokeTests: XCTestCase {
             app.terminate()
         }
     }
+    @MainActor func testStoreScreenshotsUseOnlySyntheticData() {
+        for page in ["home","messages","dial","devices"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-cloud-v2-theme","light"]
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launchEnvironment["VOXORA_STORE_PREVIEW"] = "1"
+            app.launch()
+            if page == "devices" { XCTAssertTrue(app.navigationBars["设备状态"].waitForExistence(timeout:10)) }
+            else {
+                let marker = ["home":"home.title","messages":"messages.title","dial":"dial.number"][page]!
+                XCTAssertTrue(app.descendants(matching:.any)[marker].waitForExistence(timeout:10))
+            }
+            XCTAssertEqual(app.alerts.count,0)
+            let shot = XCTAttachment(screenshot:app.screenshot())
+            shot.name = "store-\(page)-synthetic";shot.lifetime = .keepAlways;add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testPrimaryPagesAcrossAppearanceModes() throws {
         for theme in ["light", "dark"] {
             for page in ["home", "dial", "messages", "account", "lines", "contacts", "contact"] {
@@ -675,6 +693,17 @@ final class ThemeSmokeTests: XCTestCase {
         let submit = app.buttons["login.submit"]
         XCTAssertTrue(submit.isHittable); XCTAssertGreaterThanOrEqual(submit.frame.height, 40); XCTAssertLessThanOrEqual(submit.frame.height, 64)
         let form = XCTAttachment(screenshot: app.screenshot()); form.name = "login-unified-fields"; form.lifetime = .keepAlways; add(form)
+        app.terminate()
+    }
+    @MainActor func testLegalStatementsAreAvailableBeforeLogin() {
+        let app = XCUIApplication();app.launch()
+        XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout:10))
+        let entry = app.buttons["legal.privacy"]
+        for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
+        XCTAssertTrue(entry.isHittable);entry.tap()
+        XCTAssertTrue(app.navigationBars["隐私声明"].waitForExistence(timeout:5) || app.navigationBars["Privacy statement"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","Hank ZHONG")).firstMatch.exists)
+        let shot = XCTAttachment(screenshot:app.screenshot());shot.name="privacy-before-login";shot.lifetime = .keepAlways;add(shot)
         app.terminate()
     }
     @MainActor func testLoginAcrossAppearanceModes() throws {

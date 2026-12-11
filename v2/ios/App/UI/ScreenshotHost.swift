@@ -55,6 +55,19 @@ struct ScreenshotHost: View {
         default: break
         }
         store.tab = ["home": 0, "empty-home": 0, "dial": 1, "delayed-dial": 1, "dial-no-default": 1, "messages": 2, "messages-history": 2, "empty-messages": 2, "account": 3][page] ?? 0
+        if ProcessInfo.processInfo.environment["VOXORA_STORE_PREVIEW"] == "1" {
+            // Reserved NANP fiction range; never read personal devices or accounts.
+            let number = "+1 202 555 0100"
+            let demoLine = LineDTO(lineId:"sim-1",slotIndex:0,displayLabel:"演示线路",carrierLabel:"演示 SIM",displayNumber:number,callCapable:true,smsCapable:true)
+            let demoGateway = GatewayDTO(gatewayId:"xiaomi",kind:"android",online:true,capabilities:["call","sms"],lines:[demoLine])
+            store.gateways = [demoGateway]
+            store.selectedCallLine = LineSelection(gateway:demoGateway,line:demoLine)
+            store.selectedSMSLine = store.selectedCallLine
+            store.dialedNumber = "+12025550100"
+            store.contacts = [LocalContact(id:"contact",name:"Alex",numbers:["+12025550100"])]
+            store.calls = [CallDTO(gatewayId:"xiaomi",callId:"call",generation:1,actualLineId:"sim-1",state:"ended",peer:"+12025550100",startedAt:1796193120000,activeAt:nil,endedAt:1796193180000,terminalReason:nil)]
+            store.messages = [SMSDTO(gatewayId:"xiaomi",deliveryId:"sms",actualLineId:"sim-1",direction:"incoming",peer:"+12025550100",body:"下午三点见，稍后联系。",occurredAt:1796193120000)]
+        }
         return store
     }
     var body: some View {

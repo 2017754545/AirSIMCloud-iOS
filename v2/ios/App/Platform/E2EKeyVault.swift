@@ -57,4 +57,24 @@ enum E2EKeyVault {
             guard SecItemAdd(query.merging(values){_,new in new} as CFDictionary,nil)==errSecSuccess else {throw SessionVault.VaultError.unavailable}
         } else if status != errSecSuccess {throw SessionVault.VaultError.unavailable}
     }
+    static func eraseForDeletedAccount(_ owner: SessionOwner) throws {
+        var lookup: [String: Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,
+            kSecReturnAttributes as String:true,kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitAll]
+        if Bundle.main.bundleIdentifier == "com.voxora.ios" { lookup[kSecAttrAccessGroup as String] = E2EPreviewKeychain.accessGroup }
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary,&result)
+        if status == errSecItemNotFound { return }
+        guard status == errSecSuccess, let entries = result as? [[String:Any]] else { throw SessionVault.VaultError.unavailable }
+        for entry in entries {
+            guard let bytes = entry[kSecValueData as String] as? Data, bytes.count <= 8192,
+                  let record = try? JSONDecoder().decode(E2ETrustRecord.self,from:bytes),
+                  record.scope.accountID == owner.accountId,record.scope.principalID == owner.principalId,record.scope.deviceID == owner.deviceId,
+                  let key = entry[kSecAttrAccount as String] as? String else { continue }
+            let current = try query(record.scope), archived = try query(record.scope,keyID:record.localKeyID)
+            let exact = [current,archived].first { $0[kSecAttrAccount as String] as? String == key }
+            guard let exact else { throw SessionVault.VaultError.unavailable }
+            let deleted = SecItemDelete(exact as CFDictionary)
+            guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw SessionVault.VaultError.unavailable }
+        }
+    }
 }

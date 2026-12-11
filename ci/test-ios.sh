@@ -108,6 +108,8 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   security) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   security-login) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLegalStatementsAreAvailableBeforeLogin
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStoreScreenshotsUseOnlySyntheticData
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginFieldsKeepEqualHeightsAndKeyboardDismisses) ;;
   gateway) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayJoinShowsPendingAndRejectsMalformedCode

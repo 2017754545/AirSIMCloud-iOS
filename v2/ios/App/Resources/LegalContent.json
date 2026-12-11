@@ -1,0 +1,624 @@
+{
+  "version": 1,
+  "updated": "2026-12-11",
+  "operator": "Hank ZHONG",
+  "contact": "zhong.hx@outlook.com",
+  "localizations": {
+    "zh-Hans": [
+      {
+        "id": "privacy",
+        "title": "隐私声明",
+        "sections": [
+          {
+            "title": "范围与联系",
+            "paragraphs": [
+              "生效及更新日期：2026-12-11。运营者：Hank ZHONG。隐私、数据访问及删除请求：zhong.hx@outlook.com。",
+              "本声明适用于 Voxora iPhone 应用、Voxora 安卓网关、Voxora Linux 网关及运营者提供的配套服务。其他独立部署、旧版产品及外部平台由其运营者另行说明。"
+            ]
+          },
+          {
+            "title": "账号与设备数据",
+            "paragraphs": [
+              "处理用户名、绑定邮箱、密码校验值、会话及撤销记录，用于登录、验证码、成员权限和安全操作。密码在服务端进行单向加盐校验；客户端不长期保存登录密码或邮箱验证码。",
+              "处理租户、成员、逻辑设备、网关及 SIM 线路标识、设备名称、系统与应用版本、在线状态、运营商、线路号码和运行诊断，用于配对、线路选择、状态显示和故障处理。验证码和加入码均为五分钟有效；网关加入码重新签发后旧码失效。"
+            ]
+          },
+          {
+            "title": "短信、通话与加密边界",
+            "paragraphs": [
+              "收发短信和通话需要处理对方号码、线路、时间、状态、投递标识、通话代次及控制命令等元数据。云端能够处理这些元数据；存储加密不等于这些信息对服务运营者不可见。",
+              "在本文所述配套服务和已正确配置可信端点公钥的客户端中，短信正文、实时媒体密钥和语音信箱传输使用端到端保护；缺少匹配密钥时拒绝通信，不回退为明文。端到端私钥保存在端点，不因输入加入码或管理员确认而交给云端。",
+              "保护范围是 iPhone 与授权网关之间的应用链路；网关、手机操作系统、运营商、短信/电话对端及 PSTN 蜂窝链路不因此获得相同保护。电话号码、时序、流量大小和路由信息也不等同于加密正文。请保护端点、解锁口令和可信公钥来源。"
+            ]
+          },
+          {
+            "title": "通讯录、照片与摄像头",
+            "paragraphs": [
+              "通讯录用于本机联系人列表、来电姓名匹配、选择号码，以及用户确认的新增或编辑联系人；Voxora 不将整本通讯录作为云端地址簿上传。你主动选择用于拨号或短信的号码会进入对应通信流程。",
+              "联系人照片由系统联系人编辑流程选择或拍摄；不建立云端相册。相机和照片访问不是登录、查看短信或接听语音电话的必需条件。系统通讯录自身的同步由设备和系统账号设置控制。"
+            ]
+          },
+          {
+            "title": "音频、录音与听写",
+            "paragraphs": [
+              "麦克风用于你发起或接听的语音通话。实时媒体经服务转发；服务的业务存储不以通话录音形式保存实时媒体帧。",
+              "通话录音由用户手动开启，在 iPhone 按账号和设备隔离保存，不自动上传云端。语音信箱由授权网关录制，安全传输后在 iPhone 保存；网关副本、传输回执和删除重试有各自生命周期。",
+              "听写与同声传译在用户开启后使用系统 Speech/Translation 能力。当前识别请求要求本机识别；设备或语言不支持时提示不可用，不改用项目方第三方云识别。系统语言模型下载由 Apple 控制；可用语言和资源取决于设备及系统。译文和听写可能不准确。"
+            ]
+          },
+          {
+            "title": "推送、小组件与共享",
+            "paragraphs": [
+              "Apple APNs/PushKit 用于短信提醒和来电唤醒，需要处理推送令牌、推送时序及必要的路由信息。支持的加密预览由本机通知扩展解密，正文是否显示遵循系统通知预览设置；锁屏、共享屏幕和截图可能让旁人看到已显示内容。",
+              "小组件仅在应用与同一 App Group 的扩展间共享隔离后的网关数量、在线数量和更新时间等状态快照，不共享短信正文、录音或原始密钥。退出登录会清除共享状态。",
+              "用户主动分享、导出录音、联系人或诊断时，接收应用和收件人按其规则处理副本。诊断导出仅包含权限、开关、运行状态及数量等汇总，不自动包含私密号码、正文或密钥。"
+            ]
+          },
+          {
+            "title": "第三方服务与处理地点",
+            "paragraphs": [
+              "配套服务当前运行于华为云中国上海区域；境外使用会使账号、元数据和端点密文跨境传输。Apple 推送、邮件投递和下载托管也可能在你所在地区以外处理所需信息。",
+              "Apple 提供系统权限、通知、语音和应用分发；网易邮件服务发送登录验证码，收件邮箱服务商处理邮件投递；GitHub 提供公开安装包及支持网页托管。运营商处理实体 SIM 电话和短信。这些服务商可按其政策处理 IP 地址、时间、投递记录及其收到的数据。",
+              "应用未集成广告 SDK、跨应用广告跟踪或第三方行为分析 SDK，不出售个人数据。本支持网站不使用广告、分析脚本、追踪像素或登录表单；托管服务仍会处理访问网页所需的网络信息。你主动提交的邮件或平台反馈及其附件将被相应平台和运营者接收。"
+            ]
+          },
+          {
+            "title": "保留、删除与退出",
+            "paragraphs": [
+              "iPhone 可在「我的 → 账号与安全 → 注销本人账号」核验当前密码并确认永久注销，服务端还要求最近五分钟内完成登录验证。本人登录资料、邮箱绑定及服务端会话会删除；共享租户的最后一位管理员需先交接管理权，其他成员的记录不会被本人注销删除。仅你一名成员时，独立租户业务数据与网关密钥会清除，保留不可复用的租户标记和非内容安全审计。本机当前账号录音、留言及端点密钥同时尝试清理；清理失败会提示。",
+              "本机缓存、录音、听写和留言按各自保存位置保留，直至用户删除或由系统清理。iPhone 切换账号后会隔离旧账号本机记录，但退出登录不等于销毁所有本机录音文件；Android 退出会清理应用的网关凭据和所属队列，不删除系统短信或运营商记录。",
+              "在应用内删除通话或短信会将相应历史标记为删除、从应用列表和通知读取路径隐藏；这是逻辑删除，不表示数据库、审计和备份副本即时物理擦除。未完成通话不能直接当作历史删除。",
+              "投递事件默认七天后不再可领取，验证码和加入码五分钟后不能使用，已消费挑战不能重用；失效不等于所有记录即时物理清除。安全审计、诊断、终态命令和运维备份尚无统一已验证的自动删除期限，不承诺固定天数内清除全部副本。",
+              "可联系上述邮箱请求访问、更正、导出、注销账号或删除服务端数据。请提供用户名或相关记录，不要发送密码、验证码或私钥。我们核验身份及租户权限后说明处理范围、备份限制和适用法律要求；删除申请不会授予其他租户的数据访问。"
+            ]
+          },
+          {
+            "title": "权限、选择与安全",
+            "paragraphs": [
+              "在系统设置中撤回麦克风、通讯录、语音识别或通知权限；安卓还可撤回电话、短信、安装应用、默认电话角色、全屏来电及 Shizuku 授权。具体用途与拒绝影响见「权限说明」。拒绝非必需权限不会成为登录条件。",
+              "你可停止网关服务、主动退出，或由有权管理员撤销成员、会话及网关。空闲和锁屏不会主动退出，但账号停用、授权撤销和密钥/会话到期仍会限制访问。",
+              "传输校验、端点密钥、系统安全存储及服务端租户校验降低风险，但不能保证绝对安全。录音和对外分享前应取得所在地及通话参与者所要求的许可。"
+            ]
+          },
+          {
+            "title": "权利、未成年人及变更",
+            "paragraphs": [
+              "在适用法律下，你可以请求访问、更正、删除、限制或反对处理，并在适用时请求数据副本、撤回可选同意或向当地监管机构投诉。必要服务处理基于提供服务、安全维护及适用法律；可选设备权限由你决定。撤回可选同意不影响撤回前合法处理。",
+              "本服务不专为儿童设计。未成年人应符合所在地最低年龄和监护要求。重大数据用途变化会更新本页日期并通过可用应用入口或更新说明告知；不会将沉默视为对新增可选用途的同意。"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "permissions",
+        "title": "权限说明",
+        "sections": [
+          {
+            "title": "iPhone · 麦克风与通知",
+            "paragraphs": [
+              "麦克风：将你的声音送至当前授权通话，不用于后台持续环境监听；拒绝后不能正常发送通话声音。首次启动可能由引导申请，也可在「通知与系统权限」或开始通话时检查。",
+              "通知、声音、角标及来电唤醒：用于来电与短信提醒；拒绝可能导致后台提醒无法显示或接听不及时。后台音频和 VoIP 能力由系统管理，不等于无限后台录音权限。"
+            ]
+          },
+          {
+            "title": "iPhone · 通讯录、语音与照片",
+            "paragraphs": [
+              "通讯录：本机联系人匹配、选择及用户确认的编辑；拒绝仍可使用电话号码。允许部分联系人时只访问可用联系人。",
+              "语音识别：手动听写留言或开启同声传译；拒绝不影响普通通话和留言播放。当前识别仅在本机，资源不可用即停止该识别功能。",
+              "照片、摄像头：系统联系人编辑中的头像选择或拍摄；拒绝不影响普通通信。无定位、广告追踪、蓝牙或局域网设备发现权限请求。"
+            ]
+          },
+          {
+            "title": "iPhone · 系统能力与扩展",
+            "paragraphs": [
+              "默认呼叫应用由用户在支持的系统中选择，Voxora 不会自动接管；CallKit 用于系统来电界面。",
+              "小组件和通知扩展通过同一 App Group/共享钥匙串处理限定状态和当前账号预览密钥，不向其他应用开放原始密钥。关联域名、Siri、App Attest 等签名能力声明本身不意味着已启用相应数据采集或新增功能。"
+            ]
+          },
+          {
+            "title": "安卓 · 电话、线路与通话记录",
+            "paragraphs": [
+              "CALL_PHONE / ANSWER_PHONE_CALLS：由授权操作发起、接听或结束实体 SIM 电话；拒绝后对应远程控制不可用。默认电话角色仍需系统确认。",
+              "READ_PHONE_STATE / READ_PHONE_NUMBERS：读取 SIM/运营商、通话状态及系统可提供的本机号码；拒绝可能导致线路状态或号码缺失。",
+              "READ_CALL_LOG / WRITE_CALL_LOG：显示和管理本机通话记录，受系统默认电话角色和系统限制约束；拒绝不作为获取云端账号权限的条件。"
+            ]
+          },
+          {
+            "title": "安卓 · 短信与音频",
+            "paragraphs": [
+              "READ_SMS / RECEIVE_SMS / SEND_SMS：读取本机短信列表、接收新短信广播、通过选定 SIM 发出短信。拒绝后对应收发和同步不可用；权限不授权批量群发、转交其他租户或绕过系统发送确认。",
+              "RECORD_AUDIO 与用户授权的 Shizuku 音频服务支持通话音频桥和留言；拒绝或桥接服务不可用时，可能仍能看到通话状态但无法完成双向音频。Shizuku 是单独的系统级授权，应用不会代替用户自动授权。"
+            ]
+          },
+          {
+            "title": "安卓 · 后台、通知与升级",
+            "paragraphs": [
+              "通知和全屏来电：前台服务提示及接听界面；全屏提示需系统单独允许。FOREGROUND_SERVICE 及电话/麦克风/远程消息类型用于相应后台工作，RECEIVE_BOOT_COMPLETED 用于恢复已授权网关，INTERNET 用于加密连接。",
+              "REQUEST_INSTALL_PACKAGES：仅在你选择安装已校验的新版本时打开系统安装器，不能静默安装；系统检查和人工确认保留。应用不请求定位、整盘存储、通讯录、相机或无障碍权限。"
+            ]
+          },
+          {
+            "title": "Linux 与撤回授权",
+            "paragraphs": [
+              "Linux 网关使用专用配置目录和运行用户的文件、网络及明确配置的本机电话/音频接口权限；没有手机式运行时权限弹窗，不自动启用服务或接管既有硬件。",
+              "可随时在系统设置调整授权、停用 Shizuku、停止网关服务或主动退出。系统权限、账号角色、网关配对和端点公钥信任是独立控制，不会相互替代。"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "terms",
+        "title": "许可与使用声明",
+        "sections": [
+          {
+            "title": "提供者与适用范围",
+            "paragraphs": [
+              "本应用及配套服务由 Hank ZHONG 提供，联系邮箱 zhong.hx@outlook.com。使用前请阅读隐私声明和权限说明。应用名称为 Voxora，iPhone 商店名称为 Voxora Connect；第三方商标及项目署名分别属于其权利人。"
+            ]
+          },
+          {
+            "title": "设备与通信使用",
+            "paragraphs": [
+              "仅管理你本人或已明确授权的设备、SIM 线路及账号。成员权限以服务端实时校验为准；不得借用加入码、诊断、固定审核凭据或分享文件访问其他租户。",
+              "呼叫、短信、数据流量和漫游费用由设备的运营商及资费决定。应用不是运营商，不提供电话号码或免费 PSTN 服务；需要兼容网关、有效 SIM、网络和可信端点密钥。不能替代可用的本机紧急呼叫方式。"
+            ]
+          },
+          {
+            "title": "录音、识别与内容",
+            "paragraphs": [
+              "录音、听写、翻译或分享前，请遵守你及其他参与者所在地关于告知、同意、隐私和通信的要求。你对自己发送和授权处理的内容负责，不得用于骚扰、欺诈、垃圾短信或非法监听。",
+              "语音识别、翻译、归属地与运营商提示仅供参考。号段归属不代表实时位置或携号转网后的运营商；译文不用于紧急、医疗、法律等必须准确的决策。"
+            ]
+          },
+          {
+            "title": "软件许可与第三方",
+            "paragraphs": [
+              "仅在权利人许可、适用法律和第三方许可证允许的范围内使用和分发。本使用声明不将第三方组件重新许可，不因公开源码而额外授予商业权利、商标、签名身份或服务器凭据。",
+              "项目保留参考/上游项目的要求署名与 PolyForm Noncommercial 1.0.0 许可原文；该许可限制商业用途，商业使用需另行取得相应权利人的书面授权。完整原文和各组件许可见「第三方许可与致谢」。产品改名不删除这些法定署名。"
+            ]
+          },
+          {
+            "title": "维护、责任与终止",
+            "paragraphs": [
+              "网络、运营商、系统后台调度、网关电源和外部平台可能导致延迟或不可用；服务器接收命令不代表对端已收到短信或电话已接通。不承诺始终在线或通信结果。",
+              "在法律允许范围内，软件按现状提供；本声明不排除不可排除的消费者权利、故意或重大过失责任等法定保障。",
+              "可撤回权限、停止网关、退出或申请注销。账号撤销和数据删除的范围以隐私声明为准。服务或条款发生重大变化时会通过可用入口说明。"
+            ]
+          },
+          {
+            "title": "Apple 分发条款",
+            "paragraphs": [
+              "Apple 平台下载与使用还适用 Apple 媒体服务条款及在未另行提供适用自定 EULA 时的 Apple 标准许可协议。本声明说明 Voxora 服务规则，不声称替代 Apple 或第三方权利人的条款。"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "licenses",
+        "title": "第三方许可与致谢",
+        "sections": [
+          {
+            "title": "声明",
+            "paragraphs": [
+              "Voxora 的第三方组件按各自许可证提供，不因产品名称或分发方式改变。以下名称仅用于说明来源和授权，不表示原作者为本项目或配套服务背书。原始版权和免责条款随对应文本保留。"
+            ]
+          },
+          {
+            "title": "iPhone 与系统组件",
+            "paragraphs": [
+              "iPhone 客户端使用 Apple 的 SwiftUI、CallKit/PushKit、CryptoKit/Security、Contacts、Speech、Translation、WidgetKit 等系统框架，受 Apple 对应许可约束；没有植入广告或行为分析 SDK。"
+            ]
+          },
+          {
+            "title": "安卓组件",
+            "paragraphs": [
+              "AndroidX Core 1.15.0、OkHttp 4.12.0、Okio 与 Kotlin/协程等组件采用 Apache 2.0。Shizuku API/Provider/AIDL/Shared 13.1.5 采用 MIT；Bouncy Castle bcprov 1.87 采用随附 MIT-style 许可。以下列表来自实际 releaseRuntimeClasspath 解析，不把构建工具误列为应用内 SDK。"
+            ]
+          },
+          {
+            "title": "云端与 Linux",
+            "paragraphs": [
+              "云端使用 Node.js、PostgreSQL、pg、ws、Nodemailer；Linux 使用 Go、Cloudflare CIRCL、coder/websocket、golang.org/x/crypto 与 x/sys。它们各自的许可不被本声明替代。Linux 安装包另附 Go 与 vendor 许可原文。"
+            ]
+          },
+          {
+            "title": "设计及号码参考",
+            "paragraphs": [
+              "UI 工艺参考 unslop，作者 Damir Sokolovsky（@heydamir），CC BY 4.0；界面与布局已由本项目修改。系统图标及品牌图形的权利分别保留。 https://creativecommons.org/licenses/by/4.0/",
+              "号码及运营商信息以网关和设备系统实际提供为准，号码显示不表示实时位置；第三方数据只有在取得相应许可后才可随应用分发。"
+            ]
+          },
+          {
+            "title": "Required upstream notice",
+            "paragraphs": [
+              "AirSIM\n\nRequired Notice: Copyright 2026 AirSIM contributors. AirSIM is licensed under the PolyForm Noncommercial License 1.0.0. Commercial use requires separate written permission from the copyright holder.\n\nAirSIM names, logos, release signing keys, and official distribution channels are not licensed for use in a way that suggests an unofficial build or service is endorsed by the AirSIM project.\n"
+            ]
+          },
+          {
+            "title": "PolyForm Noncommercial 1.0.0",
+            "paragraphs": [
+              "# PolyForm Noncommercial License 1.0.0\n\n<https://polyformproject.org/licenses/noncommercial/1.0.0>\n\n## Acceptance\n\nIn order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.\n\n## Copyright License\n\nThe licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).\n\n## Distribution License\n\nThe licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).\n\n## Notices\n\nYou must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:\n\n> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)\n\n## Changes and New Works License\n\nThe licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.\n\n## Patent License\n\nThe licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.\n\n## Noncommercial Purposes\n\nAny noncommercial purpose is a permitted purpose.\n\n## Personal Uses\n\nPersonal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.\n\n## Noncommercial Organizations\n\nUse by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.\n\n## Fair Use\n\nYou may have \"fair use\" rights for the software under the law. These terms do not limit them.\n\n## No Other Rights\n\nThese terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.\n\n## Patent Defense\n\nIf you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.\n\n## Violations\n\nThe first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.\n\n## No Liability\n\n***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***\n\n## Definitions\n\nThe **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.\n\n**You** refers to the individual or entity agreeing to these terms.\n\n**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.\n\n**Your licenses** are all the licenses granted to you for the software under these terms.\n\n**Use** means anything you do with the software requiring one of your licenses.\n"
+            ]
+          },
+          {
+            "title": "Android · resolved runtime components",
+            "paragraphs": [
+              "androidx.annotation:annotation:1.8.1 — The Apache Software License, Version 2.0",
+              "androidx.annotation:annotation-experimental:1.4.1 — The Apache Software License, Version 2.0",
+              "androidx.annotation:annotation-jvm:1.8.1 — The Apache Software License, Version 2.0",
+              "androidx.arch.core:core-common:2.2.0 — The Apache Software License, Version 2.0",
+              "androidx.arch.core:core-runtime:2.2.0 — The Apache Software License, Version 2.0",
+              "androidx.collection:collection:1.4.2 — The Apache Software License, Version 2.0",
+              "androidx.collection:collection-jvm:1.4.2 — The Apache Software License, Version 2.0",
+              "androidx.concurrent:concurrent-futures:1.1.0 — The Apache Software License, Version 2.0",
+              "androidx.core:core:1.15.0 — The Apache Software License, Version 2.0",
+              "androidx.interpolator:interpolator:1.0.0 — The Apache Software License, Version 2.0",
+              "androidx.lifecycle:lifecycle-common:2.6.2 — The Apache Software License, Version 2.0",
+              "androidx.lifecycle:lifecycle-runtime:2.6.2 — The Apache Software License, Version 2.0",
+              "androidx.profileinstaller:profileinstaller:1.3.0 — The Apache Software License, Version 2.0",
+              "androidx.startup:startup-runtime:1.1.1 — The Apache Software License, Version 2.0",
+              "androidx.tracing:tracing:1.2.0 — The Apache Software License, Version 2.0",
+              "androidx.versionedparcelable:versionedparcelable:1.1.1 — The Apache Software License, Version 2.0",
+              "com.google.guava:listenablefuture:1.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okhttp3:okhttp:4.12.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okio:okio:3.6.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okio:okio-jvm:3.6.0 — The Apache Software License, Version 2.0",
+              "dev.rikka.shizuku:aidl:13.1.5 — MIT License",
+              "dev.rikka.shizuku:api:13.1.5 — MIT License",
+              "dev.rikka.shizuku:provider:13.1.5 — MIT License",
+              "dev.rikka.shizuku:shared:13.1.5 — MIT License",
+              "org.bouncycastle:bcprov-jdk18on:1.87 — Bouncy Castle Licence",
+              "org.jetbrains:annotations:13.0 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-common:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4 — The Apache Software License, Version 2.0"
+            ]
+          },
+          {
+            "title": "Apache-2.0.txt",
+            "paragraphs": [
+              "\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n"
+            ]
+          },
+          {
+            "title": "Shizuku-API-MIT.txt",
+            "paragraphs": [
+              "MIT License\n\nCopyright (c) 2021 RikkaW\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+            ]
+          },
+          {
+            "title": "androidx.core:core:1.15.0 · META-INF/androidx/core/core/LICENSE.txt",
+            "paragraphs": [
+              "\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n"
+            ]
+          },
+          {
+            "title": "com.squareup.okhttp3:okhttp:4.12.0 · okhttp3/internal/publicsuffix/NOTICE",
+            "paragraphs": [
+              "Note that publicsuffixes.gz is compiled from The Public Suffix List:\nhttps://publicsuffix.org/list/public_suffix_list.dat\n\nIt is subject to the terms of the Mozilla Public License, v. 2.0:\nhttps://mozilla.org/MPL/2.0/\n"
+            ]
+          },
+          {
+            "title": "org.bouncycastle:bcprov-jdk18on:1.87 · META-INF/LICENSE.md",
+            "paragraphs": [
+              "MIT License (https://opensource.org/licenses/MIT)\n\nCopyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction,\nincluding without limitation the rights to use, copy, modify, merge, publish, distribute,\nsub license, and/or sell copies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions: The above copyright notice and this\npermission notice shall be included in all copies or substantial portions of the Software.\n\n**THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT\nNOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,\nDAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT\nOF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**\n"
+            ]
+          }
+        ]
+      }
+    ],
+    "en-US": [
+      {
+        "id": "privacy",
+        "title": "Privacy statement",
+        "sections": [
+          {
+            "title": "Scope and contact",
+            "paragraphs": [
+              "Effective and updated: 2026-12-11. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.",
+              "This statement covers the Voxora iPhone app, Android and Linux gateways, and the accompanying service operated by the provider. Separate deployments, legacy products and external platforms have their own operators and policies."
+            ]
+          },
+          {
+            "title": "Accounts and devices",
+            "paragraphs": [
+              "We process usernames, bound email addresses, password verifiers, sessions and revocation records for authentication, verification codes, member permissions and security actions. Passwords are verified using salted one-way hashes; clients do not retain login passwords or email codes long term.",
+              "Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Email and join challenges last five minutes; renewing a join code invalidates the previous code."
+            ]
+          },
+          {
+            "title": "Communication and encryption boundaries",
+            "paragraphs": [
+              "Calls and SMS require counterpart numbers, selected lines, timestamps, states, delivery identifiers, call generations and control commands. The service processes this metadata. Encryption at rest does not make metadata inaccessible to its operator.",
+              "With the accompanying service and correctly configured trusted endpoint public keys, SMS bodies, live-media key material and voicemail transfers receive endpoint encryption. Missing trusted keys cause communication to fail closed rather than falling back to plaintext. Join-code entry or administrator approval does not disclose endpoint private keys or establish key trust.",
+              "The protected application leg is between iPhone and authorized gateway. It does not extend that protection to a compromised endpoint, its operating system, the carrier, the remote caller, or the cellular/PSTN leg. Numbers, timing, traffic sizes and routing metadata are distinct from encrypted content. Protect device passcodes and the source of trusted public keys."
+            ]
+          },
+          {
+            "title": "Contacts, photos and camera",
+            "paragraphs": [
+              "Contacts support the on-device list, caller-name matching, number selection, and contact changes you confirm. Voxora does not upload the entire address book as a cloud directory. Numbers you select for calls or SMS enter that communication flow.",
+              "Contact photos are chosen or captured through system contact-editing flows; there is no cloud photo album. Camera and photo access are not needed to sign in, view messages or answer an audio call. System contact synchronization follows your OS/account settings."
+            ]
+          },
+          {
+            "title": "Audio, recordings and transcription",
+            "paragraphs": [
+              "Microphone access supports calls you place or answer. Live media is relayed; the service business storage does not record live media frames as call recordings.",
+              "Call recording is started manually and saved on iPhone in an account/device-specific directory, without automatic cloud upload. An authorized gateway records voicemail for secure transfer and storage on iPhone; gateway copies, transfer receipts and deletion retries have separate lifecycles.",
+              "Speech and interpretation start when you enable them using system Speech/Translation capabilities. Current recognition requests require on-device recognition; unsupported devices/languages report unavailable instead of switching to a project-operated third-party cloud recognizer. Apple controls system language-resource downloads. Transcriptions and translations may be inaccurate."
+            ]
+          },
+          {
+            "title": "Notifications, widgets and sharing",
+            "paragraphs": [
+              "Apple APNs/PushKit deliver message alerts and call wakeups, processing tokens, timing and necessary routing information. Supported encrypted previews are decrypted in the local notification extension, subject to system preview settings. Lock-screen display, screen sharing and screenshots may disclose displayed content to others.",
+              "Widgets share scoped gateway counts, online counts and update times with extensions in the same App Group; they do not receive message bodies, recordings or raw keys. Signing out clears the shared snapshot.",
+              "When you choose to share or export recordings, contacts or diagnostics, recipients and selected apps process their copies under their rules. Diagnostic exports contain permission/switch/status/count summaries rather than automatically including private numbers, content or keys."
+            ]
+          },
+          {
+            "title": "Providers and processing locations",
+            "paragraphs": [
+              "The accompanying service currently operates in Huawei Cloud Shanghai, China. Use from other regions transfers account data, metadata and endpoint ciphertext across borders. Apple push, email delivery and download hosting may also process necessary information outside your region.",
+              "Apple provides system permissions, notifications, speech and app distribution; NetEase email sends login codes and the recipient email provider handles delivery; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.",
+              "The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator."
+            ]
+          },
+          {
+            "title": "Retention, deletion and sign-out",
+            "paragraphs": [
+              "On iPhone, open My Account → Account & Security → Delete My Account, verify your current password and confirm permanent deletion. The server also requires sign-in verification within the past five minutes. Your login details, email binding and server sessions are deleted. A shared tenant’s last administrator must transfer ownership first; deleting your membership does not erase other members’ records. For a sole-member tenant, business data and gateway keys are erased while a non-reusable tenant marker and non-content security audit remain. The app also attempts to erase this account’s local recordings, voicemail and endpoint keys and reports cleanup failures.",
+              "Local caches, recordings, transcripts and voicemail remain in their respective storage locations until deleted or cleared by the OS. Switching iPhone accounts isolates previous local records, but signing out does not destroy all local recording files. Android sign-out clears its gateway credentials and scoped queues, not system SMS or carrier records.",
+              "Deleting calls or SMS in the app marks history deleted and hides it from app listings and notification read paths. This is logical deletion, not immediate physical erasure from databases, audit records or backups. Active calls cannot simply be deleted as history.",
+              "Delivery events are unavailable after their default seven-day validity, and codes after five minutes; consumed challenges cannot be reused. Expiry is not immediate physical deletion. There is no uniform verified automatic deletion deadline for audit records, diagnostics, terminal commands and operational backups; we do not promise erasure of every copy within a fixed number of days.",
+              "Contact the email above for access, correction, export, account closure or server-data deletion. Identify your username or relevant record without sending passwords, codes or private keys. After verifying identity and tenant authority, we explain the scope, backup limitations and applicable legal requirements. A deletion request never authorizes access to another tenant."
+            ]
+          },
+          {
+            "title": "Permissions, choices and safety",
+            "paragraphs": [
+              "Revoke microphone, contacts, speech or notification permission in system settings. Android also allows revocation of phone/SMS access, installer permission, default-phone role, full-screen calls and Shizuku authorization. See Permissions for purpose and refusal effects. Optional permissions are not a condition of login.",
+              "You may stop the gateway service, sign out, or have an authorized administrator revoke members, sessions and gateways. Inactivity and screen lock do not trigger sign-out; disabled accounts, revocation and key/session expiry still restrict access.",
+              "Transport validation, endpoint keys, secure OS storage and server tenant checks reduce risk without guaranteeing absolute security. Obtain permissions required where you and other call participants are located before recording or sharing."
+            ]
+          },
+          {
+            "title": "Rights, minors and changes",
+            "paragraphs": [
+              "Where applicable, you may request access, correction, deletion, restriction or objection, a data copy, withdrawal of optional consent, or complain to a local regulator. Necessary processing supports service delivery, security and applicable law; optional device access remains your choice. Withdrawal does not undo prior lawful processing.",
+              "This service is not designed for children. Minors must meet local minimum-age and guardian requirements. Material changes update this date and are communicated through available in-app entries or release notes. Silence is not consent to a new optional purpose."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "permissions",
+        "title": "Permissions",
+        "sections": [
+          {
+            "title": "iPhone: microphone and notifications",
+            "paragraphs": [
+              "Microphone sends your voice to an authorized active call, not continuous ambient surveillance. Refusing it prevents normal outgoing call audio. Setup may request it at first launch; status is available in system-permission settings or checked when calling.",
+              "Notifications, sounds, badges and call wakeups support call/SMS alerts. Refusal may suppress background alerts or delay answering. OS-managed VoIP/background audio is not unlimited background-recording permission."
+            ]
+          },
+          {
+            "title": "iPhone: contacts, speech and photos",
+            "paragraphs": [
+              "Contacts support local matching, selection and changes you confirm. Refusal still permits number-based communication; limited access only exposes permitted contacts.",
+              "Speech permission supports manually enabled voicemail transcription and interpretation. Refusal does not disable ordinary calls or voicemail playback. Recognition requires on-device resources and stops when unavailable.",
+              "Photos/camera are for choosing or capturing contact pictures through system editing. Refusal does not affect ordinary communication. No location, advertising-tracking, Bluetooth or local-network discovery permissions are requested."
+            ]
+          },
+          {
+            "title": "iPhone: system capabilities and extensions",
+            "paragraphs": [
+              "The default-calling-app role is selected by you on supported systems; it is not taken automatically. CallKit supplies system call UI.",
+              "Widgets and notification extensions use same-group storage/shared Keychain for scoped status and current-account preview keys, not arbitrary key access by other apps. Associated-domain, Siri or App Attest entitlements alone do not mean a new feature or data collection is active."
+            ]
+          },
+          {
+            "title": "Android: phone, lines and call history",
+            "paragraphs": [
+              "CALL_PHONE / ANSWER_PHONE_CALLS execute authorized SIM call operations; refusal disables the corresponding remote control. The default-phone role requires OS confirmation.",
+              "READ_PHONE_STATE / READ_PHONE_NUMBERS read SIM/carrier, call state and the number the OS can provide. Refusal may leave line status or numbers unavailable.",
+              "READ_CALL_LOG / WRITE_CALL_LOG display/manage device call history subject to OS/default-phone restrictions. Refusal is not a condition of cloud-account authority."
+            ]
+          },
+          {
+            "title": "Android: SMS and audio",
+            "paragraphs": [
+              "READ_SMS / RECEIVE_SMS / SEND_SMS support local history, incoming SMS broadcasts and sending on your selected SIM. Refusal disables the corresponding flow; these grants do not authorize bulk spam, cross-tenant access or bypassing OS confirmation.",
+              "RECORD_AUDIO and a separately authorized Shizuku audio service support the call bridge and voicemail. Without authorization or a working bridge, call status may remain available while two-way audio is unavailable. Voxora does not grant itself Shizuku authority."
+            ]
+          },
+          {
+            "title": "Android: background operation and updates",
+            "paragraphs": [
+              "Notifications/full-screen calls support foreground-service status and answering UI; full-screen display may require a separate OS grant. Foreground service types cover phone/microphone/remote messaging, boot permission resumes an authorized gateway, and Internet supports encrypted connectivity.",
+              "REQUEST_INSTALL_PACKAGES opens the system installer only when you choose to install a verified update; there is no silent installation or bypass of safety checks. The app does not request location, broad-storage, contacts, camera or accessibility-service access."
+            ]
+          },
+          {
+            "title": "Linux and revocation",
+            "paragraphs": [
+              "Linux uses its dedicated configuration directory, process user, network access and explicitly configured local telephony/audio interfaces. There is no mobile-style runtime prompt, automatic service enabling or takeover of existing hardware.",
+              "Revoke OS permissions, disable Shizuku, stop the gateway or sign out. OS permissions, member roles, gateway approval and endpoint-public-key trust are separate controls; none substitutes for another."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "terms",
+        "title": "License and usage statements",
+        "sections": [
+          {
+            "title": "Provider and scope",
+            "paragraphs": [
+              "Hank ZHONG provides this app and accompanying service. Contact zhong.hx@outlook.com. Read Privacy and Permissions before use. The product is Voxora and the iPhone listing is Voxora Connect. Third-party names and marks belong to their owners."
+            ]
+          },
+          {
+            "title": "Authorized devices and communication",
+            "paragraphs": [
+              "Only manage devices, SIMs and accounts you own or are expressly authorized to use. Server-verified live roles govern access. Join codes, diagnostics, review credentials and shared files do not authorize access to another tenant.",
+              "Carriers determine call, SMS, data and roaming charges. Voxora is not a carrier, does not supply phone numbers or free PSTN service, and requires compatible hardware, an active SIM, network access and trusted endpoint keys. It does not replace an available native emergency-calling method."
+            ]
+          },
+          {
+            "title": "Recording, speech and content",
+            "paragraphs": [
+              "Before recording, transcribing, interpreting or sharing, meet notice, consent, privacy and communication requirements where you and other participants are located. You are responsible for content you send or authorize. Do not use the service for harassment, fraud, spam or unlawful surveillance.",
+              "Speech, translation and number/carrier hints may be inaccurate. Prefix attribution is not real-time location or necessarily the current ported carrier. Do not rely on translations for emergency, medical, legal or other accuracy-critical decisions."
+            ]
+          },
+          {
+            "title": "Software and third-party rights",
+            "paragraphs": [
+              "Use and redistribute only within rights granted by applicable law and licensors. This statement does not relicense dependencies or grant additional commercial, trademark, signing-identity or server-credential rights merely because source is visible.",
+              "Required upstream/reference notices and the PolyForm Noncommercial 1.0.0 text are retained. That license restricts commercial purposes; commercial use requires separate written permission from the relevant rightsholder. See Third-party licenses and acknowledgements for original texts. Rebranding does not remove required attribution."
+            ]
+          },
+          {
+            "title": "Maintenance, liability and ending use",
+            "paragraphs": [
+              "Networks, carriers, OS background scheduling, gateway power and external platforms can cause delay or unavailability. Server acceptance does not prove SMS delivery or an answered call. Continuous availability and communication results are not guaranteed.",
+              "To the extent permitted by law, software is provided as is. This statement does not exclude non-excludable consumer rights or statutory protections, including applicable liability for intentional or grossly negligent conduct.",
+              "You may revoke permissions, stop a gateway, sign out or request account closure. Privacy explains revocation and deletion scope. Material service/term changes are communicated through available entries."
+            ]
+          },
+          {
+            "title": "Apple distribution terms",
+            "paragraphs": [
+              "Apple downloads and use are also subject to Apple Media Services terms and, where no applicable custom EULA is provided, the Apple standard license agreement. These statements describe Voxora service rules and do not replace Apple or dependency rightsholder terms."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "licenses",
+        "title": "Third-party licenses and acknowledgements",
+        "sections": [
+          {
+            "title": "Notice",
+            "paragraphs": [
+              "Third-party components retain their own licenses regardless of product name or distribution method. Names identify source and rights, not endorsement of Voxora or its service. Original copyright and disclaimer texts are preserved."
+            ]
+          },
+          {
+            "title": "iPhone and system frameworks",
+            "paragraphs": [
+              "The iPhone client uses Apple SwiftUI, CallKit/PushKit, CryptoKit/Security, Contacts, Speech, Translation and WidgetKit under the applicable Apple terms. No advertising or behavioral-analytics SDK is embedded."
+            ]
+          },
+          {
+            "title": "Android components",
+            "paragraphs": [
+              "AndroidX Core 1.15.0, OkHttp 4.12.0, Okio and Kotlin/coroutines use Apache 2.0. Shizuku API/Provider/AIDL/Shared 13.1.5 use MIT; Bouncy Castle bcprov 1.87 uses the supplied MIT-style license. This inventory follows the actual releaseRuntimeClasspath rather than listing build tools as embedded SDKs."
+            ]
+          },
+          {
+            "title": "Cloud and Linux",
+            "paragraphs": [
+              "The service uses Node.js, PostgreSQL, pg, ws and Nodemailer. Linux uses Go, Cloudflare CIRCL, coder/websocket, golang.org/x/crypto and x/sys. This statement does not replace their licenses. Linux archives additionally include Go and vendored license texts."
+            ]
+          },
+          {
+            "title": "Design and number hints",
+            "paragraphs": [
+              "UI craftsmanship references unslop by Damir Sokolovsky (@heydamir), CC BY 4.0, with interface/layout modifications by this project. System icons and brand artwork retain their respective rights. https://creativecommons.org/licenses/by/4.0/",
+              "Number and carrier information follows what the gateway and device OS actually provide. A number display is not real-time location. Third-party data may be distributed with an app only under the required rights."
+            ]
+          },
+          {
+            "title": "Required upstream notice",
+            "paragraphs": [
+              "AirSIM\n\nRequired Notice: Copyright 2026 AirSIM contributors. AirSIM is licensed under the PolyForm Noncommercial License 1.0.0. Commercial use requires separate written permission from the copyright holder.\n\nAirSIM names, logos, release signing keys, and official distribution channels are not licensed for use in a way that suggests an unofficial build or service is endorsed by the AirSIM project.\n"
+            ]
+          },
+          {
+            "title": "PolyForm Noncommercial 1.0.0",
+            "paragraphs": [
+              "# PolyForm Noncommercial License 1.0.0\n\n<https://polyformproject.org/licenses/noncommercial/1.0.0>\n\n## Acceptance\n\nIn order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.\n\n## Copyright License\n\nThe licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).\n\n## Distribution License\n\nThe licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).\n\n## Notices\n\nYou must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:\n\n> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)\n\n## Changes and New Works License\n\nThe licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.\n\n## Patent License\n\nThe licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.\n\n## Noncommercial Purposes\n\nAny noncommercial purpose is a permitted purpose.\n\n## Personal Uses\n\nPersonal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.\n\n## Noncommercial Organizations\n\nUse by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.\n\n## Fair Use\n\nYou may have \"fair use\" rights for the software under the law. These terms do not limit them.\n\n## No Other Rights\n\nThese terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.\n\n## Patent Defense\n\nIf you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.\n\n## Violations\n\nThe first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.\n\n## No Liability\n\n***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***\n\n## Definitions\n\nThe **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.\n\n**You** refers to the individual or entity agreeing to these terms.\n\n**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.\n\n**Your licenses** are all the licenses granted to you for the software under these terms.\n\n**Use** means anything you do with the software requiring one of your licenses.\n"
+            ]
+          },
+          {
+            "title": "Android · resolved runtime components",
+            "paragraphs": [
+              "androidx.annotation:annotation:1.8.1 — The Apache Software License, Version 2.0",
+              "androidx.annotation:annotation-experimental:1.4.1 — The Apache Software License, Version 2.0",
+              "androidx.annotation:annotation-jvm:1.8.1 — The Apache Software License, Version 2.0",
+              "androidx.arch.core:core-common:2.2.0 — The Apache Software License, Version 2.0",
+              "androidx.arch.core:core-runtime:2.2.0 — The Apache Software License, Version 2.0",
+              "androidx.collection:collection:1.4.2 — The Apache Software License, Version 2.0",
+              "androidx.collection:collection-jvm:1.4.2 — The Apache Software License, Version 2.0",
+              "androidx.concurrent:concurrent-futures:1.1.0 — The Apache Software License, Version 2.0",
+              "androidx.core:core:1.15.0 — The Apache Software License, Version 2.0",
+              "androidx.interpolator:interpolator:1.0.0 — The Apache Software License, Version 2.0",
+              "androidx.lifecycle:lifecycle-common:2.6.2 — The Apache Software License, Version 2.0",
+              "androidx.lifecycle:lifecycle-runtime:2.6.2 — The Apache Software License, Version 2.0",
+              "androidx.profileinstaller:profileinstaller:1.3.0 — The Apache Software License, Version 2.0",
+              "androidx.startup:startup-runtime:1.1.1 — The Apache Software License, Version 2.0",
+              "androidx.tracing:tracing:1.2.0 — The Apache Software License, Version 2.0",
+              "androidx.versionedparcelable:versionedparcelable:1.1.1 — The Apache Software License, Version 2.0",
+              "com.google.guava:listenablefuture:1.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okhttp3:okhttp:4.12.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okio:okio:3.6.0 — The Apache Software License, Version 2.0",
+              "com.squareup.okio:okio-jvm:3.6.0 — The Apache Software License, Version 2.0",
+              "dev.rikka.shizuku:aidl:13.1.5 — MIT License",
+              "dev.rikka.shizuku:api:13.1.5 — MIT License",
+              "dev.rikka.shizuku:provider:13.1.5 — MIT License",
+              "dev.rikka.shizuku:shared:13.1.5 — MIT License",
+              "org.bouncycastle:bcprov-jdk18on:1.87 — Bouncy Castle Licence",
+              "org.jetbrains:annotations:13.0 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-common:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10 — The Apache License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4 — The Apache Software License, Version 2.0",
+              "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4 — The Apache Software License, Version 2.0"
+            ]
+          },
+          {
+            "title": "Apache-2.0.txt",
+            "paragraphs": [
+              "\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n"
+            ]
+          },
+          {
+            "title": "Shizuku-API-MIT.txt",
+            "paragraphs": [
+              "MIT License\n\nCopyright (c) 2021 RikkaW\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+            ]
+          },
+          {
+            "title": "androidx.core:core:1.15.0 · META-INF/androidx/core/core/LICENSE.txt",
+            "paragraphs": [
+              "\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n"
+            ]
+          },
+          {
+            "title": "com.squareup.okhttp3:okhttp:4.12.0 · okhttp3/internal/publicsuffix/NOTICE",
+            "paragraphs": [
+              "Note that publicsuffixes.gz is compiled from The Public Suffix List:\nhttps://publicsuffix.org/list/public_suffix_list.dat\n\nIt is subject to the terms of the Mozilla Public License, v. 2.0:\nhttps://mozilla.org/MPL/2.0/\n"
+            ]
+          },
+          {
+            "title": "org.bouncycastle:bcprov-jdk18on:1.87 · META-INF/LICENSE.md",
+            "paragraphs": [
+              "MIT License (https://opensource.org/licenses/MIT)\n\nCopyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction,\nincluding without limitation the rights to use, copy, modify, merge, publish, distribute,\nsub license, and/or sell copies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions: The above copyright notice and this\npermission notice shall be included in all copies or substantial portions of the Software.\n\n**THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT\nNOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,\nDAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT\nOF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**\n"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

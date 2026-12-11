@@ -1,6 +1,6 @@
 """Exact TestFlight bundle/entitlement policy, separate from legacy distribution."""
 from pathlib import Path, PurePosixPath
-import fnmatch,hashlib,plistlib,stat,struct,zipfile
+import fnmatch,hashlib,plistlib,stat,struct,zipfile,re
 
 TEAM='HWUA93HFW5'
 MAIN='com.voxora.ios'
@@ -11,7 +11,14 @@ TARGETS={MAIN:('testflight','VOXORA.entitlements',None),
 def require(ok,message):
  if not ok:raise ValueError(message)
 
-def inventory(archive,signed=False):
+def release_identity(value):
+ require(isinstance(value,dict) and set(value)=={'bundle_id','build','version'},'Explicit release identity required')
+ require(value['bundle_id']==MAIN and isinstance(value['build'],str) and re.fullmatch(r'[1-9][0-9]{0,11}',value['build'])
+     and isinstance(value['version'],str) and re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)',value['version']),'Invalid release identity')
+ return dict(value)
+
+def inventory(archive,release,signed=False):
+ release=release_identity(release)
  entries=archive.infolist();names=archive.namelist()
  require(len(entries)<20000 and len(set(names))==len(names) and sum(x.file_size for x in entries)<512*1024*1024,'Unsafe package size or duplicates')
  for entry in entries:
@@ -29,7 +36,7 @@ def inventory(archive,signed=False):
   if identifier!=MAIN:
    require(path.startswith(main+'PlugIns/') and path.count('/')==4,'Nested extension forbidden')
    require(info.get('NSExtension',{}).get('NSExtensionPointIdentifier')==TARGETS[identifier][2],'Wrong extension type')
-  require(str(info.get('CFBundleVersion'))=='200161' and info.get('CFBundleShortVersionString')=='2.0.3','TestFlight version differs')
+  require(str(info.get('CFBundleVersion'))==release['build'] and info.get('CFBundleShortVersionString')==release['version'],'TestFlight version differs')
   require((path.removesuffix('Info.plist')+'embedded.mobileprovision' in names)==signed,'Unexpected provisioning mode')
   result[identifier]=(path.removesuffix('Info.plist'),info)
  require(result[MAIN][1].get('VoxoraDistribution')=='testflight','Not the isolated test build')

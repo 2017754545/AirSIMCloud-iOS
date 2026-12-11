@@ -19,7 +19,9 @@ targets:
   AirSIMCloudV2:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - path: App
+        excludes: [Resources/PhoneLocation.bin, Resources/PhoneLocation.json]
     dependencies:
       - sdk: AudioToolbox.framework
       - package: AirSIMDomain

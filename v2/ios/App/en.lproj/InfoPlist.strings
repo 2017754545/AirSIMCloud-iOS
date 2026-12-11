@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Send your voice to the person you call or answer. Without microphone access, outgoing call audio is unavailable.";
+"NSSpeechRecognitionUsageDescription" = "Recognize speech on this iPhone only when you enable voicemail transcription or interpretation. Ordinary calls and playback work without it.";
+"NSContactsUsageDescription" = "Display and match contacts on this iPhone, select phone numbers, and save contact changes that you confirm.";
+"NSPhotoLibraryUsageDescription" = "Choose a contact picture when you edit a contact. Photos are not required for sign-in, messages or audio calls.";
+"NSCameraUsageDescription" = "Take a contact picture only when you choose the camera while editing a contact. The camera is not used for ordinary audio calls.";

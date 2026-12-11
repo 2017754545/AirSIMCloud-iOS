@@ -5,8 +5,8 @@ enum CloudSessionError: LocalizedError {
     case signInRequired, refreshUnconfirmed, sessionChanged
     var errorDescription: String? {
         switch self {
-        case .signInRequired: "会话已失效，请重新输入密码与验证器代码"
-        case .refreshUnconfirmed: "安全续期结果未确认，请重新输入密码与验证器代码"
+        case .signInRequired: "会话已失效，请重新输入密码与登录验证码"
+        case .refreshUnconfirmed: "安全续期结果未确认，请重新输入密码与登录验证码"
         case .sessionChanged: "登录状态已变化，请重新操作"
         }
     }

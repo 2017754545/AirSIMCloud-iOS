@@ -201,6 +201,13 @@ private final class CallRecordingWriter: @unchecked Sendable {
         do { try FileManager.default.removeItem(at: item.url); reload() }
         catch { message = "未能删除录音，请稍后重试" }
     }
+    func eraseForDeletedAccount(_ expected: SessionOwner) throws {
+        guard owner == expected, !recording, !saving, let directory else { throw CloudSessionError.sessionChanged }
+        let safe = root.resolvingSymlinksInPath().appendingPathComponent(directory.lastPathComponent, isDirectory: true)
+        guard directory.resolvingSymlinksInPath().standardizedFileURL == safe.standardizedFileURL else { throw CloudSessionError.sessionChanged }
+        if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+        recordings = []; message = nil
+    }
 }
 
 /// Recordings use ordinary playback after the call, never the VoIP capture session.

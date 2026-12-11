@@ -244,6 +244,7 @@ struct LoginView: View {
                     .listRowBackground(Color.clear)
             }
             Section { NavigationLink("连接与账号帮助") { HelpView() } }
+            Section("隐私、权限与许可") { LegalLinks() }
         }.navigationBarTitleDisplayMode(.inline)
         .task { await verification.load(store.api) }
         .onChange(of: member) { _, _ in verification.invalidate(); totp = "" }

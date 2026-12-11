@@ -61,6 +61,9 @@ struct AccountView: View {
                 }.accessibilityIdentifier("account.appearance")
             }
             Section("支持") {
+                NavigationLink { NativeSettingsPage(title: "隐私、权限与许可") { LegalLinks() } } label: {
+                    NativeSettingsLabel(title: "隐私、权限与许可", symbol: "doc.text", color: .gray)
+                }.accessibilityIdentifier("account.legal")
                 NavigationLink { ConnectionView(store: store) } label: {
                     NativeSettingsLabel(title: "检查云端连接", symbol: "cloud", color: .blue)
                 }.accessibilityIdentifier("account.connection")
@@ -339,11 +342,12 @@ struct AboutView: View {
             Section {
                 NativeValueRow(title: "Voxora", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
-                NativeValueRow(title: "离线号段库", value: "497,210 条")
+                if let directory = PhoneLocationDirectory.shared { NativeValueRow(title: "离线号段库", value: "\(directory.count) 条") }
                 NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
                     .accessibilityIdentifier("account.updates")
             }
             Section {} footer: { Text("归属地与运营商按号段库匹配，不代表实时位置；携号转网后运营商可能不同") }
+            Section("隐私、权限与许可") { LegalLinks() }
             Section {} footer: { Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption) }
         }.navigationBarTitleDisplayMode(.inline)
     }
@@ -362,6 +366,11 @@ struct NotificationSettingsView: View {
                 NativeValueRow(title: "语音识别", value: speech)
             }
             Section {
+                if let document = LegalCatalog.load()?.documents().first(where: { $0.id == "permissions" }) {
+                    NavigationLink(document.title) { LegalDocumentView(document: document) }
+                }
+            }
+            Section {
             Button("允许来电与短信通知") {
                 Task {
                     do {
@@ -376,7 +385,7 @@ struct NotificationSettingsView: View {
                 Task { _ = await AVAudioApplication.requestRecordPermission(); await updatePermissions() }
             }.buttonStyle(.borderless)
             Button("打开系统设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless)
-            } footer: { Text("电话需要麦克风权限。来电与短信提醒需要允许通知；通讯录权限仅用于本机姓名匹配。") }
+            } footer: { Text("通话音频需要麦克风权限。来电与短信提醒需要允许通知；通讯录用于本机姓名匹配及你确认的联系人编辑。拒绝语音识别不影响普通通话。") }
         }.navigationBarTitleDisplayMode(.inline).task { await updatePermissions() }
             .onChange(of: phase) { _, value in if value == .active { Task { await updatePermissions() } } }
     }

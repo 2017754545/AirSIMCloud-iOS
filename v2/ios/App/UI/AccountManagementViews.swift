@@ -38,6 +38,9 @@ struct AccountSecurityView: View {
                 }
             }
             Section {
+                NavigationLink { DeleteAccountView(store:store) } label: {
+                    Text("注销本人账号").foregroundStyle(.red)
+                }.accessibilityIdentifier("account.delete")
                 Button("退出登录", role: .destructive) { confirm = true }
                     .frame(maxWidth: .infinity).buttonStyle(.borderless).disabled(store.busy)
             }
@@ -272,7 +275,7 @@ struct OneTimeAccountView: View {
     }
 }
 
-private struct AccountFeedback: ViewModifier {
+struct AccountFeedback: ViewModifier {
     @Bindable var model: AccountManager
     let store: CloudStore
     func body(content: Content) -> some View {

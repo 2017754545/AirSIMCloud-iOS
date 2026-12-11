@@ -96,6 +96,12 @@ actor VoicemailFiles {
     private func stem(_ memo: LocalVoicemail) -> String {
         SHA256.hash(data: Data(memo.id.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+    func eraseForDeletedAccount(_ owner: SessionOwner) throws {
+        let folder = try directory(owner)
+        let safe = root.resolvingSymlinksInPath().appendingPathComponent(folder.lastPathComponent, isDirectory: true)
+        guard folder.resolvingSymlinksInPath().standardizedFileURL == safe.standardizedFileURL else { throw VoicemailFailure.changed }
+        try FileManager.default.removeItem(at: folder)
+    }
     private func validAudio(_ url: URL, item: VoicemailItem) throws -> Bool {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true, values.fileSize == item.bytes else { return false }
@@ -332,6 +338,13 @@ private extension Data {
     func reset() {
         epoch = UUID(); task?.cancel(); task = nil; identity = nil; owner = nil; messages = []; policies = [:]; gatewayErrors = [:]; syncing = false
         lastSync=nil;lastRoutes=[];queuedSync=nil
+    }
+    func eraseForDeletedAccount(_ auth: SessionCredentials) async throws {
+        guard identity == nil || identity == auth.identity else { throw VoicemailFailure.changed }
+        let previous = task
+        reset()
+        await previous?.value
+        try await files.eraseForDeletedAccount(auth.owner)
     }
     func synchronize(auth: SessionCredentials, gateways: [GatewayDTO], force: Bool = false, newContent: Bool = false) {
         if identity != auth.identity { reset(); identity = auth.identity; owner = auth.owner }

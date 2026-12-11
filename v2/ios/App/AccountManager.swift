@@ -129,6 +129,31 @@ import Observation
             return true
         } catch { handle(error, store: store, auth: auth); return false }
     }
+    func deleteSelf(_ store:CloudStore,password:String) async -> Bool {
+        guard !busy,!store.previewMode,let auth=store.credentials,!password.isEmpty else { return false }
+        guard !store.audio.running,!store.audio.recorder.recording,!store.audio.recorder.saving else {
+            errorMessage = "请先结束通话并等待录音保存完成"; return false
+        }
+        busy=true;defer{busy=false}
+        struct Deleted: Decodable,Sendable { let deleted:Bool;let account_id:String;let principal_id:String }
+        do {
+            let result=try await store.api.post(Deleted.self,path:"account/delete",body:["password":password,"confirmation":"DELETE_MY_ACCOUNT"],auth:auth)
+            guard sameSession(store,auth),result.deleted,result.account_id==auth.session.accountId,result.principal_id==auth.session.principalId else { throw CloudError.invalidResponse }
+            var localCleanupFailed=false
+            do { try store.audio.recorder.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
+            do { try await store.voicemail.eraseForDeletedAccount(auth) } catch { localCleanupFailed=true }
+            do { try E2EKeyVault.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
+            guard sameSession(store,auth) else { return false }
+            let cleared=store.clearLocalSession()
+            if localCleanupFailed { store.errorMessage="服务端账号已注销，本机部分数据清理未完成。请解锁设备后清理本机数据；已导出或分享的副本需在接收位置删除。" }
+            return cleared
+        } catch {
+            if (error as? CloudError)?.status == nil,sameSession(store,auth),!Task.isCancelled {
+                errorMessage="注销结果尚未确认，请检查网络后重新登录核实；不要重复创建同名账号。"
+            } else { handle(error,store:store,auth:auth) }
+            return false
+        }
+    }
     private func sameSession(_ store: CloudStore, _ auth: SessionCredentials) -> Bool {
         store.credentials?.identity == auth.identity
     }
