@@ -96,14 +96,17 @@ final class ThemeSmokeTests: XCTestCase {
             app.terminate()
         }
     }
-    @MainActor func testOfflineLocationAppearsInPhoneContactAndSMS() {
+    @MainActor func testUnverifiedPrefixLocationIsNotInventedInPhoneContactAndSMS() {
         for theme in ["light", "dark"] {
             for page in ["dial", "call", "thread", "contact", "call-detail"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
                 app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
                 app.launch()
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "北京 · 中国移动")).firstMatch.waitForExistence(timeout: 10), page)
+                if page == "dial" {
+                    XCTAssertTrue(app.descendants(matching:.any)["dial.number"].waitForExistence(timeout:10))
+                } else { XCTAssertTrue(app.staticTexts["张伟"].firstMatch.waitForExistence(timeout:10),page) }
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","北京 · 中国移动")).firstMatch.exists,page)
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "offline-location-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
                 app.terminate()

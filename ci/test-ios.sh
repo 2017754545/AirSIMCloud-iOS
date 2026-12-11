@@ -70,7 +70,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSFullBodySheetReturnsToThreadAcrossAppearanceModes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeMessagesUseContactEntryAndKeepDraft
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testOfflineLocationAppearsInPhoneContactAndSMS
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testUnverifiedPrefixLocationIsNotInventedInPhoneContactAndSMS
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeLineMenuAndContactMessageKeepAirSIMRouting

@@ -65,7 +65,7 @@ import Intents
         for text in ["等待通话音频", "等待系统启用通话音频", "正在连接通话音频", "接通前仅收听", "通话媒体已连接"] { XCTAssertNil(CallAudioNotice.issue(for: text)) }
         XCTAssertEqual(CallAudioNotice.issue(for: "网关下行音频超时"), "网关下行音频超时")
         XCTAssertEqual(PhoneLocationDirectory.label("10010"), "中国联通 · 全国客服")
-        XCTAssertEqual(PhoneLocationDirectory.label("+8613800138000"), "北京 · 中国移动")
+        XCTAssertNil(PhoneLocationDirectory.label("+8613800138000"), "Do not invent prefix metadata when no licensed database is bundled")
         XCTAssertNil(PhoneLocationDirectory.label("+12125550100"))
     }
 }

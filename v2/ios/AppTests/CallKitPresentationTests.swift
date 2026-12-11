@@ -41,7 +41,7 @@ import CallKit
     func testUnknownMobileNumberDoesNotCopyLocationIntoSystemRecents() throws {
         let store = CloudStore(loadSession: false)
         let peer = "+8613800138000"
-        XCTAssertNotNil(PhoneLocationDirectory.shared?.lookup(peer), "The number has real display metadata")
+        XCTAssertNil(PhoneLocationDirectory.shared, "The unverified prefix database must not ship in this release")
         let update = CloudCallKit.presentation(peer: peer, name: store.systemCallerName(peer))
         XCTAssertEqual(update.remoteHandle?.type, .phoneNumber)
         XCTAssertEqual(update.remoteHandle?.value, peer)
