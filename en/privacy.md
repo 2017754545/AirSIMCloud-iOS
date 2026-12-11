@@ -28,6 +28,14 @@ Contacts support the on-device list, caller-name matching, number selection, and
 
 Contact photos are chosen or captured through system contact-editing flows; there is no cloud photo album. Camera and photo access are not needed to sign in, view messages or answer an audio call. System contact synchronization follows your OS/account settings.
 
+## Prefix lookup and server cache
+
+Phone attribution first uses prefix facts already saved by the server. For an uncached mainland-China mobile prefix, iPhone submits only the first seven digits. The server currently queries Juhe Data with that prefix, without forwarding the full number, contacts, messages, tenant/member identifiers, device identifiers or the client IP. The provider can see the server IP, prefix and request time.
+
+Successful results persist only the prefix, province/city, carrier, source identifier and cache time. They contain no querying-person identity or complete number and are reused as public prefix facts without another external API call. Public facts are not owned by an individual account and remain after account closure. Account data, messages, calls and endpoint keys retain their tenant/device authorization boundaries.
+
+Disable attribution display and new lookups in My → Phone attribution. These are allocation-prefix facts rather than real-time location or a guarantee of the current carrier after number portability. Cached facts do not expire automatically. Provider failures or exhausted allowances only suppress uncached attribution; calls, SMS and contact names continue normally.
+
 ## Audio, recordings and transcription
 
 Microphone access supports calls you place or answer. Live media is relayed; the service business storage does not record live media frames as call recordings.
@@ -52,7 +60,11 @@ Apple provides system permissions, notifications, speech and app distribution; N
 
 The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator.
 
+Juhe Data provides prefix-attribution queries and processes the seven-digit prefix and server request information under its own service policy.
+
 ## Retention, deletion and sign-out
+
+On iPhone, open My Account → Account & Security → Delete My Account, verify your current password and confirm permanent deletion. The server also requires sign-in verification within the past five minutes. Your login details, email binding and server sessions are deleted. A shared tenant’s last administrator must transfer ownership first; deleting your membership does not erase other members’ records. For a sole-member tenant, business data and gateway keys are erased while a non-reusable tenant marker and non-content security audit remain. The app also attempts to erase this account’s local recordings, voicemail and endpoint keys and reports cleanup failures.
 
 Local caches, recordings, transcripts and voicemail remain in their respective storage locations until deleted or cleared by the OS. Switching iPhone accounts isolates previous local records, but signing out does not destroy all local recording files. Android sign-out clears its gateway credentials and scoped queues, not system SMS or carrier records.
 
@@ -77,3 +89,7 @@ Where applicable, you may request access, correction, deletion, restriction or o
 This service is not designed for children. Minors must meet local minimum-age and guardian requirements. Material changes update this date and are communicated through available in-app entries or release notes. Silence is not consent to a new optional purpose.
 
 [Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+
+## Public prefix-cache sources
+
+The server cache includes operator-curated public seven-digit mobile prefix facts and Juhe lookup results. Only public prefixes, province/city and carrier facts are retained; other source-table columns and the identity of the person querying are excluded. Existing cache entries take priority and are reused permanently. External services receive only cache misses. Attribution is not a live location and carrier details may differ after number portability.

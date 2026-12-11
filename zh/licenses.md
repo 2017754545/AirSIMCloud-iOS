@@ -22,7 +22,7 @@ AndroidX Core 1.15.0、OkHttp 4.12.0、Okio 与 Kotlin/协程等组件采用 Apa
 
 UI 工艺参考 unslop，作者 Damir Sokolovsky（@heydamir），CC BY 4.0；界面与布局已由本项目修改。系统图标及品牌图形的权利分别保留。 https://creativecommons.org/licenses/by/4.0/
 
-离线号码号段数据来自项目方提供的合并数据，仅用于归属与运营商参考，不是实时定位。数据文件提供不等于授予公开再分发权，不能将来源不明的记录宣称为开放许可。
+号码及运营商信息以网关和设备系统实际提供为准，号码显示不表示实时位置；第三方数据只有在取得相应许可后才可随应用分发。
 
 ## Required upstream notice
 
@@ -619,5 +619,9 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
 
+
+## 号段接口
+
+号码归属地通过经配置的聚合数据接口查询，不内置来源许可未确认的原始号码数据库。接口及返回资料适用服务方条款；使用接口不转让 API Key、商标或第三方商业再分发许可。
 
 [Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)

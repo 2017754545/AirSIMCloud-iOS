@@ -22,7 +22,7 @@ The service uses Node.js, PostgreSQL, pg, ws and Nodemailer. Linux uses Go, Clou
 
 UI craftsmanship references unslop by Damir Sokolovsky (@heydamir), CC BY 4.0, with interface/layout modifications by this project. System icons and brand artwork retain their respective rights. https://creativecommons.org/licenses/by/4.0/
 
-Offline number-prefix information comes from project-supplied merged data for approximate attribution/carrier hints, not live location. Providing a data file does not itself grant public redistribution rights or establish an open license for unattributed records.
+Number and carrier information follows what the gateway and device OS actually provide. A number display is not real-time location. Third-party data may be distributed with an app only under the required rights.
 
 ## Required upstream notice
 
@@ -619,5 +619,9 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
 
+
+## Prefix API
+
+Phone attribution uses the configured Juhe Data API. The original prefix database with unverified distribution rights is not bundled. Provider terms apply to the service and its results; API access does not transfer the API key, trademarks or third-party commercial redistribution rights.
 
 [Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
