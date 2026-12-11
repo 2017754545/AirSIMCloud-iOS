@@ -1,0 +1,31 @@
+{
+  "domain": "voxora.gateway-release.v1",
+  "payload": {
+    "version": "2.0.8",
+    "source_revision": "8951ebb371d592c3f59f29e2630051aad33ebe8f",
+    "platform": "gateways",
+    "android_version": "2.0.7",
+    "android_build": 200037,
+    "linux_build": 200032,
+    "files": {
+      "Voxora-Android-2.0.7-200037.apk": {
+        "sha256": "34bf6fdc9830afd31fd72d17efa0742ce9ff4d435bb946bbf0a6a4bb3e0a5ade",
+        "bytes": 1738009
+      },
+      "Voxora-Linux-2.0.8-200032-arm64.tar.gz": {
+        "sha256": "e33926f03cb5a279b806ea68c3822c0ca87eb0178f315019bb726900d943d065",
+        "bytes": 3263081
+      },
+      "Voxora-Linux-2.0.8-200032-amd64.tar.gz": {
+        "sha256": "974151da3d859361cf62f5d4ba048e567b59b9f625f735cc085c70fbfdcc5bbe",
+        "bytes": 3617783
+      },
+      "Voxora-Linux-SETUP.md": {
+        "sha256": "223300e4160ebcf52b32d29d3c87a26a55d716e090dd34cb47b49c912cd271ff",
+        "bytes": 2858
+      }
+    }
+  },
+  "signer_public_key_sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+  "signature": "KvRsKmTSROmKIJ4IJFZCJwONrPcIlgaldOBQKp9PjxUuY3OPD7WjU+gsoDm171bkA0ZQDVQCivUfKKvn8RpjBA=="
+}
