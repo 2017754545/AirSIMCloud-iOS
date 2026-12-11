@@ -1,0 +1,29 @@
+{
+  "domain": "voxora.gateway-release.v1",
+  "payload": {
+    "version": "2.0.6",
+    "source_revision": "c65fbcce47813da3dfdd4f4ef4fd9e1f5b356eeb",
+    "android_build": 200036,
+    "linux_build": 200030,
+    "files": {
+      "Voxora-Android-2.0.6-200036.apk": {
+        "sha256": "c79f150e55003f40a44c6f8add461edcd3b0bf9a27a33d8a3821fb021ac3b55f",
+        "bytes": 1707167
+      },
+      "Voxora-Linux-2.0.6-200030-arm64.tar.gz": {
+        "sha256": "19f9ccc38a4d9b8de4063403b036321142f00d8d60e6ba52d35dac0dd4e4a6c0",
+        "bytes": 3211710
+      },
+      "Voxora-Linux-2.0.6-200030-amd64.tar.gz": {
+        "sha256": "38d921c15fec232e93076b524a04087d8b01a9fd67dfe1925d2a0097301d8df7",
+        "bytes": 3566321
+      },
+      "Voxora-Linux-SETUP.md": {
+        "sha256": "4ea069751770e076807fdd5423291000e2673b8d38ff8bd50267394016760c15",
+        "bytes": 2610
+      }
+    }
+  },
+  "signer_public_key_sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+  "signature": "ZPt8z3fxH4emAEmvV7ZmPgccmZ/gdEMPSWbaoB+0oNIHRMKAFvmXAsa0k0YDD5gax7G4GUyERtMXUbIjKQmRAQ=="
+}
