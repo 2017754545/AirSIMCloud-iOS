@@ -492,13 +492,17 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testGatewayJoinShowsPendingAndRejectsMalformedCode() throws {
         let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="gateway-pending";app.launch()
         XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","待确认")).firstMatch.waitForExistence(timeout:10))
+        app.buttons["gateway.device.xiaomi"].tap()
+        XCTAssertTrue(app.buttons["gateway.pending.confirm"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["gateway.pending.confirm"].isEnabled)
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["gateway.join"].tap()
         let code=app.textFields["gateway.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
-        code.tap();code.typeText("AB0D1K")
+        code.tap();code.typeText("01234")
         XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
-        code.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:6));code.typeText("AB3D7K")
+        code.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:5));code.typeText("012345")
         XCTAssertTrue(app.buttons["gateway.join.submit"].isEnabled)
         XCTAssertEqual(app.alerts.count,0)
     }

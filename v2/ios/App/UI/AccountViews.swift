@@ -125,20 +125,29 @@ struct AppearanceView: View {
 struct DevicesView: View {
     @Bindable var store: CloudStore
     @State private var joining = false
+    @State private var account = AccountManager()
+    private var canManage: Bool { store.previewMode || account.canManageMembers(store) }
     var body: some View {
-        NativeSettingsPage(title: "设备状态") {
-            if store.gateways.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "在安卓网关登录同一账号，读取它显示的 6 位加入码后在此确认", symbol: "iphone") }
-            ForEach(store.gateways) { gateway in
-                NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.statusText) }
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let visible = store.gateways.filter { !$0.isPending || (canManage && $0.hasLiveJoinClaim(at: context.date)) }
+            NativeSettingsPage(title: "设备状态") {
+                if visible.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: "在网关登录同一账号，获取 6 位数字加入码后在此确认", symbol: "iphone") }
+                ForEach(visible) { gateway in
+                    NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.statusText) }
+                        .accessibilityIdentifier("gateway.device.\(gateway.id)")
+                }
+                if canManage {
+                    Section {
+                        Button { joining = true } label: { Label("输入加入码", systemImage: "plus.circle") }
+                            .buttonStyle(.borderless).accessibilityIdentifier("gateway.join")
+                    } footer: {
+                        Text("加入码为 6 位数字，5 分钟内有效。也可点开待确认网关，手动确认加入。")
+                    }
+                }
             }
-            Section {
-                Button { joining = true } label: { Label("加入新网关", systemImage: "plus.circle") }
-                    .buttonStyle(.borderless).accessibilityIdentifier("gateway.join")
-            } footer: {
-                Text("在安卓网关登录同一账号后，它会显示 6 位加入码；在此输入并确认后才允许通话。")
-            }
-        }.refreshable { await store.refresh() }
+        }.refreshable { await account.loadProfile(store); await store.refresh() }
             .sheet(isPresented: $joining) { JoinGatewaySheet(store: store) }
+            .task { if !store.previewMode { await account.loadProfile(store) } }
     }
 }
 struct JoinGatewaySheet: View {
@@ -147,21 +156,23 @@ struct JoinGatewaySheet: View {
     @Environment(\.palette) private var p
     @State private var code = ""
     @State private var busy = false
+    @FocusState private var codeFocused: Bool
     private var normalized: String { GatewayJoinCode.normalize(code) }
     private var valid: Bool { GatewayJoinCode.valid(normalized) }
     var body: some View {
         NavigationStack {
             NativeSettingsPage(title: "加入网关") {
                 Section {
-                    TextField("6 位加入码", text: $code, prompt: Text("例如 AB3D7K").foregroundColor(p.subtle))
-                        .textInputAutocapitalization(.characters)
+                    TextField("6 位加入码", text: $code, prompt: Text("例如 012345").foregroundColor(p.subtle))
+                        .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
+                        .keyboardType(.numberPad)
+                        .focused($codeFocused)
                         .privacySensitive()
                         .font(.system(.title3, design: .monospaced))
                         .accessibilityIdentifier("gateway.join.code")
                 } footer: {
-                    Text("加入码 5 分钟内有效，请留意安卓网关显示的到期时间。连续输错 10 次后作废，需要在安卓端重新登录获取。")
+                    Text("加入码为 6 位数字，5 分钟内有效。连续输错 10 次后作废，请在网关端验证身份后重新获取。")
                 }
                 Button {
                     busy = true
@@ -178,6 +189,9 @@ struct JoinGatewaySheet: View {
                     Text(error).font(.footnote).foregroundStyle(p.negative)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if codeFocused { HStack { Spacer(); Button("完成") { codeFocused = false } }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar) }
+            }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }
     }
@@ -189,6 +203,8 @@ struct GatewayDetailView: View {
     @Environment(\.palette) private var p
     @State private var confirmRemove = false
     @State private var removing = false
+    @State private var confirming = false
+    @State private var account = AccountManager()
     var body: some View {
         NativeSettingsPage(title: "设备与 SIM 信息") {
             if let gateway = store.gateways.first(where: { $0.id == gatewayID }) {
@@ -197,6 +213,21 @@ struct GatewayDetailView: View {
                     NativeValueRow(title: "云端状态", value: gateway.statusText)
                     NativeValueRow(title: "设备类型", value: gateway.deviceTypeName)
                     NativeValueRow(title: "最近上报", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报")
+                }
+                if gateway.isPending && (store.previewMode || account.canManageMembers(store)) {
+                    Section {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Button {
+                                confirming = true
+                                Task { _ = await store.confirmPendingGateway(gatewayID); confirming = false }
+                            } label: {
+                                HStack { if confirming { ProgressView() }; Text(confirming ? "正在确认…" : "确认加入") }
+                            }.disabled(confirming || !gateway.hasLiveJoinClaim(at: context.date))
+                                .accessibilityIdentifier("gateway.pending.confirm")
+                        }
+                    } footer: {
+                        Text("仅确认此网关加入当前账号和设备。端到端密钥仍需匹配并核对指纹；过期请求请在网关端重新获取加入码。")
+                    }
                 }
                 ForEach(gateway.lines) { line in
                     Section {
@@ -219,6 +250,7 @@ struct GatewayDetailView: View {
                 EmptyCloudView(title: "网关已不可用", message: "返回设备列表检查当前授权与连接状态", symbol: "iphone.slash")
             }
         }.navigationBarTitleDisplayMode(.inline)
+            .task { if !store.previewMode { await account.loadProfile(store) } }
             .confirmationDialog("移除该网关", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("确认移除", role: .destructive) {
                     removing = true

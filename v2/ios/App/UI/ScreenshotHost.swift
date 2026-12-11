@@ -17,7 +17,7 @@ struct ScreenshotHost: View {
         store.gateways = [gateway]
         if page == "gateway-pending" {
             store.gateways[0].online = false; store.gateways[0].status = "pending"
-            store.gateways[0].joinExpiresAt = Date().timeIntervalSince1970 * 1000 + 600_000
+            store.gateways[0].joinExpiresAt = Date().timeIntervalSince1970 * 1000 + 300_000
         }
         store.selectedCallLine = LineSelection(gateway: gateway, line: line)
         store.selectedSMSLine = store.selectedCallLine

@@ -681,6 +681,29 @@ struct SystemCallRequest: Sendable {
             return false
         }
     }
+    func confirmPendingGateway(_ gatewayID: String) async -> Bool {
+        gatewayManagementError = nil
+        guard !previewMode, let auth = credentials,
+              gateways.contains(where: { $0.gatewayId == gatewayID && $0.hasLiveJoinClaim() }) else {
+            gatewayManagementError = "加入请求已过期或不可用，请在网关端重新获取加入码"
+            return false
+        }
+        do {
+            let result = try await api.confirmGateway(gatewayID: gatewayID, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            guard result.gatewayId == gatewayID && result.status == "offline" else { throw CloudError.invalidResponse }
+            if let index = gateways.firstIndex(where: { $0.gatewayId == gatewayID }) {
+                gateways[index].status = "offline"; gateways[index].joinExpiresAt = nil
+            }
+            historyRevision += 1
+            snapshotRequest?.task.cancel(); snapshotRequest = nil
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
+            return false
+        }
+    }
     func removeGateway(_ gatewayID: String) async -> Bool {
         gatewayManagementError = nil
         guard !previewMode, let auth = credentials else { return false }

@@ -16,15 +16,18 @@ import Synchronization
         return store
     }
     func testCodeNormalizationRejectsPunctuationUnicodeAndAmbiguousCharacters() {
-        XCTAssertEqual(GatewayJoinCode.normalize(" ab3-d7k\n"),"AB3D7K")
-        XCTAssertTrue(GatewayJoinCode.valid("ab3 d7k"))
-        for value in ["ABC!234","ＡBC234","AB0D1K","ABC2345","中文AB34",""] { XCTAssertFalse(GatewayJoinCode.valid(value),value) }
+        XCTAssertEqual(GatewayJoinCode.normalize(" 012-345\n"),"012345")
+        XCTAssertTrue(GatewayJoinCode.valid("012 345"))
+        for value in ["012!345","０12345","AB0D1K","0123456","中文1234",""] { XCTAssertFalse(GatewayJoinCode.valid(value),value) }
     }
     func testPendingAndExpiredStatusesRemainDistinctFromOffline() throws {
         var g=gateway(); XCTAssertEqual(g.statusText,"离线")
         g.status="pending";g.joinExpiresAt=Date().timeIntervalSince1970*1000+60_000
         XCTAssertEqual(g.statusText,"待确认")
+        XCTAssertTrue(g.hasLiveJoinClaim())
         g.joinExpiresAt=1;XCTAssertEqual(g.statusText,"加入码已过期")
+        XCTAssertFalse(g.hasLiveJoinClaim())
+        g.joinExpiresAt=2_000;XCTAssertFalse(g.hasLiveJoinClaim(at:Date(timeIntervalSince1970:2)))
         let decoder=JSONDecoder();decoder.keyDecodingStrategy = .convertFromSnakeCase
         let old=try decoder.decode(GatewayDTO.self,from:Data(#"{"gateway_id":"g","kind":"android","online":false,"capabilities":[],"lines":[]}"#.utf8))
         XCTAssertNil(old.status);XCTAssertEqual(old.statusText,"离线")
@@ -67,10 +70,41 @@ import Synchronization
             let name=request.url?.lastPathComponent
             return .init(status:200,body:Data((name == "gateways" ? #"{"gateways":[]}"# : name == "recent" ? #"{"calls":[]}"# : #"{"messages":[]}"#).utf8))
         }
-        let result=await store.confirmGateway(code:"ab3 d7k")
+        let result=await store.confirmGateway(code:"012 345")
         XCTAssertTrue(result)
         let data=try XCTUnwrap(body.withLock{$0})
         let json=try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:String])
-        XCTAssertEqual(json,["code":"AB3D7K"])
+        XCTAssertEqual(json,["code":"012345"])
+    }
+    func testManualConfirmationUsesOnlySelectedGatewayAndRetainsSuccessWhenRefreshFails() async throws {
+        let run=UUID().uuidString;defer{SessionStubProtocol.remove(run)}
+        let body=Mutex<Data?>(nil)
+        let store=try store(run){request in
+            if request.url?.path == "/v2/gateways/confirm" {
+                body.withLock{$0=SessionStubProtocol.body(request)}
+                return .init(status:200,body:Data(#"{"gateway_id":"g","status":"offline"}"#.utf8))
+            }
+            return .init(status:503,body:Data(#"{"error":"unavailable"}"#.utf8))
+        }
+        var pending=gateway();pending.status="pending";pending.joinExpiresAt=Date().timeIntervalSince1970*1000+60_000
+        store.gateways=[pending,gateway("other")]
+        let approved=await store.confirmPendingGateway("g")
+        XCTAssertTrue(approved);XCTAssertEqual(store.gateways.first?.status,"offline");XCTAssertNil(store.gateways.first?.joinExpiresAt)
+        let data=try XCTUnwrap(body.withLock{$0})
+        XCTAssertEqual(try JSONSerialization.jsonObject(with:data) as? [String:String],["gateway_id":"g"])
+    }
+    func testExpiredOrUnknownPendingGatewayDoesNotSendManualApproval() async throws {
+        let run=UUID().uuidString;defer{SessionStubProtocol.remove(run)}
+        let store=try store(run){_ in XCTFail("unavailable gateway sent");return .init(status:500,body:Data())}
+        var pending=gateway();pending.status="pending";pending.joinExpiresAt=1;store.gateways=[pending]
+        let expired=await store.confirmPendingGateway("g"),unknown=await store.confirmPendingGateway("unknown")
+        XCTAssertFalse(expired);XCTAssertFalse(unknown);XCTAssertEqual(store.gateways.first?.status,"pending")
+    }
+    func testWrongManualApprovalResponseCannotChangeSelectedGateway() async throws {
+        let run=UUID().uuidString;defer{SessionStubProtocol.remove(run)}
+        let store=try store(run){_ in .init(status:200,body:Data(#"{"gateway_id":"other","status":"offline"}"#.utf8))}
+        var pending=gateway();pending.status="pending";pending.joinExpiresAt=Date().timeIntervalSince1970*1000+60_000;store.gateways=[pending]
+        let approved=await store.confirmPendingGateway("g")
+        XCTAssertFalse(approved);XCTAssertEqual(store.gateways.first?.status,"pending")
     }
 }

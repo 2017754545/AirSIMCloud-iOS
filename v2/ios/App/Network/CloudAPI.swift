@@ -96,6 +96,9 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var status: String? = nil
     var joinExpiresAt: Double? = nil
     var isPending: Bool { status == "pending" }
+    func hasLiveJoinClaim(at date: Date = Date()) -> Bool {
+        isPending && joinExpiresAt.map { $0.isFinite && $0 > date.timeIntervalSince1970 * 1000 } == true
+    }
     var statusText: String {
         if isPending {
             if let expiry = joinExpiresAt, expiry <= Date().timeIntervalSince1970 * 1000 { return "加入码已过期" }
@@ -110,10 +113,10 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var deviceTypeName: String { kind == "u30air" ? "Linux 网关" : (kind == "android" ? "安卓网关" : "网关") }
 }
 enum GatewayJoinCode {
-    static func normalize(_ value: String) -> String { value.uppercased().filter { !$0.isWhitespace && $0 != "-" } }
+    static func normalize(_ value: String) -> String { value.filter { !$0.isWhitespace && $0 != "-" } }
     static func valid(_ value: String) -> Bool {
         let code = normalize(value)
-        return code.utf8.count == 6 && code.allSatisfy { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains($0) }
+        return code.utf8.count == 6 && code.allSatisfy { "0123456789".contains($0) }
     }
 }
 struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
@@ -381,6 +384,9 @@ actor CloudAPI {
     func confirmGateway(_ code: String, auth: SessionCredentials) async throws -> GatewayConfirmResponse {
         try await post(GatewayConfirmResponse.self, path: "gateways/confirm",
                        body: GatewayConfirmRequest(code: code), auth: auth)
+    }
+    func confirmGateway(gatewayID: String, auth: SessionCredentials) async throws -> GatewayConfirmResponse {
+        try await post(GatewayConfirmResponse.self, path: "gateways/confirm", body: ["gateway_id": gatewayID], auth: auth)
     }
     func revokeGateway(_ gatewayID: String, auth: SessionCredentials) async throws -> GatewayRevokeResponse {
         try await request(GatewayRevokeResponse.self, path: "gateways/\(Self.component(gatewayID))",
