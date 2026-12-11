@@ -9,13 +9,14 @@ def command(*args):
  require(result.returncode==0,'Apple package verification failed: '+args[0])
  return result.stdout
 
-def verify(source,expected,expected_certificate):
+def verify(source,expected,expected_certificate,release):
+ release=release_identity(release)
  raw=source.read_bytes();require(hashlib.sha256(raw).hexdigest()==expected,'Signed package digest differs')
  config_dir=Path(__file__).resolve().parents[1]/'Config'
  with tempfile.TemporaryDirectory(prefix='voxora-testflight-verify-') as directory:
   root=Path(directory)
   with zipfile.ZipFile(source) as archive:
-   bundles=inventory(archive,signed=True)
+   bundles=inventory(archive,release,signed=True)
    archive.extractall(root)
    for entry in archive.infolist():
     path=root/entry.filename
@@ -38,9 +39,11 @@ def verify(source,expected,expected_certificate):
    for name,value in entitlements.items():require(allowed_value(value,profile['Entitlements'].get(name)),'Unauthorized entitlement')
    command('openssl','x509','-inform','DER','-in',str(certificate_prefix)+'0','-checkend','0','-noout')
    verified.append(identifier)
-  return dict(bundle_id=MAIN,build='200161',version='2.0.3',sha256=expected,signer_sha256=expected_certificate,
+  return dict(**release,sha256=expected,signer_sha256=expected_certificate,
    macos_signature_verified=True,verified_bundles=verified,app_store_profiles=True,private_key_imported=False)
 
 if __name__=='__main__':
- report=verify(Path(sys.argv[1]),sys.argv[2],sys.argv[3]);Path(sys.argv[4]).write_text(json.dumps(report,indent=2))
+ manifest=json.loads(Path(sys.argv[5]).read_text())
+ release={'bundle_id':manifest['main_bundle_id'],'build':str(manifest['build']),'version':manifest['version']}
+ report=verify(Path(sys.argv[1]),sys.argv[2],sys.argv[3],release);Path(sys.argv[4]).write_text(json.dumps(report,indent=2))
  print('Apple verified the main application and both extensions; no private signing key was imported.')
