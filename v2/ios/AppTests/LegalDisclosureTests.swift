@@ -24,6 +24,10 @@ import CryptoKit
         let bytes = Data(#"{"deleted":true,"account_id":"tenant-a","principal_id":"member-a"}"#.utf8)
         let ack = try decoder.decode(AccountDeletionAcknowledgement.self,from:bytes)
         XCTAssertTrue(ack.deleted);XCTAssertEqual(ack.accountId,"tenant-a");XCTAssertEqual(ack.principalId,"member-a")
+        XCTAssertTrue(ack.permits(SessionOwner(accountId:"tenant-a",principalId:"member-a",deviceId:"iphone")))
+        XCTAssertFalse(ack.permits(SessionOwner(accountId:"tenant-b",principalId:"member-a",deviceId:"iphone")))
+        let unicode = AccountDeletionAcknowledgement(deleted:true,accountId:"caf\u{00e9}",principalId:"member-a")
+        XCTAssertFalse(unicode.permits(SessionOwner(accountId:"cafe\u{0301}",principalId:"member-a",deviceId:"iphone")))
         XCTAssertThrowsError(try decoder.decode(AccountDeletionAcknowledgement.self,from:Data(#"{"deleted":true}"#.utf8)))
     }
     private func folder(_ root:URL,_ owner:SessionOwner) throws -> URL {

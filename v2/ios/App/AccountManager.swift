@@ -5,6 +5,9 @@ struct AccountDeletionAcknowledgement: Decodable, Sendable {
     let deleted: Bool
     let accountId: String
     let principalId: String
+    func permits(_ owner: SessionOwner) -> Bool {
+        deleted && accountId.utf8.elementsEqual(owner.accountId.utf8) && principalId.utf8.elementsEqual(owner.principalId.utf8)
+    }
 }
 @Observable @MainActor final class AccountManager {
     var profile: AccountProfile?
@@ -142,7 +145,7 @@ struct AccountDeletionAcknowledgement: Decodable, Sendable {
         busy=true;defer{busy=false}
         do {
             let result=try await store.api.post(AccountDeletionAcknowledgement.self,path:"account/delete",body:["password":password,"confirmation":"DELETE_MY_ACCOUNT"],auth:auth)
-            guard sameSession(store,auth),result.deleted,result.accountId==auth.session.accountId,result.principalId==auth.session.principalId else { throw CloudError.invalidResponse }
+            guard sameSession(store,auth),result.permits(auth.owner) else { throw CloudError.invalidResponse }
             var localCleanupFailed=false
             do { try store.audio.recorder.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
             do { try await store.voicemail.eraseForDeletedAccount(auth) } catch { localCleanupFailed=true }
