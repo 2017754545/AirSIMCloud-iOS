@@ -1,0 +1,25 @@
+{
+  "domain": "voxora.gateway-release.v1",
+  "payload": {
+    "version": "2.0.7",
+    "source_revision": "6b9d5d5ebb916515ec353b244bc010cb6942d8fd",
+    "platform": "linux",
+    "linux_build": 200031,
+    "files": {
+      "Voxora-Linux-2.0.7-200031-arm64.tar.gz": {
+        "sha256": "f570bfccbb5a6c28c7db3c679c89ce0058429ce10cec02462d0109d06d2264df",
+        "bytes": 3212072
+      },
+      "Voxora-Linux-2.0.7-200031-amd64.tar.gz": {
+        "sha256": "efe9a4303bf7eaa5efd624201f2978e53296ed994a6784eb35453ac09bfb18b4",
+        "bytes": 3566770
+      },
+      "Voxora-Linux-SETUP.md": {
+        "sha256": "223300e4160ebcf52b32d29d3c87a26a55d716e090dd34cb47b49c912cd271ff",
+        "bytes": 2858
+      }
+    }
+  },
+  "signer_public_key_sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+  "signature": "u8CcNK57bAaDltjkO1z64X9CkaCmOpM6mMrzIoUFzqsB9hM7atlmdvKGW1TRiltTMqnxyzoAlbrmZINwdJvpAg=="
+}
