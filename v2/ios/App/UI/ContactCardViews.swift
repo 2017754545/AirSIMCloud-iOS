@@ -79,10 +79,15 @@ struct PhoneLocationLabel: View {
     let number: String
     var font: Font = .caption
     @Environment(\.palette) private var p
+    @Environment(\.phoneLookup) private var lookup
     var body: some View {
-        if let label = PhoneLocationDirectory.label(number) {
-            Text(label).font(font).foregroundStyle(p.subtle)
-                .accessibilityIdentifier("phone.location")
+        Group {
+            if let label = PhoneLocationDirectory.label(number) ?? lookup?.label(number) {
+                Text(label).font(font).foregroundStyle(p.subtle)
+                    .accessibilityIdentifier("phone.location")
+            }
+        }.task(id: number + (lookup?.identity ?? "") + String(lookup?.enabled ?? false)) {
+            await lookup?.load(number)
         }
     }
 }

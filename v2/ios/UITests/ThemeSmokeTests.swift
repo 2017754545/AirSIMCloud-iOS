@@ -550,6 +550,17 @@ final class ThemeSmokeTests: XCTestCase {
             app.terminate()
         }
     }
+    @MainActor func testPhoneAttributionSettingsExplainPrefixPrivacy() {
+        let app = XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account";app.launch()
+        let entry = app.buttons["account.phoneLookup"]
+        for _ in 0..<6 { if entry.isHittable { break };app.swipeUp() }
+        XCTAssertTrue(entry.isHittable);entry.tap()
+        XCTAssertTrue(app.navigationBars["号码归属地"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.switches["phone.lookup.enabled"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","前 7 位")).firstMatch.exists)
+        let shot = XCTAttachment(screenshot:app.screenshot());shot.name="phone-attribution-settings";shot.lifetime = .keepAlways;add(shot)
+        app.terminate()
+    }
     @MainActor func testStoreScreenshotsUseOnlySyntheticData() {
         for page in ["home","messages","dial","devices"] {
             let app = XCUIApplication()

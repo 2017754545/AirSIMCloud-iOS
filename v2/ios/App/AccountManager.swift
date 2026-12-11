@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+struct AccountDeletionAcknowledgement: Decodable, Sendable {
+    let deleted: Bool
+    let accountId: String
+    let principalId: String
+}
 @Observable @MainActor final class AccountManager {
     var profile: AccountProfile?
     var members: [AccountMember] = []
@@ -135,10 +140,9 @@ import Observation
             errorMessage = "请先结束通话并等待录音保存完成"; return false
         }
         busy=true;defer{busy=false}
-        struct Deleted: Decodable,Sendable { let deleted:Bool;let account_id:String;let principal_id:String }
         do {
-            let result=try await store.api.post(Deleted.self,path:"account/delete",body:["password":password,"confirmation":"DELETE_MY_ACCOUNT"],auth:auth)
-            guard sameSession(store,auth),result.deleted,result.account_id==auth.session.accountId,result.principal_id==auth.session.principalId else { throw CloudError.invalidResponse }
+            let result=try await store.api.post(AccountDeletionAcknowledgement.self,path:"account/delete",body:["password":password,"confirmation":"DELETE_MY_ACCOUNT"],auth:auth)
+            guard sameSession(store,auth),result.deleted,result.accountId==auth.session.accountId,result.principalId==auth.session.principalId else { throw CloudError.invalidResponse }
             var localCleanupFailed=false
             do { try store.audio.recorder.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
             do { try await store.voicemail.eraseForDeletedAccount(auth) } catch { localCleanupFailed=true }

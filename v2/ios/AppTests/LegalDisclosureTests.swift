@@ -19,6 +19,13 @@ import CryptoKit
         let reasons = try XCTUnwrap(value["NSPrivacyAccessedAPITypes"] as? [[String:Any]])
         XCTAssertEqual(Set(reasons.compactMap { $0["NSPrivacyAccessedAPIType"] as? String }),Set(["NSPrivacyAccessedAPICategoryUserDefaults","NSPrivacyAccessedAPICategoryFileTimestamp","NSPrivacyAccessedAPICategorySystemBootTime"]))
     }
+    func testAccountDeletionReplyDecodesItsConfirmedOwnerThroughTheActualAPIKeyStrategy() throws {
+        let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let bytes = Data(#"{"deleted":true,"account_id":"tenant-a","principal_id":"member-a"}"#.utf8)
+        let ack = try decoder.decode(AccountDeletionAcknowledgement.self,from:bytes)
+        XCTAssertTrue(ack.deleted);XCTAssertEqual(ack.accountId,"tenant-a");XCTAssertEqual(ack.principalId,"member-a")
+        XCTAssertThrowsError(try decoder.decode(AccountDeletionAcknowledgement.self,from:Data(#"{"deleted":true}"#.utf8)))
+    }
     private func folder(_ root:URL,_ owner:SessionOwner) throws -> URL {
         let bytes = try JSONEncoder().encode([owner.accountId,owner.principalId,owner.deviceId])
         return root.appendingPathComponent(SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined(),isDirectory:true)

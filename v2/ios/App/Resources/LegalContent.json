@@ -39,6 +39,14 @@
             ]
           },
           {
+            "title": "号段查询与服务器缓存",
+            "paragraphs": [
+              "号码归属地优先使用服务器已经保存的号段结果。首次遇到未缓存的中国大陆手机号码时，iPhone 只提交前 7 位号段；服务器当前向聚合数据查询该号段，不发送完整号码、联系人、短信、租户/成员标识、设备标识或客户端 IP。查询服务可见服务器 IP、号段和查询时间。",
+              "成功结果只保存号段、省市、运营商、来源标识及缓存时间，不记录查询人或完整号码，作为公共号段资料长期复用；缓存命中不再请求外部 API。公共号段缓存不属于任何个人账号，注销账号不会删除这些不含账号信息的公共资料。账号数据、短信、通话和端点密钥仍分别执行原租户与设备权限校验。",
+              "可在「我的 → 号码归属地」关闭显示和新查询。归属地与运营商是号段参考资料，不代表实时位置或携号转网后的运营商；缓存不自动到期。查询暂不可用或服务额度用尽时，仅不显示尚未缓存的结果，不影响电话、短信或联系人姓名。"
+            ]
+          },
+          {
             "title": "音频、录音与听写",
             "paragraphs": [
               "麦克风用于你发起或接听的语音通话。实时媒体经服务转发；服务的业务存储不以通话录音形式保存实时媒体帧。",
@@ -58,7 +66,7 @@
             "title": "第三方服务与处理地点",
             "paragraphs": [
               "配套服务当前运行于华为云中国上海区域；境外使用会使账号、元数据和端点密文跨境传输。Apple 推送、邮件投递和下载托管也可能在你所在地区以外处理所需信息。",
-              "Apple 提供系统权限、通知、语音和应用分发；网易邮件服务发送登录验证码，收件邮箱服务商处理邮件投递；GitHub 提供公开安装包及支持网页托管。运营商处理实体 SIM 电话和短信。这些服务商可按其政策处理 IP 地址、时间、投递记录及其收到的数据。",
+              "Apple 提供系统权限、通知、语音和应用分发；网易邮件服务发送登录验证码，收件邮箱服务商处理邮件投递；GitHub 提供公开安装包及支持网页托管。运营商处理实体 SIM 电话和短信。这些服务商可按其政策处理 IP 地址、时间、投递记录及其收到的数据。 聚合数据提供号段归属地查询，并按其服务政策处理收到的七位号段及服务器请求信息。",
               "应用未集成广告 SDK、跨应用广告跟踪或第三方行为分析 SDK，不出售个人数据。本支持网站不使用广告、分析脚本、追踪像素或登录表单；托管服务仍会处理访问网页所需的网络信息。你主动提交的邮件或平台反馈及其附件将被相应平台和运营者接收。"
             ]
           },
@@ -308,6 +316,12 @@
             "paragraphs": [
               "MIT License (https://opensource.org/licenses/MIT)\n\nCopyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction,\nincluding without limitation the rights to use, copy, modify, merge, publish, distribute,\nsub license, and/or sell copies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions: The above copyright notice and this\npermission notice shall be included in all copies or substantial portions of the Software.\n\n**THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT\nNOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,\nDAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT\nOF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**\n"
             ]
+          },
+          {
+            "title": "号段接口",
+            "paragraphs": [
+              "号码归属地通过经配置的聚合数据接口查询，不内置来源许可未确认的原始号码数据库。接口及返回资料适用服务方条款；使用接口不转让 API Key、商标或第三方商业再分发许可。"
+            ]
           }
         ]
       }
@@ -347,6 +361,14 @@
             ]
           },
           {
+            "title": "Prefix lookup and server cache",
+            "paragraphs": [
+              "Phone attribution first uses prefix facts already saved by the server. For an uncached mainland-China mobile prefix, iPhone submits only the first seven digits. The server currently queries Juhe Data with that prefix, without forwarding the full number, contacts, messages, tenant/member identifiers, device identifiers or the client IP. The provider can see the server IP, prefix and request time.",
+              "Successful results persist only the prefix, province/city, carrier, source identifier and cache time. They contain no querying-person identity or complete number and are reused as public prefix facts without another external API call. Public facts are not owned by an individual account and remain after account closure. Account data, messages, calls and endpoint keys retain their tenant/device authorization boundaries.",
+              "Disable attribution display and new lookups in My → Phone attribution. These are allocation-prefix facts rather than real-time location or a guarantee of the current carrier after number portability. Cached facts do not expire automatically. Provider failures or exhausted allowances only suppress uncached attribution; calls, SMS and contact names continue normally."
+            ]
+          },
+          {
             "title": "Audio, recordings and transcription",
             "paragraphs": [
               "Microphone access supports calls you place or answer. Live media is relayed; the service business storage does not record live media frames as call recordings.",
@@ -367,7 +389,8 @@
             "paragraphs": [
               "The accompanying service currently operates in Huawei Cloud Shanghai, China. Use from other regions transfers account data, metadata and endpoint ciphertext across borders. Apple push, email delivery and download hosting may also process necessary information outside your region.",
               "Apple provides system permissions, notifications, speech and app distribution; NetEase email sends login codes and the recipient email provider handles delivery; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.",
-              "The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator."
+              "The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator.",
+              "Juhe Data provides prefix-attribution queries and processes the seven-digit prefix and server request information under its own service policy."
             ]
           },
           {
@@ -615,6 +638,12 @@
             "title": "org.bouncycastle:bcprov-jdk18on:1.87 · META-INF/LICENSE.md",
             "paragraphs": [
               "MIT License (https://opensource.org/licenses/MIT)\n\nCopyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction,\nincluding without limitation the rights to use, copy, modify, merge, publish, distribute,\nsub license, and/or sell copies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions: The above copyright notice and this\npermission notice shall be included in all copies or substantial portions of the Software.\n\n**THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT\nNOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,\nDAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT\nOF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**\n"
+            ]
+          },
+          {
+            "title": "Prefix API",
+            "paragraphs": [
+              "Phone attribution uses the configured Juhe Data API. The original prefix database with unverified distribution rights is not bundled. Provider terms apply to the service and its results; API access does not transfer the API key, trademarks or third-party commercial redistribution rights."
             ]
           }
         ]

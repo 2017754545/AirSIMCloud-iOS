@@ -44,6 +44,10 @@ struct AccountView: View {
                 }
             }
             Section("通话与应用") {
+                NavigationLink { PhoneLookupSettingsView(lookup:store.phoneLocations) } label: {
+                    NativeSettingsLabel(title:"号码归属地",symbol:"number",color:.gray)
+                }.accessibilityIdentifier("account.phoneLookup")
+
                 NavigationLink { NotificationSettingsView() } label: {
                     NativeSettingsLabel(title: "通知与系统权限", symbol: "hand.raised", color: .red)
                 }.accessibilityIdentifier("account.permissions")
@@ -342,11 +346,10 @@ struct AboutView: View {
             Section {
                 NativeValueRow(title: "Voxora", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"))")
                 NativeValueRow(title: "用途", value: "私人云电话与短信")
-                if let directory = PhoneLocationDirectory.shared { NativeValueRow(title: "离线号段库", value: "\(directory.count) 条") }
                 NavigationLink("软件更新") { SoftwareUpdateView(store: store) }
                     .accessibilityIdentifier("account.updates")
             }
-            Section {} footer: { Text("归属地与运营商按号段库匹配，不代表实时位置；携号转网后运营商可能不同") }
+            Section {} footer: { Text("归属地与运营商是号段参考资料，不代表实时位置；携号转网后运营商可能不同") }
             Section("隐私、权限与许可") { LegalLinks() }
             Section {} footer: { Text("UI 工艺参考 unslop · Damir Sokolovsky (@heydamir)，CC BY 4.0").font(.caption) }
         }.navigationBarTitleDisplayMode(.inline)

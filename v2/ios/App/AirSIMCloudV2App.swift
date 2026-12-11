@@ -26,6 +26,7 @@ import UIKit
                 CloudRootView(store: store)
                 #endif
             }
+                .environment(\.phoneLookup, store.phoneLocations)
                 .cloudAppearance(theme)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .onContinueUserActivity("INStartCallIntent") { activity in

@@ -122,6 +122,7 @@ struct SystemCallRequest: Sendable {
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     var loadingContacts = false
     var contactMessage: String?
+    let phoneLocations: PhoneLocationLookup
     let api: CloudAPI
     let audio: CloudAudioController
     let callKit = CloudRuntime.shared.callKit
@@ -139,6 +140,7 @@ struct SystemCallRequest: Sendable {
         linePreferences = LinePreferences(defaults: lineDefaults ?? (loadSession ? .standard : nil))
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
+        phoneLocations = PhoneLocationLookup(api:client,coordinator:sessionCoordinator,defaults:lineDefaults ?? (loadSession ? .standard : nil))
         voicemail = CloudVoicemail(api: client)
         let audio = CloudAudioController(api: api)
         self.audio = audio
@@ -152,6 +154,7 @@ struct SystemCallRequest: Sendable {
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                 UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
             }
+            self.phoneLocations.bind(self.previewMode ? nil : next)
             self.audio.recorder.bind(owner: next?.owner)
             if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
@@ -170,6 +173,7 @@ struct SystemCallRequest: Sendable {
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
         catch { errorMessage = error.userFacingDescription }
+        phoneLocations.bind(credentials)
         audio.recorder.bind(owner: credentials?.owner)
         restoreLinePreferences()
         callKit.onControl = { [weak self] call, kind, digit in
