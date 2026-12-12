@@ -1,5 +1,5 @@
 {
-  "source_revision": "aef48fe8ff9c2cc428497c6bcedaa600ba98fb3c",
+  "source_revision": "a9f212468c793e6a4ada6aeccd58a9fe5529033b",
   "build": "200165",
   "version": "2.0.8",
   "main_bundle_id": "com.voxora.ios",
@@ -144,7 +144,7 @@
     "v2/ios/Tests/AirSIMMediaTests/MediaCipherTests.swift": "a196e130bdfe32bc9ab24aa97a8ce4c0767d0cd51dce5775bc0944ee2c6dbce6",
     "v2/ios/UITests/HistoryDeletionUITests.swift": "345af62b48d13ee44040d39f29ab03a7f330be566be10c91437c8915ac4490f3",
     "v2/ios/UITests/LaunchPermissionsTests.swift": "e2897a9e00df1f68f6e0d6782db7d3b6f0482b209276c6df2bf13ad9134fec7d",
-    "v2/ios/UITests/ThemeSmokeTests.swift": "3e91e7ec6ca7674af310d75a1577e8a27183df4d83efe67c1c83cf394d910c6a",
+    "v2/ios/UITests/ThemeSmokeTests.swift": "f9845d37485f6772a92ad11472645fe16e2450145322fdf78206d91f6fba4e65",
     "v2/ios/Widgets/PrivacyInfo.xcprivacy": "d9b381f55565094453fc62604ee93d90922f339417d063ae5ca3b6dd54a57342",
     "v2/ios/Widgets/VOXORAWidgets.swift": "af6a3489cf6d42c768fc98d84cda36b9c5edba2c481e1991b636ecb2d77a0fbb",
     "v2/ios/project-testflight.yml": "74732fdaf234ec0be58d905c3e736c5c965c9f05bb32c1486be49dcd64b83e9f",

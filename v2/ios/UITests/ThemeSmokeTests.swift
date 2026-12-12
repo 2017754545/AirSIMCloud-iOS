@@ -707,7 +707,8 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertLessThanOrEqual(passkey.frame.width, 56)
         XCTAssertLessThanOrEqual(apple.frame.width, 56)
         XCTAssertEqual(passkey.frame.height, apple.frame.height, accuracy: 2)
-        XCTAssertGreaterThanOrEqual(apple.frame.height, 44)
+        // Accessibility frame conversion can return 43.99997 for a 44-point view.
+        XCTAssertGreaterThanOrEqual(apple.frame.height, 44 - 0.001)
         XCTAssertLessThanOrEqual(apple.frame.height, 56)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "空闲")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "锁屏")).firstMatch.exists)
