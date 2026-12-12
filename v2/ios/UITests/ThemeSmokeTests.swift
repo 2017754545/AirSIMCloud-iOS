@@ -712,7 +712,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.terminate()
     }
     @MainActor func testLoginFieldsKeepEqualHeightsAndKeyboardDismisses() {
-        let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
+        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"; app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
         let member = app.textFields["login.member"], password = app.secureTextFields["login.password"], totp = app.textFields["login.totp"]
         XCTAssertTrue(member.waitForExistence(timeout: 10))
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
@@ -736,7 +736,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.terminate()
     }
     @MainActor func testLegalStatementsAreAvailableBeforeLogin() {
-        let app = XCUIApplication();app.launch()
+        let app = XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login";app.launch()
         XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout:10))
         let entry = app.buttons["legal.privacy"]
         for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
@@ -749,6 +749,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testLoginAcrossAppearanceModes() throws {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
             XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout: 10))
