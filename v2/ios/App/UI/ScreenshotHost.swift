@@ -72,7 +72,8 @@ struct ScreenshotHost: View {
     }
     var body: some View {
         Group {
-            if page == "notification-routing" {
+            if page == "login" { NavigationStack { LoginView(store: store) } }
+            else if page == "notification-routing" {
                 CloudRootView(store: store).safeAreaInset(edge: .top) {
                     HStack {
                         ForEach(["sms", "call", "voicemail"], id: \.self) { kind in

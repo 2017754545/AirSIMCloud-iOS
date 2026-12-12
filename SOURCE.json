@@ -1,5 +1,5 @@
 {
-  "source_revision": "a9d89dca3dda8362b93eb6460da63b755ee61232",
+  "source_revision": "9f3524a0b99394ea81c8fde750ce6e33ab1e1cce",
   "build": "200164",
   "version": "2.0.7",
   "main_bundle_id": "com.voxora.ios",
@@ -73,7 +73,7 @@
     "v2/ios/App/UI/NativeContactManagement.swift": "cffc230668046d0e393c13ec70d052ba5ec69cba36403ee8a16e2866f87e4d4b",
     "v2/ios/App/UI/PhoneViews.swift": "16a054c963abacb76e350582bb8b2403606ecc0e9e8ae1ea0f11980f68d6800d",
     "v2/ios/App/UI/SMSContentText.swift": "da9e5da2f845195d30aaf04e8ab4a5470aff569c5a061efdde4a3443536a3aad",
-    "v2/ios/App/UI/ScreenshotHost.swift": "8b50231f3941010e5caee46574aea098f0948775b70495d74801fbcdfac947f0",
+    "v2/ios/App/UI/ScreenshotHost.swift": "e7087410089ef68f85d8bca39c57aeaeebc5f934456070752d4e2b363e2785e0",
     "v2/ios/App/UI/SoftwareUpdateView.swift": "60bd22b173a9afbd1a7c45e5999098c1429b5144e87cb73fdc8b4b604b7edbaf",
     "v2/ios/App/UI/VOXORABrand.swift": "8829ed1411b96d9c0f83bbf5d98db53b3b73ac6b1c064d6c473c9a2394e3a1a5",
     "v2/ios/App/UI/VoicemailViews.swift": "f09c0b01ef689804fb2ed9cf5fbfcd264e88439fc6a0de50451ccb5f3445d3de",
