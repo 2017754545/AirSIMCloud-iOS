@@ -1,5 +1,5 @@
 {
-  "source_revision": "b42daded80a5589fb66e1e9d381efecc83e7f24f",
+  "source_revision": "618ece6ae723187b0edf26592ec9f9ddb514f6a9",
   "build": "200165",
   "version": "2.0.8",
   "main_bundle_id": "com.voxora.ios",
@@ -69,7 +69,7 @@
     "v2/ios/App/UI/E2EKeysView.swift": "9eb5d7915f33fa991ace832c1f8746a1c23155c50ea36d665865a3d714a46442",
     "v2/ios/App/UI/HistoryDeleteActions.swift": "64990c4650c2013b676b788c74f4807ace3c79d37699322aa320676954fb9e26",
     "v2/ios/App/UI/LegalViews.swift": "6a947205d5f3b01c1a23e5cbc0b969c96f62b42031edd836236fc204fda7d06f",
-    "v2/ios/App/UI/LoginView.swift": "c88e9f889135f0ce84a702e62ba9d23ece51488ee1fa2a58359d150e84d73696",
+    "v2/ios/App/UI/LoginView.swift": "a3e2816cc15c30e34ed3b85094a3b69b1ea64d91d3e46cf25baa3edc5488c04a",
     "v2/ios/App/UI/MessageViews.swift": "ea6b1ceb1ea6cbf7ce05473551df451e3c4758fe8421c3174eb83c8f7cc0f31b",
     "v2/ios/App/UI/NativeContactManagement.swift": "cffc230668046d0e393c13ec70d052ba5ec69cba36403ee8a16e2866f87e4d4b",
     "v2/ios/App/UI/PhoneViews.swift": "16a054c963abacb76e350582bb8b2403606ecc0e9e8ae1ea0f11980f68d6800d",

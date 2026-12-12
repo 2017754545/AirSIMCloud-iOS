@@ -202,7 +202,7 @@ private struct LoginGlassCard: ViewModifier {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *), !reduceTransparency {
             content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
-                .overlay { RoundedRectangle(cornerRadius: 32).strokeBorder(Color.white.opacity(0.45), lineWidth: 1) }
+                .overlay { RoundedRectangle(cornerRadius: 32).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5) }
         } else { content.background(p.card, in: RoundedRectangle(cornerRadius: 32)) }
         #else
         content.background(p.card, in: RoundedRectangle(cornerRadius: 32))
