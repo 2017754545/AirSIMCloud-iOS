@@ -1,6 +1,6 @@
 # Permissions
 
-2026-12-11 · Hank ZHONG
+2026-12-12 · Hank ZHONG
 
 ## iPhone: microphone and notifications
 

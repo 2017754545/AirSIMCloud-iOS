@@ -1,6 +1,6 @@
 # 权限说明
 
-2026-12-11 · Hank ZHONG
+2026-12-12 · Hank ZHONG
 
 ## iPhone · 麦克风与通知
 

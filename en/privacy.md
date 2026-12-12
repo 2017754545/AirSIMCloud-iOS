@@ -1,18 +1,20 @@
 # Privacy statement
 
-2026-12-11 · Hank ZHONG
+2026-12-12 · Hank ZHONG
 
 ## Scope and contact
 
-Effective and updated: 2026-12-11. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.
+Effective and updated: 2026-12-12. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.
 
 This statement covers the Voxora iPhone app, Android and Linux gateways, and the accompanying service operated by the provider. Separate deployments, legacy products and external platforms have their own operators and policies.
 
 ## Accounts and devices
 
-We process usernames, bound email addresses, password verifiers, sessions and revocation records for authentication, verification codes, member permissions and security actions. Passwords are verified using salted one-way hashes; clients do not retain login passwords or email codes long term.
+We process usernames, salted one-way password verifiers, sessions and revocation records for sign-in, member permissions and security actions. This release signs in with a username and password without an email code. Clients do not retain login passwords long term.
 
-Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Email and join challenges last five minutes; renewing a join code invalidates the previous code.
+Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Join challenges last five minutes; renewing a join code invalidates the previous code.
+
+Optional passkeys keep private keys in your system credential manager; Voxora stores verification public keys and opaque identifiers, not Face ID, fingerprints or device passcodes. Optional Sign in with Apple authenticates through Apple. The server verifies the signature, application audience, random challenge and expiry, storing a keyed hash of the Apple subject without requesting Apple email or name. Initial binding requires your current account identity; matching email never merges accounts or tenants. Your credential manager may synchronize passkeys across personal devices under your settings. Native sign-in challenges expire after three minutes and are single-use.
 
 ## Communication and encryption boundaries
 
@@ -36,6 +38,8 @@ Successful results persist only the prefix, province/city, carrier, source ident
 
 Disable attribution display and new lookups in My → Phone attribution. These are allocation-prefix facts rather than real-time location or a guarantee of the current carrier after number portability. Cached facts do not expire automatically. Provider failures or exhausted allowances only suppress uncached attribution; calls, SMS and contact names continue normally.
 
+The public cache also contains operator-curated seven-digit mobile prefix, province/city and carrier facts collected from public platforms. The source CSV is not distributed in clients or public repositories, and other columns are not imported.
+
 ## Audio, recordings and transcription
 
 Microphone access supports calls you place or answer. Live media is relayed; the service business storage does not record live media frames as call recordings.
@@ -56,7 +60,7 @@ When you choose to share or export recordings, contacts or diagnostics, recipien
 
 The accompanying service currently operates in Huawei Cloud Shanghai, China. Use from other regions transfers account data, metadata and endpoint ciphertext across borders. Apple push, email delivery and download hosting may also process necessary information outside your region.
 
-Apple provides system permissions, notifications, speech and app distribution; NetEase email sends login codes and the recipient email provider handles delivery; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.
+Apple provides system permissions, notifications, speech and app distribution; this release sends no sign-in verification email; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.
 
 The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator.
 
