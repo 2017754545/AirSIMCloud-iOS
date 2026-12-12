@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "operator": "Hank ZHONG",
   "contact": "zhong.hx@outlook.com",
   "localizations": {
@@ -12,15 +12,16 @@
           {
             "title": "范围与联系",
             "paragraphs": [
-              "生效及更新日期：2026-12-11。运营者：Hank ZHONG。隐私、数据访问及删除请求：zhong.hx@outlook.com。",
+              "生效及更新日期：2026-12-12。运营者：Hank ZHONG。隐私、数据访问及删除请求：zhong.hx@outlook.com。",
               "本声明适用于 Voxora iPhone 应用、Voxora 安卓网关、Voxora Linux 网关及运营者提供的配套服务。其他独立部署、旧版产品及外部平台由其运营者另行说明。"
             ]
           },
           {
             "title": "账号与设备数据",
             "paragraphs": [
-              "处理用户名、绑定邮箱、密码校验值、会话及撤销记录，用于登录、验证码、成员权限和安全操作。密码在服务端进行单向加盐校验；客户端不长期保存登录密码或邮箱验证码。",
-              "处理租户、成员、逻辑设备、网关及 SIM 线路标识、设备名称、系统与应用版本、在线状态、运营商、线路号码和运行诊断，用于配对、线路选择、状态显示和故障处理。验证码和加入码均为五分钟有效；网关加入码重新签发后旧码失效。"
+              "处理用户名、密码单向加盐校验值、会话和撤销记录，用于登录、成员权限及安全操作。本次提供的版本使用用户名与密码登录，不要求邮箱验证码；客户端不长期保存登录密码。",
+              "处理租户、成员、逻辑设备、网关及 SIM 线路标识、设备名称、系统与应用版本、在线状态、运营商、线路号码和运行诊断，用于配对、线路选择、状态显示和故障处理。加入码为五分钟有效；网关加入码重新签发后旧码失效。",
+              "可选通行密钥由系统密码管理器保存私钥，Voxora 只保存验证公钥及不透明标识，不读取 Face ID、指纹或设备解锁密码。可选 Apple 登录由 Apple 验证身份，服务端验证签名、应用标识、随机挑战与有效期，保存 Apple 主体标识的密钥哈希，不申请 Apple 邮箱或姓名。首次绑定需验证当前账号，不根据相同邮箱自动合并账号或租户；系统可能按你的密码同步设置在个人设备间同步通行密钥。快捷登录挑战三分钟有效且只能使用一次。"
             ]
           },
           {
@@ -43,7 +44,8 @@
             "paragraphs": [
               "号码归属地优先使用服务器已经保存的号段结果。首次遇到未缓存的中国大陆手机号码时，iPhone 只提交前 7 位号段；服务器当前向聚合数据查询该号段，不发送完整号码、联系人、短信、租户/成员标识、设备标识或客户端 IP。查询服务可见服务器 IP、号段和查询时间。",
               "成功结果只保存号段、省市、运营商、来源标识及缓存时间，不记录查询人或完整号码，作为公共号段资料长期复用；缓存命中不再请求外部 API。公共号段缓存不属于任何个人账号，注销账号不会删除这些不含账号信息的公共资料。账号数据、短信、通话和端点密钥仍分别执行原租户与设备权限校验。",
-              "可在「我的 → 号码归属地」关闭显示和新查询。归属地与运营商是号段参考资料，不代表实时位置或携号转网后的运营商；缓存不自动到期。查询暂不可用或服务额度用尽时，仅不显示尚未缓存的结果，不影响电话、短信或联系人姓名。"
+              "可在「我的 → 号码归属地」关闭显示和新查询。归属地与运营商是号段参考资料，不代表实时位置或携号转网后的运营商；缓存不自动到期。查询暂不可用或服务额度用尽时，仅不显示尚未缓存的结果，不影响电话、短信或联系人姓名。",
+              "服务器的公共缓存还包含运营者从公开平台整理的七位手机号段、省市和运营商资料；原始 CSV 不分发到客户端或公开仓库，其他字段不导入。"
             ]
           },
           {
@@ -66,7 +68,7 @@
             "title": "第三方服务与处理地点",
             "paragraphs": [
               "配套服务当前运行于华为云中国上海区域；境外使用会使账号、元数据和端点密文跨境传输。Apple 推送、邮件投递和下载托管也可能在你所在地区以外处理所需信息。",
-              "Apple 提供系统权限、通知、语音和应用分发；网易邮件服务发送登录验证码，收件邮箱服务商处理邮件投递；GitHub 提供公开安装包及支持网页托管。运营商处理实体 SIM 电话和短信。这些服务商可按其政策处理 IP 地址、时间、投递记录及其收到的数据。 聚合数据提供号段归属地查询，并按其服务政策处理收到的七位号段及服务器请求信息。",
+              "Apple 提供系统权限、通知、语音和应用分发；本次版本不发送登录验证码邮件；GitHub 提供公开安装包及支持网页托管。运营商处理实体 SIM 电话和短信。这些服务商可按其政策处理 IP 地址、时间、投递记录及其收到的数据。 聚合数据提供号段归属地查询，并按其服务政策处理收到的七位号段及服务器请求信息。",
               "应用未集成广告 SDK、跨应用广告跟踪或第三方行为分析 SDK，不出售个人数据。本支持网站不使用广告、分析脚本、追踪像素或登录表单；托管服务仍会处理访问网页所需的网络信息。你主动提交的邮件或平台反馈及其附件将被相应平台和运营者接收。"
             ]
           },
@@ -76,7 +78,7 @@
               "iPhone 可在「我的 → 账号与安全 → 注销本人账号」核验当前密码并确认永久注销，服务端还要求最近五分钟内完成登录验证。本人登录资料、邮箱绑定及服务端会话会删除；共享租户的最后一位管理员需先交接管理权，其他成员的记录不会被本人注销删除。仅你一名成员时，独立租户业务数据与网关密钥会清除，保留不可复用的租户标记和非内容安全审计。本机当前账号录音、留言及端点密钥同时尝试清理；清理失败会提示。",
               "本机缓存、录音、听写和留言按各自保存位置保留，直至用户删除或由系统清理。iPhone 切换账号后会隔离旧账号本机记录，但退出登录不等于销毁所有本机录音文件；Android 退出会清理应用的网关凭据和所属队列，不删除系统短信或运营商记录。",
               "在应用内删除通话或短信会将相应历史标记为删除、从应用列表和通知读取路径隐藏；这是逻辑删除，不表示数据库、审计和备份副本即时物理擦除。未完成通话不能直接当作历史删除。",
-              "投递事件默认七天后不再可领取，验证码和加入码五分钟后不能使用，已消费挑战不能重用；失效不等于所有记录即时物理清除。安全审计、诊断、终态命令和运维备份尚无统一已验证的自动删除期限，不承诺固定天数内清除全部副本。",
+              "投递事件默认七天后不再可领取，加入码五分钟后不能使用，已消费挑战不能重用；失效不等于所有记录即时物理清除。安全审计、诊断、终态命令和运维备份尚无统一已验证的自动删除期限，不承诺固定天数内清除全部副本。",
               "可联系上述邮箱请求访问、更正、导出、注销账号或删除服务端数据。请提供用户名或相关记录，不要发送密码、验证码或私钥。我们核验身份及租户权限后说明处理范围、备份限制和适用法律要求；删除申请不会授予其他租户的数据访问。"
             ]
           },
@@ -334,15 +336,16 @@
           {
             "title": "Scope and contact",
             "paragraphs": [
-              "Effective and updated: 2026-12-11. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.",
+              "Effective and updated: 2026-12-12. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.",
               "This statement covers the Voxora iPhone app, Android and Linux gateways, and the accompanying service operated by the provider. Separate deployments, legacy products and external platforms have their own operators and policies."
             ]
           },
           {
             "title": "Accounts and devices",
             "paragraphs": [
-              "We process usernames, bound email addresses, password verifiers, sessions and revocation records for authentication, verification codes, member permissions and security actions. Passwords are verified using salted one-way hashes; clients do not retain login passwords or email codes long term.",
-              "Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Email and join challenges last five minutes; renewing a join code invalidates the previous code."
+              "We process usernames, salted one-way password verifiers, sessions and revocation records for sign-in, member permissions and security actions. This release signs in with a username and password without an email code. Clients do not retain login passwords long term.",
+              "Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Join challenges last five minutes; renewing a join code invalidates the previous code.",
+              "Optional passkeys keep private keys in your system credential manager; Voxora stores verification public keys and opaque identifiers, not Face ID, fingerprints or device passcodes. Optional Sign in with Apple authenticates through Apple. The server verifies the signature, application audience, random challenge and expiry, storing a keyed hash of the Apple subject without requesting Apple email or name. Initial binding requires your current account identity; matching email never merges accounts or tenants. Your credential manager may synchronize passkeys across personal devices under your settings. Native sign-in challenges expire after three minutes and are single-use."
             ]
           },
           {
@@ -365,7 +368,8 @@
             "paragraphs": [
               "Phone attribution first uses prefix facts already saved by the server. For an uncached mainland-China mobile prefix, iPhone submits only the first seven digits. The server currently queries Juhe Data with that prefix, without forwarding the full number, contacts, messages, tenant/member identifiers, device identifiers or the client IP. The provider can see the server IP, prefix and request time.",
               "Successful results persist only the prefix, province/city, carrier, source identifier and cache time. They contain no querying-person identity or complete number and are reused as public prefix facts without another external API call. Public facts are not owned by an individual account and remain after account closure. Account data, messages, calls and endpoint keys retain their tenant/device authorization boundaries.",
-              "Disable attribution display and new lookups in My → Phone attribution. These are allocation-prefix facts rather than real-time location or a guarantee of the current carrier after number portability. Cached facts do not expire automatically. Provider failures or exhausted allowances only suppress uncached attribution; calls, SMS and contact names continue normally."
+              "Disable attribution display and new lookups in My → Phone attribution. These are allocation-prefix facts rather than real-time location or a guarantee of the current carrier after number portability. Cached facts do not expire automatically. Provider failures or exhausted allowances only suppress uncached attribution; calls, SMS and contact names continue normally.",
+              "The public cache also contains operator-curated seven-digit mobile prefix, province/city and carrier facts collected from public platforms. The source CSV is not distributed in clients or public repositories, and other columns are not imported."
             ]
           },
           {
@@ -388,7 +392,7 @@
             "title": "Providers and processing locations",
             "paragraphs": [
               "The accompanying service currently operates in Huawei Cloud Shanghai, China. Use from other regions transfers account data, metadata and endpoint ciphertext across borders. Apple push, email delivery and download hosting may also process necessary information outside your region.",
-              "Apple provides system permissions, notifications, speech and app distribution; NetEase email sends login codes and the recipient email provider handles delivery; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.",
+              "Apple provides system permissions, notifications, speech and app distribution; this release sends no sign-in verification email; GitHub hosts public downloads and support pages. Cellular carriers handle SIM calls and SMS. Providers may process IP addresses, timestamps, delivery records and data they receive under their own policies.",
               "The apps contain no advertising or cross-app advertising-tracking or third-party behavioral analytics SDKs. We do not sell personal data. This support site uses no ads, analytics scripts, tracking pixels or sign-in forms, although hosting necessarily processes web requests. Feedback emails or platform reports and attachments you submit reach the selected platform and operator.",
               "Juhe Data provides prefix-attribution queries and processes the seven-digit prefix and server request information under its own service policy."
             ]

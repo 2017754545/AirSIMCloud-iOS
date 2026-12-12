@@ -24,6 +24,8 @@ struct AccountSecurityView: View {
                 NavigationLink { ChangeUsernameView(store: store) } label: { CloudRow(title: "修改用户名", symbol: "person.crop.circle", disclosure: false) }
                 NavigationLink { ChangePasswordView(store: store) } label: { CloudRow(title: "修改密码", symbol: "lock", disclosure: false) }
 
+                NavigationLink("通行密钥与 Apple 登录") { NativeLoginSettingsView(store: store) }
+
                 NativeValueRow(title: "角色", value: model.profile?.role.label ?? "尚未确认")
 
                 NavigationLink { SessionDetailView(store: store) } label: { CloudRow(title: "此设备会话", symbol: "iphone", disclosure: false) }
@@ -94,7 +96,7 @@ struct MembersView: View {
                 }
             }.buttonStyle(.borderless).disabled(model.busy || !AccountFormValidation.username(principal.trimmingCharacters(in: .whitespacesAndNewlines)) || !AccountFormValidation.name(name.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .accessibilityIdentifier("members.create")
-            Text(model.profile?.loginVerification == .email ? "初始密码只显示一次，登录验证码发送至成员绑定邮箱。修改权限后需要重新登录。" : "新账号的初始密码和验证器资料只显示一次。修改权限后需要重新登录。")
+            Text(model.profile?.loginVerification == .email ? "初始密码只显示一次，登录验证码发送至成员绑定邮箱。修改权限后需要重新登录。" : "新账号的初始登录资料只显示一次。修改权限后需要重新登录。")
                 .font(.footnote).foregroundStyle(p.subtle)
             } else { Text("正在核对管理权限").foregroundStyle(.secondary) }
         }.navigationBarTitleDisplayMode(.inline)
@@ -299,8 +301,10 @@ private struct AccountReauthenticationView: View {
         NativeSettingsPage(title: "验证身份") {
             Text(store.credentials?.session.loginName ?? "验证当前账号").font(.headline)
             SecureField("当前密码", text: $password, prompt: Text("当前密码").foregroundColor(p.subtle)).textContentType(.password).focused($editing)
+            if verification.mode != .password {
             TextField(verification.codePrompt, text: $totp).textContentType(.oneTimeCode).keyboardType(.numberPad).focused($editing)
                 .onChange(of: totp) { _, value in let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)); if digits != value { totp = digits } }
+            }
             if verification.mode == .email {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let wait = max(0, Int(ceil(verification.resendAt.timeIntervalSince(context.date))))
@@ -318,9 +322,9 @@ private struct AccountReauthenticationView: View {
                 Task {
                     let accepted = await store.signIn(account: auth.session.accountId, member: auth.session.principalId, device: auth.session.deviceId, password: password, totp: totp, rememberDevice: auth.refreshExpiresAt != nil, reportError: false, emailChallenge: verification.challenge)
                     password = ""; totp = ""
-                    if accepted { dismiss() } else { error = "验证未完成，请检查密码与当前六位验证码" }
+                    if accepted { dismiss() } else { error = "验证未完成，请检查当前登录信息" }
                 }
-            }.buttonStyle(.borderless).disabled(store.busy || verification.sending || !verification.canSubmit || password.isEmpty || totp.count != 6)
+            }.buttonStyle(.borderless).disabled(store.busy || verification.sending || !verification.canSubmit || password.isEmpty || (verification.mode != .password && totp.count != 6))
         }.navigationBarTitleDisplayMode(.inline).toolbar { Button("取消") { dismiss() } }
             .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { editing = false } } }
             .task { await verification.load(store.api) }

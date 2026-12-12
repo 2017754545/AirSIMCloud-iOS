@@ -1,14 +1,15 @@
 import Foundation
 import Observation
 
-enum LoginVerificationMode: String, Decodable, Sendable { case email, totp }
-struct LoginVerificationPolicy: Decodable, Sendable { let verification: LoginVerificationMode }
+enum LoginVerificationMode: String, Decodable, Sendable { case email, totp, password }
+struct LoginVerificationPolicy: Decodable, Sendable { let verification: LoginVerificationMode; var nativeLogin: NativeLoginPolicy? = nil }
 struct EmailLoginChallenge: Decodable, Sendable {
     let challenge: String
     let expiresAt, resendAfter: Double
 }
 
 @Observable @MainActor final class LoginVerification {
+    private(set) var nativeLogin = NativeLoginPolicy()
     private(set) var mode: LoginVerificationMode?
     private(set) var challenge: String?
     private(set) var expiresAt = Date.distantPast
@@ -17,10 +18,16 @@ struct EmailLoginChallenge: Decodable, Sendable {
     var errorMessage: String?
     private var generation = 0
     var codePrompt: String { mode == .email ? "邮箱验证码" : mode == .totp ? "六位验证器代码" : "验证码" }
-    var canSubmit: Bool { mode == .totp || (mode == .email && challenge != nil && expiresAt > Date()) }
+    var canSubmit: Bool { mode == .password || mode == .totp || (mode == .email && challenge != nil && expiresAt > Date()) }
+    #if DEBUG
+    func usePreview(passwordOnly: Bool) {
+        mode = passwordOnly ? .password : .totp
+        nativeLogin = NativeLoginPolicy(passkey: passwordOnly, apple: passwordOnly)
+    }
+    #endif
     func invalidate() { generation += 1; challenge = nil; expiresAt = .distantPast }
     func load(_ api: CloudAPI) async {
-        do { mode = try await api.get(LoginVerificationPolicy.self, path: "session/policy").verification }
+        do { let policy = try await api.get(LoginVerificationPolicy.self, path: "session/policy"); mode = policy.verification; nativeLogin = policy.nativeLogin ?? NativeLoginPolicy() }
         catch { errorMessage = "暂时无法读取验证方式，请检查连接后重试。" }
     }
     func send(_ api: CloudAPI, account: String? = nil, member: String, device: String? = nil, password: String) async {

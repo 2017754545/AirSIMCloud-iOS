@@ -822,3 +822,27 @@ struct SystemCallRequest: Sendable {
         }
     }
 }
+
+extension CloudStore {
+    func signInNative(member: String, kind: NativeLoginKind, authorization: NativeLoginAuthorization) async {
+        guard !busy, !previewMode else { return }
+        busy = true; defer { busy = false }
+        let previous = credentials
+        do {
+            let request = try LoginRequest.make(account: nil, member: member, device: nil, password: "", totp: "", rememberDevice: true)
+            let challenge = try await api.post(NativeLoginChallenge.self, path: "session/native/options", body: NativeLoginRequest(login: request, kind: kind))
+            let proof = try await authorization.perform(challenge, kind: kind, registration: false)
+            let response = try await api.post(SessionCredentials.self, path: "session/native/verify", body: NativeLoginRequest(login: request, kind: kind, proof: proof))
+            guard credentials?.identity == previous?.identity, challenge.owner.permits(response.session), request.permits(response.session),
+                  !response.accessToken.isEmpty, !response.session.sessionId.isEmpty,
+                  response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
+                  response.refreshToken?.isEmpty == false else { await api.discardSession(response); throw CloudError.invalidResponse }
+            // Use the same owner-scoped session/key coordinator as password login.
+            do { try sessionCoordinator.acceptLogin(response) }
+            catch { await api.discardSession(response); throw error }
+            if let previous { await api.discardSession(previous) }
+            await CloudRuntime.shared.registerTokens(); await synchronizeEvents()
+        } catch NativeLoginFailure.cancelled { }
+        catch { errorMessage = error.userFacingDescription }
+    }
+}

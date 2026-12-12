@@ -685,6 +685,32 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["拨号键盘"].exists)
     }
+    @MainActor func testPasswordLoginOmitsCodeAndOffersBothBoundNativeMethods() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+        app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
+        app.launchArguments = ["-cloud-v2-theme", "light"]
+        app.launch()
+        XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["login.passkey"].exists)
+        XCTAssertTrue(app.buttons["login.apple"].exists)
+        XCTAssertFalse(app.textFields["login.totp"].exists)
+        XCTAssertFalse(app.buttons["login.sendEmailCode"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "password-and-native-login"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+    @MainActor func testAllFiveTabsRemainInOneBarAndDialLayoutIsPreserved() {
+        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        app.launchEnvironment["VOXORA_STORE_PREVIEW"] = "1"; app.launch()
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        for title in ["通话", "联系人", "拨号键盘", "消息", "我的"] { XCTAssertTrue(bar.buttons[title].exists, title) }
+        XCTAssertEqual(bar.buttons.count, 5)
+        bar.buttons["拨号键盘"].tap()
+        XCTAssertTrue(app.buttons["dial.call"].waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "unified-five-tabs-voxora-dial"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
     @MainActor func testLoginFieldsKeepEqualHeightsAndKeyboardDismisses() {
         let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
         let member = app.textFields["login.member"], password = app.secureTextFields["login.password"], totp = app.textFields["login.totp"]

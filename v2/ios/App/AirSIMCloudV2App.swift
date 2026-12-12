@@ -117,17 +117,7 @@ struct CloudTabsView: View {
             Tab("联系人", systemImage: "person.crop.circle.fill", value: 4) { NavigationStack { ContactsView(store: store) } }
             Tab("拨号键盘", systemImage: "circle.grid.3x3.fill", value: 1) { NavigationStack { DialView(store: store) } }
             Tab("消息", systemImage: "message.fill", value: 2) { NavigationStack { MessagesView(store: store) } }
-            #if compiler(>=6.4)
-            if #available(iOS 27.0, *) {
-                Tab(value: 3, role: .prominent) { NavigationStack { AccountView(store: store) } } label: {
-                    Label("我的", systemImage: "person.crop.circle")
-                }
-            } else {
-                Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
-            }
-            #else
             Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
-            #endif
         }.nativeTabBehavior()
 
     }
@@ -165,6 +155,7 @@ struct LoginView: View {
     @State private var totp = ""
     private let rememberDevice = true
     @State private var verification = LoginVerification()
+    @State private var nativeAuthorization = NativeLoginAuthorization()
     private enum Field: Hashable { case member, password, totp }
     @FocusState private var focusedField: Field?
     var body: some View {
@@ -190,6 +181,22 @@ struct LoginView: View {
                     Text("让声音连接世界").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 12)
             }.listRowBackground(Color.clear)
+            if verification.nativeLogin.passkey || verification.nativeLogin.apple {
+                Section("快捷登录") {
+                    if verification.nativeLogin.passkey {
+                        Button("使用通行密钥登录", systemImage: "person.badge.key.fill") {
+                            focusedField = nil
+                            Task { await store.signInNative(member: member, kind: .passkey, authorization: nativeAuthorization) }
+                        }.accessibilityIdentifier("login.passkey")
+                    }
+                    if verification.nativeLogin.apple {
+                        Button { focusedField = nil; Task { await store.signInNative(member: member, kind: .apple, authorization: nativeAuthorization) } } label: {
+                            Label("通过 Apple 登录", systemImage: "apple.logo").frame(maxWidth: .infinity, minHeight: 44)
+                        }.accessibilityIdentifier("login.apple")
+                    }
+                } footer: { Text("填写用户名后，使用已在「账号与安全 → 快捷登录」中绑定的方式。无需验证码。") }
+                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
             Section {
                 TextField("用户名", text: $member).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -198,12 +205,14 @@ struct LoginView: View {
                 SecureField("密码", text: $password).textContentType(.password)
                     .focused($focusedField, equals: .password).submitLabel(.next)
                     .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password").id(Field.password)
+                if verification.mode != .password {
                 TextField(verification.codePrompt, text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
                     .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp").id(Field.totp)
                     .onChange(of: totp) { _, value in
                         let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                         if digits != value { totp = digits }
                     }
+                }
             }
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             if verification.mode == .email {
@@ -239,7 +248,7 @@ struct LoginView: View {
                     }
                 } label: { Text("登录").font(.headline).frame(maxWidth: .infinity, minHeight: 28) }
                     .buttonStyle(.borderedProminent).controlSize(.regular)
-                    .disabled(store.busy || verification.sending || !verification.canSubmit || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
+                    .disabled(store.busy || verification.sending || !verification.canSubmit || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || (verification.mode != .password && totp.count != 6))
                     .accessibilityIdentifier("login.submit")
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -247,7 +256,12 @@ struct LoginView: View {
             Section { NavigationLink("连接与账号帮助") { HelpView() } }
             Section("隐私、权限与许可") { LegalLinks() }
         }.navigationBarTitleDisplayMode(.inline)
-        .task { await verification.load(store.api) }
+        .task {
+            #if DEBUG
+            if store.previewMode { verification.usePreview(passwordOnly: ProcessInfo.processInfo.environment["VOXORA_PASSWORD_LOGIN_PREVIEW"] == "1"); return }
+            #endif
+            await verification.load(store.api)
+        }
         .onChange(of: member) { _, _ in verification.invalidate(); totp = "" }
         .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
         .safeAreaInset(edge: .bottom, spacing: 0) {

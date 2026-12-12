@@ -245,6 +245,10 @@ enum CloudError: LocalizedError {
         switch self {
         case .server(let code, let status):
             switch code {
+            case "recent_login_required": return "请先重新验证当前账号，再设置或移除快捷登录。"
+            case "login_method_unavailable": return "此登录方式暂不可用，请使用账号密码。"
+            case "credential_limit": return "已达到通行密钥数量上限，请先移除旧密钥。"
+
             case "invalid_credentials", "unauthorized", "invalid_refresh": return "登录信息无效或会话已过期，请重新登录"
             case "device_authorization_limit": return "保持登录的设备授权已达上限，请先在账号安全中撤销不再使用的会话"
             case "gateway_offline": return "该网关已离线，请检查网关连接"
@@ -255,12 +259,12 @@ enum CloudError: LocalizedError {
             case "invalid_gateway_join": return "请输入网关显示的六位数字加入码"
             case "gateway_join_rate_limited", "gateway_join_limit": return "加入或确认次数较多，请稍后重试"
             case "gateway_busy": return "请先结束该网关的通话并等待当前操作完成，再移除网关"
-            case "login_rate_limited", "email_rate_limited": return "尝试次数较多，请稍后再获取验证码"
+            case "login_rate_limited", "email_rate_limited": return "尝试次数较多，请稍后重试"
             case "email_unavailable": return "验证码邮件暂时发送失败，请稍后重试"
             case "invalid_email": return "请输入有效的邮箱地址"
             case "invalid_login_name": return "用户名需为 3–32 位，以字母开头，可包含数字、点、下划线和短横线"
             case "login_name_unavailable": return "这个用户名暂不可用，请换一个"
-            case "reauthentication_required": return "请先重新验证密码与登录验证码，再执行安全操作"
+            case "reauthentication_required": return "请先重新验证当前账号，再执行安全操作"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
             case "deletion_owner_transfer_required": return "请先在成员管理中将管理权交给另一位有效成员，再注销本人账号"
             case "deletion_password_invalid": return "当前密码不正确，未执行账号注销"

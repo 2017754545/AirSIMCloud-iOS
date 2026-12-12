@@ -160,12 +160,12 @@ struct DialView: View {
                         Text(name == store.dialedNumber ? " " : name).font(.subheadline).foregroundStyle(p.tint)
                         PhoneLocationLabel(number: store.dialedNumber)
                     }.frame(maxWidth: .infinity)
-                    PhoneKeypad(keySize: keySize) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
+                    PhoneKeypad(keySize: keySize, keyTint: Color(hex: 0x587D89).opacity(0.12)) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
                     HStack(spacing: 24) {
                         Color.clear.frame(width: keySize, height: keySize)
                         Button(action: placeCall) {
                             Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white)
-                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(uiColor: .systemGreen))
+                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(hex: 0x187E83))
                         }.disabled(store.busy || store.pendingDial != nil || store.dialedNumber.isEmpty)
                             .accessibilityLabel("拨打电话").accessibilityIdentifier("dial.call")
                         Button {
@@ -212,6 +212,7 @@ struct PhoneKeypad: View {
     @Environment(\.palette) private var p
     var allowsPlus = true
     var keySize: CGFloat = 76
+    var keyTint: Color? = nil
     var onKey: (String) -> Void
     private let labels = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", ""]
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
@@ -221,7 +222,7 @@ struct PhoneKeypad: View {
                 VStack(spacing: 2) {
                         Text(key).font(.system(size: 40, weight: .regular))
                         Text(labels[index]).font(.system(size: 10, weight: .semibold)).tracking(2).frame(height: 12).foregroundStyle(p.text)
-                    }.foregroundStyle(p.text).frame(width: keySize, height: keySize).nativeCallSurface()
+                    }.foregroundStyle(p.text).frame(width: keySize, height: keySize).nativeCallSurface(tint: keyTint)
 
                     .contentShape(Circle())
                     .gesture(LongPressGesture(minimumDuration: 0.5).exclusively(before: TapGesture()).onEnded { result in
