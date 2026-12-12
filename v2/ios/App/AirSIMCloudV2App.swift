@@ -181,30 +181,14 @@ struct LoginView: View {
                     Text("让声音连接世界").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 12)
             }.listRowBackground(Color.clear)
-            if verification.nativeLogin.passkey || verification.nativeLogin.apple {
-                Section("快捷登录") {
-                    if verification.nativeLogin.passkey {
-                        Button("使用通行密钥登录", systemImage: "person.badge.key.fill") {
-                            focusedField = nil
-                            Task { await store.signInNative(member: member, kind: .passkey, authorization: nativeAuthorization) }
-                        }.accessibilityIdentifier("login.passkey")
-                    }
-                    if verification.nativeLogin.apple {
-                        Button { focusedField = nil; Task { await store.signInNative(member: member, kind: .apple, authorization: nativeAuthorization) } } label: {
-                            Label("通过 Apple 登录", systemImage: "apple.logo").frame(maxWidth: .infinity, minHeight: 44)
-                        }.accessibilityIdentifier("login.apple")
-                    }
-                } footer: { Text("填写用户名后，使用已在「账号与安全 → 快捷登录」中绑定的方式。无需验证码。") }
-                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
             Section {
                 TextField("用户名", text: $member).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focusedField, equals: .member).submitLabel(.next)
                     .onSubmit { focusedField = .password }.frame(minHeight: 44).accessibilityIdentifier("login.member").id(Field.member)
                 SecureField("密码", text: $password).textContentType(.password)
-                    .focused($focusedField, equals: .password).submitLabel(.next)
-                    .onSubmit { focusedField = .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password").id(Field.password)
+                    .focused($focusedField, equals: .password).submitLabel(verification.mode == .password ? .done : .next)
+                    .onSubmit { focusedField = verification.mode == .password ? nil : .totp }.frame(minHeight: 44).accessibilityIdentifier("login.password").id(Field.password)
                 if verification.mode != .password {
                 TextField(verification.codePrompt, text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
                     .focused($focusedField, equals: .totp).frame(minHeight: 44).accessibilityIdentifier("login.totp").id(Field.totp)
@@ -215,6 +199,22 @@ struct LoginView: View {
                 }
             }
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            if verification.nativeLogin.passkey || verification.nativeLogin.apple {
+                Section("快捷登录") {
+                    if verification.nativeLogin.passkey {
+                        Button("使用通行密钥登录", systemImage: "person.badge.key.fill") {
+                            focusedField = nil
+                            Task { await store.signInNative(member: member, kind: .passkey, authorization: nativeAuthorization) }
+                        }.accessibilityIdentifier("login.passkey")
+                    }
+                    if verification.nativeLogin.apple {
+                        Button { focusedField = nil; Task { await store.signInNative(member: member, kind: .apple, authorization: nativeAuthorization) } } label: {
+                            Label("通过 Apple 登录", systemImage: "apple.logo").font(.system(size: 17, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
+                        }.listRowBackground(Color.black).accessibilityIdentifier("login.apple")
+                    }
+                } footer: { Text("填写用户名后，使用已在「账号与安全 → 快捷登录」中绑定的方式。无需验证码。") }
+                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
             if verification.mode == .email {
                 Section {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
