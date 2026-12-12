@@ -133,7 +133,14 @@ struct ScreenshotHost: View {
             else if page == "connection" { NavigationStack { ConnectionView(store: store) } }
             else if page == "about" { NavigationStack { AboutView(store: store) } }
             else { CloudTabsView(store: store) }
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
+        }.frame(width: captureDimension("VOXORA_CAPTURE_WIDTH", in: 280...1024),
+                height: captureDimension("VOXORA_CAPTURE_HEIGHT", in: 320...1366))
+            .accessibilityElement(children: .contain).accessibilityIdentifier("capture.\(page)")
+    }
+    private func captureDimension(_ key: String, in bounds: ClosedRange<Double>) -> CGFloat? {
+        guard let raw = ProcessInfo.processInfo.environment[key], let value = Double(raw),
+              value.isFinite, bounds.contains(value) else { return nil }
+        return CGFloat(value)
     }
     private func previewNotification(_ kind: String) async {
         guard let identity = store.credentials?.identity else { return }

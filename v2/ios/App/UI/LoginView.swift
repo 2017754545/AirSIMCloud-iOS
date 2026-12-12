@@ -5,6 +5,7 @@ struct LoginView: View {
     @Bindable var store: CloudStore
     @Environment(\.palette) private var p
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("cloud-v2-member") private var member = ""
     @State private var password = ""
     @State private var totp = ""
@@ -20,16 +21,23 @@ struct LoginView: View {
     }
     var body: some View {
         ScrollViewReader { proxy in
-            ZStack {
-                backdrop
-                ScrollView {
-                    VStack(spacing: 28) {
-                        brand
-                        card
-                        footer
-                    }.frame(maxWidth: 480).frame(maxWidth: .infinity)
-                        .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 28)
-                }.scrollDismissesKeyboard(.interactively)
+            GeometryReader { geometry in
+                ZStack {
+                    backdrop
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            brand
+                            card
+                            footer
+                        }.frame(maxWidth: 480)
+                            .padding(.horizontal, geometry.size.width < 375 ? 16 : 24)
+                            .padding(.vertical, 24)
+                            .frame(minHeight: geometry.size.height, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                    }.scrollDismissesKeyboard(.interactively)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .accessibilityIdentifier("login.viewport")
+                }
             }
             .onChange(of: focusedField) { _, field in reveal(field, in: proxy) }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { _ in reveal(focusedField, in: proxy) }
@@ -122,6 +130,7 @@ struct LoginView: View {
                 }
             }
         }.padding(24).foregroundStyle(p.text).modifier(LoginGlassCard())
+            .accessibilityElement(children: .contain).accessibilityIdentifier("login.card")
     }
     private func inputSurface<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         content().font(.body).padding(.horizontal, 16).frame(minHeight: 56)
@@ -151,10 +160,13 @@ struct LoginView: View {
                 .accessibilityIdentifier("login.sendEmailCode")
         }
     }
+    private var footerLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 18))
+    }
     private var footer: some View {
-        HStack(spacing: 18) {
+        footerLayout {
             NavigationLink { HelpView().toolbar(.visible, for: .navigationBar) } label: { Text("连接与账号帮助").frame(minHeight: 44) }
-            Rectangle().fill(p.separator).frame(width: 1, height: 16)
+            if !typeSize.isAccessibilitySize { Rectangle().fill(p.separator).frame(width: 1, height: 16) }
             NavigationLink { LoginLegalView().toolbar(.visible, for: .navigationBar) } label: { Text("隐私与许可").frame(minHeight: 44) }
                 .accessibilityIdentifier("login.legal")
         }.font(.footnote).frame(maxWidth: .infinity)

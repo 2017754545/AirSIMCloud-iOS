@@ -699,7 +699,10 @@ final class ThemeSmokeTests: XCTestCase {
         let member = app.textFields["login.member"], password = app.secureTextFields["login.password"]
         let submit = app.buttons["login.submit"], passkey = app.buttons["login.passkey"], apple = app.buttons["login.apple"]
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
-        XCTAssertLessThan(password.frame.minY, app.frame.height * 0.45)
+        let viewport = app.scrollViews["login.viewport"]
+        let card = app.otherElements["login.card"]
+        XCTAssertTrue(card.exists)
+        XCTAssertEqual(card.frame.midY, viewport.frame.midY, accuracy: 20, "The glass card must center in the available safe area")
         XCTAssertTrue(submit.isHittable)
         XCTAssertLessThan(password.frame.maxY, submit.frame.minY)
         XCTAssertLessThan(submit.frame.maxY, passkey.frame.minY)
@@ -727,24 +730,61 @@ final class ThemeSmokeTests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "unified-five-tabs-voxora-dial"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
     }
+    @MainActor func testCompactPagesKeepControlsReachable() {
+        for sample in ["login", "login-large", "appearance", "dial", "account"] {
+            let page = sample == "login-large" ? "login" : sample
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
+            app.launchEnvironment["VOXORA_CAPTURE_WIDTH"] = "320"
+            app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"] = "568"
+            app.launchArguments = ["-cloud-v2-theme", "light"]
+            if sample == "login-large" || page == "account" || page == "appearance" {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            }
+            app.launch()
+            let root = app.otherElements["capture.\(page)"]
+            XCTAssertTrue(root.waitForExistence(timeout: 10))
+            XCTAssertEqual(root.frame.width, 320, accuracy: 1)
+            let target: XCUIElement
+            switch page {
+            case "login":
+                XCTAssertTrue(app.textFields["login.member"].exists)
+                XCTAssertFalse(app.textFields["login.totp"].exists)
+                target = app.buttons["login.apple"]
+            case "appearance": target = app.buttons["theme.dark"]
+            case "dial": target = app.buttons["dial.call"]
+            default: target = app.buttons["account.security"]
+            }
+            for _ in 0..<6 where !target.isHittable { app.swipeUp() }
+            XCTAssertTrue(target.isHittable, "\(page) must remain usable in a compact viewport")
+            XCTAssertGreaterThanOrEqual(target.frame.minX, root.frame.minX - 1)
+            XCTAssertLessThanOrEqual(target.frame.maxX, root.frame.maxX + 1)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "compact-\(sample)"
+            shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testLoginFieldsKeepEqualHeightsAndKeyboardDismisses() {
-        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"; app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
-        let member = app.textFields["login.member"], password = app.secureTextFields["login.password"], totp = app.textFields["login.totp"]
+        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+        app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
+        app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
+        let member = app.textFields["login.member"], password = app.secureTextFields["login.password"]
         XCTAssertTrue(member.waitForExistence(timeout: 10))
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
-        XCTAssertEqual(member.frame.height, totp.frame.height, accuracy: 2)
+        XCTAssertFalse(app.textFields["login.totp"].exists)
         member.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         member.typeText("demouser")
         let done = app.buttons["login.dismissKeyboard"]
         XCTAssertTrue(done.isHittable); done.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        totp.tap(); totp.typeText("123456")
+        password.tap(); password.typeText("ui-layout-password")
         XCTAssertTrue(done.isHittable)
-        XCTAssertTrue(totp.isHittable)
-        XCTAssertGreaterThanOrEqual(totp.frame.minY, app.frame.minY + 44)
-        XCTAssertLessThanOrEqual(totp.frame.maxY, done.frame.minY + 1, "The focused code field must stay above the keyboard toolbar")
-        let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-number-pad-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
+        XCTAssertTrue(password.isHittable)
+        XCTAssertGreaterThanOrEqual(password.frame.minY, app.frame.minY + 44)
+        XCTAssertLessThanOrEqual(password.frame.maxY, done.frame.minY + 1, "The focused password field must stay above the keyboard toolbar")
+        let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-keyboard-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
         done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let submit = app.buttons["login.submit"]
         XCTAssertTrue(submit.isHittable); XCTAssertGreaterThanOrEqual(submit.frame.height, 40); XCTAssertLessThanOrEqual(submit.frame.height, 64)
@@ -769,13 +809,16 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+            app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
             XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout: 10))
             XCTAssertFalse(app.textFields["login.account"].exists)
             XCTAssertFalse(app.textFields["login.device"].exists)
             XCTAssertTrue(app.secureTextFields["login.password"].exists)
-            XCTAssertTrue(app.textFields["login.totp"].exists)
+            XCTAssertFalse(app.textFields["login.totp"].exists)
+            XCTAssertTrue(app.buttons["login.passkey"].exists)
+            XCTAssertTrue(app.buttons["login.apple"].exists)
             XCTAssertEqual(app.alerts.count, 0, "Startup errors must fail the theme check")
             XCTAssertTrue(app.buttons["login.submit"].exists)
             XCTAssertTrue(app.buttons["login.submit"].isHittable)

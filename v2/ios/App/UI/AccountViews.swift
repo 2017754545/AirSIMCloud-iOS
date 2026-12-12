@@ -90,9 +90,9 @@ struct AppearanceView: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 32) {
-                    appearanceChoice(.light)
-                    appearanceChoice(.dark)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { appearanceChoice(.light); appearanceChoice(.dark) }
+                    VStack(spacing: 24) { appearanceChoice(.light); appearanceChoice(.dark) }
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
                 Toggle("自动", isOn: Binding(get: { CloudTheme.restored(themeName) == .system },
                     set: { themeName = $0 ? "system" : (colorScheme == .dark ? "dark" : "light") }))

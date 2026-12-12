@@ -140,7 +140,10 @@ struct NativeSettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
     var body: some View {
-        Form { content }
+        GeometryReader { geometry in
+            Form { content }
+                .contentMargins(.horizontal, max(16, (geometry.size.width - 720) / 2), for: .scrollContent)
+        }
             .environment(\.nativeSettings, true)
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden).background(p.background)
