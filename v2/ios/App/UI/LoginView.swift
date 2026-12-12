@@ -118,11 +118,12 @@ struct LoginView: View {
             if verification.nativeLogin.passkey || verification.nativeLogin.apple {
                 VStack(spacing: 16) {
                     HStack(spacing: 12) {
-                        Rectangle().fill(p.separator).frame(height: 1)
+                        if !typeSize.isAccessibilitySize { Rectangle().fill(p.separator).frame(height: 1) }
                         Text("其他登录方式").font(.footnote).foregroundStyle(p.subtle)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        Rectangle().fill(p.separator).frame(height: 1)
-                    }
+                            .layoutPriority(1).accessibilityIdentifier("login.otherMethods")
+                        if !typeSize.isAccessibilitySize { Rectangle().fill(p.separator).frame(height: 1) }
+                    }.frame(maxWidth: .infinity)
                     HStack(spacing: 24) {
                         if verification.nativeLogin.passkey { nativeButton(.passkey, symbol: "person.badge.key.fill", label: "使用通行密钥登录", id: "login.passkey") }
                         if verification.nativeLogin.apple { nativeButton(.apple, symbol: "apple.logo", label: "通过 Apple 登录", id: "login.apple") }

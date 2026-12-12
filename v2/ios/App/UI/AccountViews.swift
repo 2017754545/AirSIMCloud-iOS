@@ -10,11 +10,15 @@ struct AccountView: View {
     @State private var account = AccountManager()
     @AppStorage("cloud-v2-theme") private var themeName = "system"
     @Environment(\.palette) private var p
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var profileLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+    }
     var body: some View {
         Form {
             Section {
                 NavigationLink { AccountSecurityView(store: store) } label: {
-                    HStack(spacing: 16) {
+                    profileLayout {
                         Image(systemName: "person.crop.circle.fill")
                             .font(.system(size: 60, weight: .ultraLight)).symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.gray).accessibilityHidden(true)
@@ -22,7 +26,8 @@ struct AccountView: View {
                             Text(account.profile?.name ?? store.credentials?.session.principalId ?? "")
                                 .font(.title2).foregroundStyle(.primary).lineLimit(1).accessibilityIdentifier("account.name")
                             Text("账号安全与登录设备").font(.footnote).foregroundStyle(.secondary)
-                        }
+                                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("account.subtitle")
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(.vertical, 8)
                 }.accessibilityLabel("\(account.profile?.name ?? store.credentials?.session.principalId ?? "")，账号安全")
                     .accessibilityIdentifier("account.security")

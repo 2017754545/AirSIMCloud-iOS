@@ -761,6 +761,9 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(target.frame.minX, root.frame.minX - 1)
             XCTAssertLessThanOrEqual(target.frame.maxX, root.frame.maxX + 1)
             if page == "login" {
+                let methods = app.staticTexts["login.otherMethods"]
+                XCTAssertTrue(methods.exists)
+                XCTAssertLessThan(methods.frame.height, methods.frame.width, "Login methods must not collapse into a vertical character column")
                 let card = app.otherElements["login.card"]
                 XCTAssertGreaterThanOrEqual(card.frame.minX, root.frame.minX + 8)
                 XCTAssertLessThanOrEqual(card.frame.maxX, root.frame.maxX - 8, "Large text must wrap without widening the glass card")
@@ -769,6 +772,12 @@ final class ThemeSmokeTests: XCTestCase {
                 XCTAssertTrue(help.isHittable)
                 XCTAssertGreaterThanOrEqual(help.frame.minX, root.frame.minX + 8)
                 XCTAssertLessThanOrEqual(help.frame.maxX, root.frame.maxX - 8)
+            }
+            if page == "account" {
+                let subtitle = app.staticTexts["account.subtitle"]
+                XCTAssertTrue(subtitle.exists)
+                XCTAssertGreaterThan(subtitle.frame.width, root.frame.width / 2, "Large account text needs a full row below the avatar")
+                XCTAssertLessThan(subtitle.frame.height, subtitle.frame.width)
             }
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "compact-\(sample)"
             shot.lifetime = .keepAlways; add(shot)
