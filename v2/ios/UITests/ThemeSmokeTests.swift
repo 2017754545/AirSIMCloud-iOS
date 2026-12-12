@@ -696,6 +696,21 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["login.apple"].exists)
         XCTAssertFalse(app.textFields["login.totp"].exists)
         XCTAssertFalse(app.buttons["login.sendEmailCode"].exists)
+        let member = app.textFields["login.member"], password = app.secureTextFields["login.password"]
+        let submit = app.buttons["login.submit"], passkey = app.buttons["login.passkey"], apple = app.buttons["login.apple"]
+        XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
+        XCTAssertLessThan(password.frame.minY, app.frame.height * 0.45)
+        XCTAssertTrue(submit.isHittable)
+        XCTAssertLessThan(password.frame.maxY, submit.frame.minY)
+        XCTAssertLessThan(submit.frame.maxY, passkey.frame.minY)
+        XCTAssertEqual(passkey.frame.minY, apple.frame.minY, accuracy: 2)
+        XCTAssertLessThanOrEqual(passkey.frame.width, 56)
+        XCTAssertLessThanOrEqual(apple.frame.width, 56)
+        XCTAssertEqual(passkey.frame.height, apple.frame.height, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(apple.frame.height, 44)
+        XCTAssertLessThanOrEqual(apple.frame.height, 56)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "空闲")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "锁屏")).firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "password-and-native-login"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
     }
@@ -726,7 +741,7 @@ final class ThemeSmokeTests: XCTestCase {
         totp.tap(); totp.typeText("123456")
         XCTAssertTrue(done.isHittable)
         XCTAssertTrue(totp.isHittable)
-        XCTAssertGreaterThanOrEqual(totp.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertGreaterThanOrEqual(totp.frame.minY, app.frame.minY + 44)
         XCTAssertLessThanOrEqual(totp.frame.maxY, done.frame.minY + 1, "The focused code field must stay above the keyboard toolbar")
         let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-number-pad-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
         done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
@@ -738,6 +753,9 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testLegalStatementsAreAvailableBeforeLogin() {
         let app = XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login";app.launch()
         XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout:10))
+        let legal = app.buttons["login.legal"]
+        for _ in 0..<6 where !legal.isHittable { app.swipeUp() }
+        XCTAssertTrue(legal.isHittable); legal.tap()
         let entry = app.buttons["legal.privacy"]
         for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
         XCTAssertTrue(entry.isHittable);entry.tap()
