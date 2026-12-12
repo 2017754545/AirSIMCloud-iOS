@@ -1,5 +1,5 @@
 {
-  "source_revision": "9492a2de7d8ae114e708f3d03133e71ec24f6165",
+  "source_revision": "e903a445541650f8408859682bc0f487c2592c16",
   "build": "200164",
   "version": "2.0.7",
   "main_bundle_id": "com.voxora.ios",
@@ -16,7 +16,7 @@
     "ci/test-ios.sh": "ab489d90b3ccbae8b9e056def680f74fe5b2d4cd15b292ed191e05b703da3542",
     "ci/verify-ios-audit-baseline.py": "34c576bc5e35b4d4cdeab187b4413950850b9d0b76c5b083566a017edd268457",
     "v2/ios/App/AccountManager.swift": "b3a86c659dd86e2fc97227b738b28f4298d087629d938539633e0b12458a05ae",
-    "v2/ios/App/AirSIMCloudV2App.swift": "837e738fae74b7bc04ccde67c0b9185e339b3df746bb2c846a7accb4de4ea321",
+    "v2/ios/App/AirSIMCloudV2App.swift": "edcc2ea62c12b5972753c36ace21b6aeb302b9c62127ef05ee9a0855018c8430",
     "v2/ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": "6ad2c5c3bbcf972c7f02d217d6afcac3f24a10e30510c7e2d06c582371ed9d22",
     "v2/ios/App/Assets.xcassets/Contents.json": "10e3b5dc202f1cd9fad1f688c8fc9fe9e9669bf3f8295e67d216b10fd99b6f49",
     "v2/ios/App/Assets.xcassets/VOXORAMark.imageset/Contents.json": "1658686979dd191f3e9c3ef64ff3024999e4ee347b432d4e8d4d109ff685de17",

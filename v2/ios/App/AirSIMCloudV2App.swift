@@ -200,7 +200,7 @@ struct LoginView: View {
             }
             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             if verification.nativeLogin.passkey || verification.nativeLogin.apple {
-                Section("快捷登录") {
+                Section {
                     if verification.nativeLogin.passkey {
                         Button("使用通行密钥登录", systemImage: "person.badge.key.fill") {
                             focusedField = nil
@@ -212,7 +212,7 @@ struct LoginView: View {
                             Label("通过 Apple 登录", systemImage: "apple.logo").font(.system(size: 17, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
                         }.listRowBackground(Color.black).accessibilityIdentifier("login.apple")
                     }
-                } footer: { Text("填写用户名后，使用已在「账号与安全 → 快捷登录」中绑定的方式。无需验证码。") }
+                } header: { Text("快捷登录") } footer: { Text("填写用户名后，使用已在「账号与安全 → 快捷登录」中绑定的方式。无需验证码。") }
                 .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if verification.mode == .email {
