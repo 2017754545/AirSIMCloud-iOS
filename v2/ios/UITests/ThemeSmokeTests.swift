@@ -760,6 +760,16 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertTrue(target.isHittable, "\(page) must remain usable in a compact viewport")
             XCTAssertGreaterThanOrEqual(target.frame.minX, root.frame.minX - 1)
             XCTAssertLessThanOrEqual(target.frame.maxX, root.frame.maxX + 1)
+            if page == "login" {
+                let card = app.otherElements["login.card"]
+                XCTAssertGreaterThanOrEqual(card.frame.minX, root.frame.minX + 8)
+                XCTAssertLessThanOrEqual(card.frame.maxX, root.frame.maxX - 8, "Large text must wrap without widening the glass card")
+                let help = app.buttons["login.help"]
+                for _ in 0..<6 where !help.isHittable { app.swipeUp() }
+                XCTAssertTrue(help.isHittable)
+                XCTAssertGreaterThanOrEqual(help.frame.minX, root.frame.minX + 8)
+                XCTAssertLessThanOrEqual(help.frame.maxX, root.frame.maxX - 8)
+            }
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "compact-\(sample)"
             shot.lifetime = .keepAlways; add(shot)
             app.terminate()

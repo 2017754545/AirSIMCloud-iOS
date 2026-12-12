@@ -119,7 +119,8 @@ struct LoginView: View {
                 VStack(spacing: 16) {
                     HStack(spacing: 12) {
                         Rectangle().fill(p.separator).frame(height: 1)
-                        Text("其他登录方式").font(.footnote).foregroundStyle(p.subtle).fixedSize()
+                        Text("其他登录方式").font(.footnote).foregroundStyle(p.subtle)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         Rectangle().fill(p.separator).frame(height: 1)
                     }
                     HStack(spacing: 24) {
@@ -165,9 +166,13 @@ struct LoginView: View {
     }
     private var footer: some View {
         footerLayout {
-            NavigationLink { HelpView().toolbar(.visible, for: .navigationBar) } label: { Text("连接与账号帮助").frame(minHeight: 44) }
+            NavigationLink { HelpView().toolbar(.visible, for: .navigationBar) } label: {
+                Text("连接与账号帮助").multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
+            }.accessibilityIdentifier("login.help")
             if !typeSize.isAccessibilitySize { Rectangle().fill(p.separator).frame(width: 1, height: 16) }
-            NavigationLink { LoginLegalView().toolbar(.visible, for: .navigationBar) } label: { Text("隐私与许可").frame(minHeight: 44) }
+            NavigationLink { LoginLegalView().toolbar(.visible, for: .navigationBar) } label: {
+                Text("隐私与许可").multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
+            }
                 .accessibilityIdentifier("login.legal")
         }.font(.footnote).frame(maxWidth: .infinity)
     }
