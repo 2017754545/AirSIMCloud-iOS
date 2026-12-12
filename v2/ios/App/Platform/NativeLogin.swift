@@ -20,6 +20,7 @@ struct NativeLoginOwner: Decodable, Sendable {
 }
 struct NativeLoginChallenge: Decodable, Sendable {
     let operation, challenge, rpId, userHandle: String
+    let ticket: String?
     let nonce: String?
     let owner: NativeLoginOwner
     let options: Options?
@@ -49,6 +50,7 @@ enum NativeLoginJSON: Encodable, Sendable {
 struct NativeLoginProof: Encodable, Sendable {
     let kind: NativeLoginKind
     let operation: String
+    var ticket: String? = nil
     var identityToken: String? = nil
     var credential: [String: NativeLoginJSON]? = nil
 }
@@ -58,12 +60,13 @@ struct NativeLoginRequest: Encodable, Sendable {
     let rememberDevice = true
     let kind: NativeLoginKind
     var operation: String? = nil
+    var ticket: String? = nil
     var identityToken: String? = nil
     var credential: [String: NativeLoginJSON]? = nil
     init(login: LoginRequest, kind: NativeLoginKind, proof: NativeLoginProof? = nil) {
         username = login.username; accountId = login.accountId; principalId = login.principalId
         device = login.device; self.kind = kind; operation = proof?.operation
-        identityToken = proof?.identityToken; credential = proof?.credential
+        ticket = proof?.ticket; identityToken = proof?.identityToken; credential = proof?.credential
     }
 }
 enum NativeLoginFailure: LocalizedError {
@@ -82,6 +85,7 @@ enum NativeLoginFailure: LocalizedError {
     private var controller: ASAuthorizationController?
     private var anchor: UIWindow?
     private var operation = ""
+    private var ticket: String?
     func perform(_ challenge: NativeLoginChallenge, kind: NativeLoginKind, registration: Bool) async throws -> NativeLoginProof {
         guard continuation == nil else { throw NativeLoginFailure.unavailable }
         try challenge.validate()
@@ -110,7 +114,7 @@ enum NativeLoginFailure: LocalizedError {
                 request = assertion
             }
         }
-        operation = challenge.operation; anchor = window
+        operation = challenge.operation; ticket = challenge.ticket; anchor = window
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             let controller = ASAuthorizationController(authorizationRequests: [request])
@@ -124,12 +128,12 @@ enum NativeLoginFailure: LocalizedError {
         switch authorization.credential {
         case let apple as ASAuthorizationAppleIDCredential:
             guard apple.state == operation, let token = apple.identityToken.flatMap({ String(data: $0, encoding: .utf8) }), !token.isEmpty else { finish(.failure(NativeLoginFailure.invalid)); return }
-            proof = NativeLoginProof(kind: .apple, operation: operation, identityToken: token)
+            proof = NativeLoginProof(kind: .apple, operation: operation, ticket: ticket, identityToken: token)
         case let key as ASAuthorizationPlatformPublicKeyCredentialRegistration:
             guard let attestation = key.rawAttestationObject else { finish(.failure(NativeLoginFailure.invalid)); return }
-            proof = NativeLoginProof(kind: .passkey, operation: operation, credential: Self.credential(key.credentialID, response: ["clientDataJSON": .string(key.rawClientDataJSON.base64URL), "attestationObject": .string(attestation.base64URL)]))
+            proof = NativeLoginProof(kind: .passkey, operation: operation, ticket: ticket, credential: Self.credential(key.credentialID, response: ["clientDataJSON": .string(key.rawClientDataJSON.base64URL), "attestationObject": .string(attestation.base64URL)]))
         case let key as ASAuthorizationPlatformPublicKeyCredentialAssertion:
-            proof = NativeLoginProof(kind: .passkey, operation: operation, credential: Self.credential(key.credentialID, response: ["clientDataJSON": .string(key.rawClientDataJSON.base64URL), "authenticatorData": .string(key.rawAuthenticatorData.base64URL), "signature": .string(key.signature.base64URL), "userHandle": .string(key.userID.base64URL)]))
+            proof = NativeLoginProof(kind: .passkey, operation: operation, ticket: ticket, credential: Self.credential(key.credentialID, response: ["clientDataJSON": .string(key.rawClientDataJSON.base64URL), "authenticatorData": .string(key.rawAuthenticatorData.base64URL), "signature": .string(key.signature.base64URL), "userHandle": .string(key.userID.base64URL)]))
         default: finish(.failure(NativeLoginFailure.invalid)); return
         }
         finish(.success(proof))
@@ -141,7 +145,7 @@ enum NativeLoginFailure: LocalizedError {
         finish(.failure((error as? ASAuthorizationError)?.code == .canceled ? NativeLoginFailure.cancelled : NativeLoginFailure.invalid))
     }
     private func finish(_ value: Result<NativeLoginProof, Error>) {
-        let pending = continuation; continuation = nil; controller = nil; anchor = nil; operation = ""
+        let pending = continuation; continuation = nil; controller = nil; anchor = nil; operation = ""; ticket = nil
         pending?.resume(with: value)
     }
 }

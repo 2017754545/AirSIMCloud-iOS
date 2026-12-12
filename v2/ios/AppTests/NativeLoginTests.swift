@@ -33,7 +33,7 @@ final class NativeLoginTests: XCTestCase {
         XCTAssertEqual(policy.nativeLogin?.passkey, true); XCTAssertEqual(policy.nativeLogin?.apple, true)
     }
     func testNativeChallengeRejectsUnexpectedRelyingPartyAndMalformedChallenge() {
-        let challenge = NativeLoginChallenge(operation: String(repeating: "a", count: 32), challenge: "bad", rpId: "untrusted.invalid", userHandle: "bad", nonce: nil,
+        let challenge = NativeLoginChallenge(operation: String(repeating: "a", count: 32), challenge: "bad", rpId: "untrusted.invalid", userHandle: "bad", ticket: nil, nonce: nil,
             owner: .init(accountId: "a", principalId: "p", deviceId: "d"), options: nil)
         XCTAssertThrowsError(try challenge.validate())
     }
