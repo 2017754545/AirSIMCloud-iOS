@@ -1,24 +1,21 @@
-name: Verify private signed AirSIM package
+name: Verify locally signed Voxora TestFlight package
 on:
   workflow_dispatch:
     inputs:
       sha256:
-        description: Expected signed package digest
+        required: true
+        type: string
+      certificate_sha256:
         required: true
         type: string
       encrypted_sha256:
-        description: Expected authenticated ciphertext digest
         required: true
         type: string
       transport_tag:
-        description: Temporary encrypted transport release
         required: true
         type: string
 permissions:
   contents: read
-concurrency:
-  group: ios-private-signature
-  cancel-in-progress: false
 jobs:
   verify:
     runs-on: xcode-27
@@ -29,39 +26,34 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Verify private signed package without publishing its provisioning data
+      - name: Verify all three TestFlight bundle signatures
         env:
           AIRSIM_SIGNED_ASSET_URL: ${{ secrets.AIRSIM_INTERNAL_IPA_URL }}
           AIRSIM_SIGNED_SHA256: ${{ inputs.sha256 }}
           AIRSIM_ENCRYPTED_SHA256: ${{ inputs.encrypted_sha256 }}
+          VOXORA_CERTIFICATE_SHA256: ${{ inputs.certificate_sha256 }}
           AIRSIM_TRANSPORT_TAG: ${{ inputs.transport_tag }}
         run: |
           set -euo pipefail
-          export SIGNED_IPA="$(mktemp -t AirSIM-signed)"
-          export SEALED_IPA="$(mktemp -t AirSIM-sealed)"
+          export SIGNED_IPA="$(mktemp -t Voxora-signed)"
+          export SEALED_IPA="$(mktemp -t Voxora-sealed)"
           trap 'rm -f "$SIGNED_IPA" "$SEALED_IPA"' EXIT
           python3 - <<'PY'
-          import os,re,sys,urllib.request,hashlib
-          if not all(re.fullmatch('[0-9a-f]{64}',os.environ[k]) for k in ['AIRSIM_SIGNED_SHA256','AIRSIM_ENCRYPTED_SHA256']):
-              sys.exit('Invalid expected digest')
-          tag=os.environ['AIRSIM_TRANSPORT_TAG']
-          if not re.fullmatch('ios-verification-[0-9]{6}',tag):
-              sys.exit('Invalid encrypted transport release')
-          try:
-              url='https://github.com/2017754545/AirSIMCloud-iOS/releases/download/'+tag+'/package.sealed'
-              with urllib.request.urlopen(url,timeout=45) as source:
-                  raw=source.read(256*1024*1024+1)
-              if len(raw)>256*1024*1024 or hashlib.sha256(raw).hexdigest()!=os.environ['AIRSIM_ENCRYPTED_SHA256']:
-                  sys.exit('Encrypted transport digest mismatch')
-              with open(os.environ['SEALED_IPA'],'wb') as target:target.write(raw)
-          except OSError:
-              sys.exit('Encrypted package download failed')
+          import os,re,urllib.request,hashlib
+          for name in ['AIRSIM_SIGNED_SHA256','AIRSIM_ENCRYPTED_SHA256','VOXORA_CERTIFICATE_SHA256']:
+              assert re.fullmatch('[0-9a-f]{64}',os.environ[name])
+          tag=os.environ['AIRSIM_TRANSPORT_TAG'];assert re.fullmatch('ios-verification-[0-9]{6}',tag)
+          url='https://github.com/2017754545/AirSIMCloud-iOS/releases/download/'+tag+'/package.sealed'
+          with urllib.request.urlopen(url,timeout=60) as source:raw=source.read(256*1024*1024+1)
+          assert len(raw)<=256*1024*1024 and hashlib.sha256(raw).hexdigest()==os.environ['AIRSIM_ENCRYPTED_SHA256']
+          with open(os.environ['SEALED_IPA'],'wb') as target:target.write(raw)
           PY
           swift ci/decrypt-ios-verification.swift "$SEALED_IPA" "$SIGNED_IPA"
-          python3 v2/ios/tools/verify-signed-package.py "$SIGNED_IPA" "$AIRSIM_SIGNED_SHA256" signed-verification.json
+          python3 v2/ios/tools/test-testflight-package.py
+          python3 v2/ios/tools/verify-testflight-package.py "$SIGNED_IPA" "$AIRSIM_SIGNED_SHA256" "$VOXORA_CERTIFICATE_SHA256" signed-verification.json SOURCE.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AirSIM-signed-verification
+          name: Voxora-TestFlight-signed-verification
           path: signed-verification.json
           if-no-files-found: error
           retention-days: 7
