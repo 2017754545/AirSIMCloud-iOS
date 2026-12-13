@@ -118,6 +118,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
     var message: String?
     private var writer: CallRecordingWriter?
     private var activeURL: URL?
+    private var lastActivityUpdate: TimeInterval = 0
     private let root: URL
     private var owner: SessionOwner?
     private var directory: URL? {
@@ -155,12 +156,17 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 }
             }
             activeURL = url; startedAt = Date(); recording = true; message = nil
+            lastActivityUpdate = clock()
             if let startedAt { TaskLiveActivity.set(.recording, stage: .active, startedAt: startedAt) }
         } catch { writer = nil; message = "无法开始录音，请检查本机存储空间" }
     }
     func append(_ data: Data, remote: Bool, segment: String = "continuous") {
         guard recording, data.count == 320 else { return }
         writer?.append(data, remote: remote, segment: segment, at: clock())
+        if let startedAt, clock() - lastActivityUpdate >= 30 {
+            lastActivityUpdate = clock()
+            TaskLiveActivity.set(.recording, stage: .active, startedAt: startedAt)
+        }
     }
     func stop() {
         guard recording, let writer else { return }

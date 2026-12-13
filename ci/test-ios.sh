@@ -107,6 +107,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
   security) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
   security-login) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeBindingVerifiesInPlaceWithoutOpeningLoginOrRequestingCode
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testCompactPagesKeepControlsReachable
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPasswordLoginOmitsCodeAndOffersBothBoundNativeMethods

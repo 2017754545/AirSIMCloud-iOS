@@ -160,7 +160,12 @@ struct CallIOProgress {
     }
     private var connectionIssue: String?
     var visibleIssue: String? { localIssue ?? connectionIssue }
-    private(set) var running = false
+    private(set) var running = false {
+        didSet {
+            guard oldValue != running, recorder.recording, let startedAt = recorder.startedAt else { return }
+            TaskLiveActivity.set(.recording, stage: running ? .active : .waiting, startedAt: startedAt)
+        }
+    }
     private(set) var muted = false
     private(set) var speaker = false
     private(set) var quality = CallQualityMetrics()

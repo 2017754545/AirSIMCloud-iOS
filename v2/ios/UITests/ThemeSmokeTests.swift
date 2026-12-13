@@ -1,6 +1,29 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testNativeBindingVerifiesInPlaceWithoutOpeningLoginOrRequestingCode() {
+        for kind in ["passkey", "apple"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "native-binding"
+            app.launchEnvironment["VOXORA_BINDING_KIND"] = kind
+            app.launchArguments = ["-cloud-v2-theme", "light"]
+            app.launch()
+            let username = app.textFields["nativeBinding.username"]
+            let password = app.secureTextFields["nativeBinding.password"]
+            XCTAssertTrue(username.waitForExistence(timeout: 10)); XCTAssertTrue(password.exists)
+            XCTAssertFalse(app.textFields["login.member"].exists); XCTAssertFalse(app.textFields["login.totp"].exists)
+            XCTAssertFalse(app.buttons["nativeBinding.continue"].isEnabled)
+            password.tap(); password.typeText("disposable-password")
+            if app.toolbars.buttons["完成"].exists { app.toolbars.buttons["完成"].tap() }
+            let proceed = app.buttons["nativeBinding.continue"]
+            if !proceed.isHittable { app.swipeUp() }
+            XCTAssertTrue(proceed.isEnabled); proceed.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["nativeBinding.error"].waitForExistence(timeout: 5))
+            XCTAssertTrue(password.exists); XCTAssertFalse(app.textFields["login.member"].exists)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-binding-in-place-\(kind)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testNotificationDestinationsOpenMessageCallAndVoicemailDetails() {
         for kind in ["sms", "call", "voicemail"] {
             let app = XCUIApplication()

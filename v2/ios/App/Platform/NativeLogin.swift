@@ -203,7 +203,7 @@ struct NativeLoginSettingsView: View {
             .task(id: store.credentials?.identity) { await load() }
             .onChange(of: store.credentials?.identity) { _, _ in enrolling = nil }
             .sheet(item: $enrolling) { kind in
-                NativeEnrollmentVerificationView(kind: kind, username: member) { username, password in
+                NativeEnrollmentVerificationView(kind: kind, username: store.credentials?.session.loginName ?? member) { username, password in
                     try await enroll(kind, username: username, password: password)
                 }
             }
@@ -240,7 +240,7 @@ struct NativeLoginSettingsView: View {
     }
 }
 
-private struct NativeEnrollmentVerificationView: View {
+struct NativeEnrollmentVerificationView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
     let kind: NativeLoginKind

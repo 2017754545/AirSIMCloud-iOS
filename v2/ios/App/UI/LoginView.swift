@@ -27,6 +27,7 @@ struct LoginView: View {
                     backdrop
                     ScrollView {
                         VStack(spacing: 24) {
+                            footer.hidden().accessibilityHidden(true)
                             card
                             footer
                         }.frame(maxWidth: 480)
@@ -94,11 +95,13 @@ struct LoginView: View {
                         TextField("密码", text: $password).textContentType(.password)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .focused($focusedField, equals: .password).submitLabel(.done)
+                            .frame(minHeight: 44)
                             .accessibilityIdentifier("login.password")
                     } else {
                     SecureField("密码", text: $password).textContentType(.password)
                         .focused($focusedField, equals: .password).submitLabel(needsCode ? .next : .done)
-                        .onSubmit { focusedField = needsCode ? .totp : nil }.accessibilityIdentifier("login.password").id(Field.password)
+                        .frame(minHeight: 44)
+                        .onSubmit { focusedField = needsCode ? .totp : nil }.accessibilityIdentifier("login.password")
                     }
                     Button { passwordVisible.toggle() } label: {
                         Image(systemName: passwordVisible ? "eye.slash" : "eye").foregroundStyle(p.subtle).frame(width: 44, height: 44)

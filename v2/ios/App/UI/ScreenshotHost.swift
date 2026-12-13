@@ -73,6 +73,10 @@ struct ScreenshotHost: View {
     var body: some View {
         Group {
             if page == "login" { NavigationStack { LoginView(store: store) } }
+            else if page == "native-binding" {
+                NativeEnrollmentVerificationView(kind: ProcessInfo.processInfo.environment["VOXORA_BINDING_KIND"] == "apple" ? .apple : .passkey,
+                    username: "demouser") { _, _ in throw NativeLoginFailure.invalid }
+            }
             else if page == "notification-routing" {
                 CloudRootView(store: store).safeAreaInset(edge: .top) {
                     HStack {
