@@ -265,6 +265,8 @@ enum CloudError: LocalizedError {
             case "invalid_login_name": return "用户名需为 3–32 位，以字母开头，可包含数字、点、下划线和短横线"
             case "login_name_unavailable": return "这个用户名暂不可用，请换一个"
             case "reauthentication_required": return "请先重新验证当前账号，再执行安全操作"
+            case "account_verification_failed": return "用户名或密码不正确，请确认当前账号后重试"
+            case "recent_login_required": return "请验证当前账号后继续"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
             case "deletion_owner_transfer_required": return "请先在成员管理中将管理权交给另一位有效成员，再注销本人账号"
             case "deletion_password_invalid": return "当前密码不正确，未执行账号注销"

@@ -18,8 +18,7 @@ struct ActiveCallView: View {
     var initialCall: CallDTO? = nil
     var initialPending: PendingDial? = nil
     @Environment(\.palette) private var appPalette
-    private let p = Palette(bg: 0x263746, surface: 0x506474, field: 0x506474,
-        ink: 0xffffff, sub: 0xe0e5ec, muted: 0xc0c8d2, accent: 0x64d2ff, green: 0x30d158, red: 0xff3b30)
+    private var p: Palette { appPalette }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sheet: CallSheet?
     @State private var keypadVisible = false
@@ -58,7 +57,7 @@ struct ActiveCallView: View {
                     if keypadVisible {
                         Spacer(minLength: 16)
                         Text(dtmfInput.isEmpty ? " " : dtmfInput)
-                            .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                            .font(.system(size: 30, weight: .regular)).monospacedDigit()
                             .lineLimit(2).minimumScaleFactor(0.4).textSelection(.enabled)
                             .frame(maxWidth: .infinity, minHeight: 80).accessibilityIdentifier("call.dtmfInput")
                         PhoneKeypad(allowsPlus: false, keySize: min(88, max(64, geometry.size.width / 5)), onKey: sendDigit)
@@ -71,7 +70,7 @@ struct ActiveCallView: View {
                                 Text(Date(timeIntervalSince1970: since / 1000), style: .timer)
                                     .font(.system(.title2, design: .default, weight: .medium)).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.timer")
                             } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary).accessibilityIdentifier("call.state") }
-                            Text(store.displayName(display.peer)).font(.system(.largeTitle, design: .default, weight: .semibold))
+                            Text(store.displayName(display.peer)).font(.system(.title2, design: .default, weight: .semibold))
                                 .multilineTextAlignment(.center).textSelection(.enabled)
                             if store.displayName(display.peer) != display.peer { Text(display.peer).font(.title2).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.peer") }
                             PhoneLocationLabel(number: display.peer, font: .title3.weight(.medium))
@@ -109,9 +108,8 @@ struct ActiveCallView: View {
                     .frame(minHeight: max(0, geometry.size.height)).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }.background {
-            LinearGradient(colors: [Color(hex: 0x155a88), Color(hex: 0x394a58), Color(hex: 0x423b35)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }.foregroundStyle(p.text).environment(\.palette, p).preferredColorScheme(.dark).interactiveDismissDisabled()
+            ClearGlassBackdrop()
+        }.foregroundStyle(p.text).environment(\.palette, p).interactiveDismissDisabled()
             .overlay(alignment: .topTrailing) {
                 Menu {
                     Button("通话质量", systemImage: "waveform.path.ecg") { sheet = .quality }
@@ -119,7 +117,7 @@ struct ActiveCallView: View {
                         Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(.white)
+                    Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(p.text)
                         .frame(width: 44, height: 44).nativeCallSurface()
                 }.accessibilityLabel("通话选项").accessibilityIdentifier("call.options")
                     .padding(.trailing, 20).padding(.top, 8)

@@ -154,18 +154,18 @@ struct DialView: View {
                     Spacer(minLength: 0)
                     VStack(spacing: 6) {
                         Text(store.dialedNumber.isEmpty ? " " : store.dialedNumber)
-                            .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                            .font(.system(size: 30, weight: .regular)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.4).frame(minHeight: 44).accessibilityIdentifier("dial.number")
                         let name = store.displayName(store.dialedNumber)
                         Text(name == store.dialedNumber ? " " : name).font(.subheadline).foregroundStyle(p.tint)
                         PhoneLocationLabel(number: store.dialedNumber)
                     }.frame(maxWidth: .infinity)
-                    PhoneKeypad(keySize: keySize, keyTint: Color(hex: 0x587D89).opacity(0.12)) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
+                    PhoneKeypad(keySize: keySize, keyTint: p.tint.opacity(0.05)) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
                     HStack(spacing: 24) {
                         Color.clear.frame(width: keySize, height: keySize)
                         Button(action: placeCall) {
                             Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white)
-                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(hex: 0x187E83))
+                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(hex: 0x16868c))
                         }.disabled(store.busy || store.pendingDial != nil || store.dialedNumber.isEmpty)
                             .accessibilityLabel("拨打电话").accessibilityIdentifier("dial.call")
                         Button {
@@ -179,7 +179,7 @@ struct DialView: View {
                 }.padding(.horizontal, 28).padding(.vertical, 12)
                     .frame(maxWidth: 440).frame(minHeight: geometry.size.height).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
-        }.background(p.card).toolbar(.hidden, for: .navigationBar)
+        }.background { ClearGlassBackdrop() }.toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $choosing, onDismiss: {
                 requestedNumber = nil
                 if let selectedDial {
@@ -220,7 +220,7 @@ struct PhoneKeypad: View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(keySize), spacing: 24), count: 3), spacing: 20) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 VStack(spacing: 2) {
-                        Text(key).font(.system(size: 40, weight: .regular))
+                        Text(key).font(.system(size: 30, weight: .regular))
                         Text(labels[index]).font(.system(size: 10, weight: .semibold)).tracking(2).frame(height: 12).foregroundStyle(p.text)
                     }.foregroundStyle(p.text).frame(width: keySize, height: keySize).nativeCallSurface(tint: keyTint)
 

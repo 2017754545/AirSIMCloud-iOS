@@ -20,7 +20,7 @@ final class WidgetSnapshotTests: XCTestCase {
             updatedAt: Date(), gatewayCount: 2, onlineCount: 1)
         let encoded = try JSONEncoder().encode(value)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["schema", "ownerDigest", "sessionDigest", "updatedAt", "gatewayCount", "onlineCount"])
+        XCTAssertEqual(Set(object.keys), ["schema", "ownerDigest", "sessionDigest", "updatedAt", "gatewayCount", "onlineCount", "messageCount", "voicemailCount"])
         XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: encoded), value)
     }
 }

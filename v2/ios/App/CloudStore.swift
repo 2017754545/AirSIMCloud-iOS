@@ -290,6 +290,7 @@ struct SystemCallRequest: Sendable {
     }
     private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
         SharedWidgetStore.clear()
+        TaskLiveActivity.clear()
         let queuedNotification = owner.flatMap { expected in
             pendingNotification.flatMap { target in
                 (notificationOwner == nil || notificationOwner == expected) && target.permits(expected) ? target : nil
@@ -371,7 +372,7 @@ struct SystemCallRequest: Sendable {
             callKit.synchronize(calls)
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
-            SharedWidgetStore.save(auth: auth, gateways: gateways)
+            SharedWidgetStore.save(auth: auth, gateways: gateways, messageCount: messages.count, voicemailCount: voicemail.messages.count)
             if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
             if pendingNotification != nil { processPendingNotification() }
             return true

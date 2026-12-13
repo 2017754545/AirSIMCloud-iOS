@@ -62,6 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          sips -z 1024 1024 v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
           case "$PROJECT_SPEC" in project.yml|project-testflight.yml) ;; *) exit 1;; esac
           cd v2/ios && xcodegen generate --spec "$PROJECT_SPEC"
       - name: Build iPhone Release

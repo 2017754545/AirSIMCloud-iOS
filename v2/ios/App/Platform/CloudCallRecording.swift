@@ -155,6 +155,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 }
             }
             activeURL = url; startedAt = Date(); recording = true; message = nil
+            if let startedAt { TaskLiveActivity.set(.recording, stage: .active, startedAt: startedAt) }
         } catch { writer = nil; message = "无法开始录音，请检查本机存储空间" }
     }
     func append(_ data: Data, remote: Bool, segment: String = "continuous") {
@@ -164,6 +165,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
     func stop() {
         guard recording, let writer else { return }
         let savedOwner = owner
+        TaskLiveActivity.set(.recording, stage: .saving, startedAt: startedAt ?? Date())
         recording = false; saving = true; self.writer = nil; startedAt = nil
         message = "正在保存双方录音…"
         writer.finish { [weak self] success, partial in
@@ -171,6 +173,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 guard let self else { return }
                 self.saving = false; self.activeURL = nil
                 if self.owner == savedOwner {
+                    TaskLiveActivity.set(.recording, stage: success ? .completed : .failed, startedAt: Date())
                     self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，临时音频已清理"
                 }
                 self.reload()

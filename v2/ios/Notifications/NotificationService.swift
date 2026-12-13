@@ -1,5 +1,6 @@
 import UserNotifications
 import AirSIMMedia
+import CryptoKit
 
 /// Until local decryption has authenticated the tenant, member and pinned peer,
 /// a relay-supplied preview must never be rendered as trusted SMS content.
@@ -13,6 +14,8 @@ final class NotificationService: UNNotificationServiceExtension {
         content.subtitle=""
         content.body="收到一条新消息，请打开 Voxora 查看"
         content.attachments=[]
+        content.categoryIdentifier="VOXORA_SMS"
+        content.threadIdentifier="voxora-sms"
         finishLock.lock()
         completion=contentHandler;safeContent=content.copy() as? UNNotificationContent
         finishLock.unlock()
@@ -28,6 +31,8 @@ final class NotificationService: UNNotificationServiceExtension {
                 direction:m.direction,peer:m.peer,occurredAt:m.occurredAt)
             let text=try message.open(record:record,expected:expected,now:Int64(now))
             guard let current=try E2EPreviewKeychain.owner(now:Date().timeIntervalSince1970*1000),current.matches(owner) else {finish();return}
+            let scopeData=try JSONEncoder().encode([owner.accountID,owner.principalID,owner.deviceID,m.gatewayID,m.lineID,m.peer])
+            content.threadIdentifier="voxora-sms-"+SHA256.hash(data:scopeData).map{String(format:"%02x",$0)}.joined()
             content.subtitle=m.peer;content.body=String(text.prefix(500))
         }catch { /* Missing, expired or mismatched local trust keeps a generic notification. */ }
         finish(content)

@@ -2,6 +2,12 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class NativeLoginTests: XCTestCase {
+    func testEnrollmentUsesCurrentAccountPasswordWithoutLoginDeviceOrSessionReplacement() throws {
+        let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
+        let request = NativeEnrollmentRequest(kind: .apple, username: "tester01", password: "disposable password")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(request)) as? [String: String])
+        XCTAssertEqual(body, ["kind": "apple", "username": "tester01", "password": "disposable password"])
+    }
     func testNativeProofPreservesWebAuthnKeysAndNeverIncludesPasswordOrOTP() throws {
         let login = try LoginRequest.make(account: nil, member: "tester01", device: nil, password: "never-send-this", totp: "123456", rememberDevice: true)
         let proof = NativeLoginProof(kind: .passkey, operation: String(repeating: "a", count: 32), credential: [

@@ -180,12 +180,21 @@ struct ChangePasswordView: View {
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "修改密码") {
-            Section { NativeValueRow(title: "验证方式", value: model.profile?.loginVerification == .email ? "密码与邮箱验证码" : "密码与验证码") }
+            Section { NativeValueRow(title: "验证方式", value: model.profile?.loginVerification == .password ? "用户名与密码" : model.profile?.loginVerification == .email ? "密码与邮箱验证码" : "密码与验证码") }
             Button("重新验证身份") { model.needsReauthentication = true }.buttonStyle(.borderless)
             SecureField("新密码（至少 12 位）", text: $password, prompt: Text("新密码（至少 12 位）").foregroundColor(p.subtle))
                 .textContentType(.newPassword).accessibilityIdentifier("password.new")
             SecureField("再次输入新密码", text: $repeated, prompt: Text("再次输入新密码").foregroundColor(p.subtle))
                 .textContentType(.newPassword).accessibilityIdentifier("password.repeat")
+            if !password.isEmpty {
+                Label(AccountFormValidation.password(password) ? "密码长度符合要求" : "请使用至少 12 个字符",
+                    systemImage: AccountFormValidation.password(password) ? "checkmark.circle" : "info.circle")
+                    .font(.footnote).foregroundStyle(AccountFormValidation.password(password) ? p.positive : p.negative)
+                    .accessibilityIdentifier("password.strength")
+            }
+            if !repeated.isEmpty && password != repeated {
+                Text("两次输入的密码不一致").font(.footnote).foregroundStyle(p.negative).accessibilityIdentifier("password.mismatch")
+            }
             Text("修改成功后，当前成员的所有设备都会退出登录。验证身份后，请在五分钟内完成修改。")
                 .font(.footnote).foregroundStyle(p.subtle)
             Button("确认修改") { confirm = true }.buttonStyle(.borderless)

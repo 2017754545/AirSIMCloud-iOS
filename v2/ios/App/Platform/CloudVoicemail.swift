@@ -384,14 +384,28 @@ private extension Data {
                                 if let existing = try await self.files.existing(owner: auth.owner, gateway: gateway.id, item: item) { memo = existing }
                                 else {
                                     let plan = try await self.files.begin(owner: auth.owner, gateway: gateway.id, item: item)
+                                    let transferStarted = Date()
+                                    var shownPercent = -1
+                                    TaskLiveActivity.set(.voicemail, stage: .active, startedAt: transferStarted, percent: 0)
                                     do {
                                         for offset in stride(from: 0, to: item.bytes, by: 16384) {
                                             try self.check(auth); var params = plan.params; params.offset = offset
                                             let chunk = try await self.rpc(VoicemailChunk.self, method: "read", gateway: gateway.id, params: params, auth: auth)
                                             try await self.files.append(chunk, token: plan.token)
+                                            try self.check(auth)
+                                            let percent = min(99, (offset + chunk.bytes) * 100 / item.bytes)
+                                            if percent / 10 != shownPercent / 10 {
+                                                shownPercent = percent
+                                                TaskLiveActivity.set(.voicemail, stage: .active, startedAt: transferStarted, percent: percent)
+                                            }
                                         }
                                         memo = try await self.files.finish(token: plan.token)
-                                    } catch { await self.files.cancel(token: plan.token); throw error }
+                                        try self.check(auth)
+                                        TaskLiveActivity.set(.voicemail, stage: .completed, startedAt: transferStarted, percent: 100)
+                                    } catch {
+                                        if self.identity == auth.identity { TaskLiveActivity.set(.voicemail, stage: .failed, startedAt: transferStarted) }
+                                        await self.files.cancel(token: plan.token); throw error
+                                    }
                                 }
                                 try await self.ack(memo, auth: auth)
                             }
@@ -405,6 +419,7 @@ private extension Data {
                     }
                 }
                 let refreshed = try await self.files.load(auth.owner); try self.check(auth); self.messages = refreshed
+                SharedWidgetStore.save(auth: auth, gateways: gateways, voicemailCount: refreshed.count)
                 self.status = gateways.contains { $0.capabilities.contains("voicemail") }
                     ? (self.gatewayErrors.isEmpty ? "已同步；网关仅在此 iPhone 保存并校验成功后删除原件" : "部分网关尚未同步，原件保留在网关")
                     : (gateways.isEmpty ? "本机留言可离线播放；联网后继续同步" : "当前网关尚未提供语音信箱，本机已有留言会保留")

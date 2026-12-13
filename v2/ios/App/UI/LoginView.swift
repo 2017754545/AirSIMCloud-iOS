@@ -8,6 +8,7 @@ struct LoginView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("cloud-v2-member") private var member = ""
     @State private var password = ""
+    @State private var passwordVisible = false
     @State private var totp = ""
     @State private var verification = LoginVerification()
     @State private var nativeAuthorization = NativeLoginAuthorization()
@@ -26,7 +27,6 @@ struct LoginView: View {
                     backdrop
                     ScrollView {
                         VStack(spacing: 24) {
-                            brand
                             card
                             footer
                         }.frame(maxWidth: 480)
@@ -49,7 +49,7 @@ struct LoginView: View {
                     .padding(.horizontal, 20).frame(minHeight: 44).background(.bar)
             }
         }
-        .onDisappear { focusedField = nil }
+        .onDisappear { focusedField = nil; passwordVisible = false }
         .task {
             #if DEBUG
             if store.previewMode { verification.usePreview(passwordOnly: ProcessInfo.processInfo.environment["VOXORA_PASSWORD_LOGIN_PREVIEW"] == "1"); return }
@@ -75,22 +75,35 @@ struct LoginView: View {
         }.foregroundStyle(p.text)
     }
     private var card: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 20) {
+            brand
             VStack(alignment: .leading, spacing: 6) {
-                Text("登录 Voxora").font(.title.weight(.semibold))
+                Text("登录").font(.title3.weight(.semibold))
                 Text("让声音连接世界").font(.subheadline).foregroundStyle(p.subtle)
             }
             VStack(spacing: 12) {
-                inputSurface {
+                inputSurface(label: member.isEmpty ? "" : "用户名") {
                     TextField("用户名", text: $member).textContentType(.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focusedField, equals: .member).submitLabel(.next)
                         .onSubmit { focusedField = .password }.accessibilityIdentifier("login.member").id(Field.member)
                 }
-                inputSurface {
+                inputSurface(label: password.isEmpty ? "" : "密码") {
+                    HStack(spacing: 8) {
+                    if passwordVisible {
+                        TextField("密码", text: $password).textContentType(.password)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focusedField, equals: .password).submitLabel(.done)
+                            .accessibilityIdentifier("login.password")
+                    } else {
                     SecureField("密码", text: $password).textContentType(.password)
                         .focused($focusedField, equals: .password).submitLabel(needsCode ? .next : .done)
                         .onSubmit { focusedField = needsCode ? .totp : nil }.accessibilityIdentifier("login.password").id(Field.password)
+                    }
+                    Button { passwordVisible.toggle() } label: {
+                        Image(systemName: passwordVisible ? "eye.slash" : "eye").foregroundStyle(p.subtle).frame(width: 44, height: 44)
+                    }.buttonStyle(.plain).accessibilityLabel(passwordVisible ? "隐藏密码" : "显示密码")
+                    }.id(Field.password)
                 }
                 if needsCode {
                     inputSurface {
@@ -111,7 +124,7 @@ struct LoginView: View {
                 }
             }
             Button(action: submit) {
-                Text(store.busy ? "正在登录…" : "登录").font(.headline)
+                Text(store.busy ? "正在登录…" : "登录").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48)
                     .background(LinearGradient(colors: [Color(hex: 0x087CFB), Color(hex: 0x075DEB)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 16))
             }.buttonStyle(.plain).disabled(!canSubmit).opacity(canSubmit ? 1 : 0.55).accessibilityIdentifier("login.submit")
@@ -134,10 +147,13 @@ struct LoginView: View {
         }.padding(24).foregroundStyle(p.text).modifier(LoginGlassCard())
             .accessibilityElement(children: .contain).accessibilityIdentifier("login.card")
     }
-    private func inputSurface<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content().font(.body).padding(.horizontal, 16).frame(minHeight: 56)
+    private func inputSurface<Content: View>(label: String = "", @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if !label.isEmpty { Text(label).font(.caption2).foregroundStyle(p.subtle).accessibilityHidden(true) }
+            content().font(.subheadline)
+        }.padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 56)
             .background(Color.white.opacity(dark ? 0.09 : 0.66), in: RoundedRectangle(cornerRadius: 18))
-            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(dark ? 0.14 : 0.72), lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(dark ? 0.10 : 0.16), lineWidth: 0.5) }
     }
     private func nativeButton(_ kind: NativeLoginKind, symbol: String, label: String, id: String) -> some View {
         Button {
@@ -148,7 +164,7 @@ struct LoginView: View {
                 .foregroundStyle(kind == .passkey ? p.tint : p.text)
                 .frame(width: 44, height: 44)
                 .background(Color.white.opacity(dark ? 0.20 : 0.65), in: Circle())
-                .overlay { Circle().strokeBorder(Color.white.opacity(dark ? 0.20 : 0.75), lineWidth: 1) }
+                .overlay { Circle().strokeBorder(Color.white.opacity(dark ? 0.10 : 0.16), lineWidth: 0.5) }
         }.buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(id)
             .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
