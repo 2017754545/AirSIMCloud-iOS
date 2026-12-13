@@ -177,15 +177,24 @@ struct ChangePasswordView: View {
     @State private var password = ""
     @State private var repeated = ""
     @State private var confirm = false
+    private enum Field: Hashable { case password, repeated }
+    @FocusState private var focused: Field?
+    @ScaledMetric(relativeTo: .body) private var inputSize: CGFloat = 16
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "修改密码") {
             Section { NativeValueRow(title: "验证方式", value: model.profile?.loginVerification == .password ? "用户名与密码" : model.profile?.loginVerification == .email ? "密码与邮箱验证码" : "密码与验证码") }
             Button("重新验证身份") { model.needsReauthentication = true }.buttonStyle(.borderless)
-            SecureField("新密码（至少 12 位）", text: $password, prompt: Text("新密码（至少 12 位）").foregroundColor(p.subtle))
-                .textContentType(.newPassword).accessibilityIdentifier("password.new")
-            SecureField("再次输入新密码", text: $repeated, prompt: Text("再次输入新密码").foregroundColor(p.subtle))
-                .textContentType(.newPassword).accessibilityIdentifier("password.repeat")
+            FloatingLabelField(title: "新密码（至少 12 位）", hasText: !password.isEmpty, focused: focused == .password) {
+                SecureField("", text: $password).textContentType(.newPassword).font(.system(size: inputSize)).frame(minHeight: 44)
+                    .focused($focused, equals: .password).submitLabel(.next).onSubmit { focused = .repeated }
+                    .accessibilityLabel("新密码（至少 12 位）").accessibilityIdentifier("password.new")
+            }.listRowSeparator(.hidden)
+            FloatingLabelField(title: "再次输入新密码", hasText: !repeated.isEmpty, focused: focused == .repeated) {
+                SecureField("", text: $repeated).textContentType(.newPassword).font(.system(size: inputSize)).frame(minHeight: 44)
+                    .focused($focused, equals: .repeated).submitLabel(.done).onSubmit { focused = nil }
+                    .accessibilityLabel("再次输入新密码").accessibilityIdentifier("password.repeat")
+            }.listRowSeparator(.hidden)
             if !password.isEmpty {
                 Label(AccountFormValidation.password(password) ? "密码长度符合要求" : "请使用至少 12 个字符",
                     systemImage: AccountFormValidation.password(password) ? "checkmark.circle" : "info.circle")
@@ -201,6 +210,12 @@ struct ChangePasswordView: View {
                 .disabled(model.busy || !AccountFormValidation.password(password) || password != repeated)
                 .accessibilityIdentifier("password.submit")
         }.navigationBarTitleDisplayMode(.inline).modifier(AccountFeedback(model: model, store: store))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if focused != nil {
+                    HStack { Spacer(); Button("完成") { focused = nil }.accessibilityIdentifier("password.dismissKeyboard") }
+                        .padding(.horizontal, 20).frame(minHeight: 44).background(.bar)
+                }
+            }
             .task(id: store.credentials?.identity) { await model.loadProfile(store) }
             .confirmationDialog("修改密码并退出所有设备", isPresented: $confirm, titleVisibility: .visible) {
                 Button("确认修改", role: .destructive) {
@@ -303,23 +318,31 @@ private struct AccountReauthenticationView: View {
     @State private var totp = ""
     @State private var error: String?
     @State private var verification = LoginVerification()
-    @FocusState private var editing: Bool
+    private enum Field: Hashable { case password, code }
+    @FocusState private var editing: Field?
+    @ScaledMetric(relativeTo: .body) private var inputSize: CGFloat = 16
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
     var body: some View {
         NativeSettingsPage(title: "验证身份") {
             Text(store.credentials?.session.loginName ?? "验证当前账号").font(.headline)
-            SecureField("当前密码", text: $password, prompt: Text("当前密码").foregroundColor(p.subtle)).textContentType(.password).focused($editing)
+            FloatingLabelField(title: "当前密码", hasText: !password.isEmpty, focused: editing == .password) {
+                SecureField("", text: $password).textContentType(.password).font(.system(size: inputSize))
+                    .focused($editing, equals: .password).accessibilityLabel("当前密码")
+            }.listRowSeparator(.hidden)
             if verification.mode != .password {
-            TextField(verification.codePrompt, text: $totp).textContentType(.oneTimeCode).keyboardType(.numberPad).focused($editing)
-                .onChange(of: totp) { _, value in let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)); if digits != value { totp = digits } }
+                FloatingLabelField(title: verification.codePrompt, hasText: !totp.isEmpty, focused: editing == .code) {
+                    TextField("", text: $totp).textContentType(.oneTimeCode).keyboardType(.numberPad)
+                        .font(.system(size: inputSize)).focused($editing, equals: .code).accessibilityLabel(verification.codePrompt)
+                        .onChange(of: totp) { _, value in let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)); if digits != value { totp = digits } }
+                }.listRowSeparator(.hidden)
             }
             if verification.mode == .email {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let wait = max(0, Int(ceil(verification.resendAt.timeIntervalSince(context.date))))
                     Button(wait > 0 ? "\(wait) 秒后重新发送" : "发送邮箱验证码") {
                         guard let auth = store.credentials else { return }
-                        editing = false; totp = ""
+                        editing = nil; totp = ""
                         Task { await verification.send(store.api, account: auth.session.accountId, member: auth.session.principalId, device: auth.session.deviceId, password: password) }
                     }.disabled(wait > 0 || verification.sending || password.isEmpty)
                 }
@@ -335,19 +358,23 @@ private struct AccountReauthenticationView: View {
                 }
             }.buttonStyle(.borderless).disabled(store.busy || verification.sending || !verification.canSubmit || password.isEmpty || (verification.mode != .password && totp.count != 6))
         }.navigationBarTitleDisplayMode(.inline).toolbar { Button("取消") { dismiss() } }
-            .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { editing = false } } }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if editing != nil { HStack { Spacer(); Button("完成") { editing = nil } }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar) }
+            }
             .task { await verification.load(store.api) }
             .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
             .onDisappear { password = ""; totp = "" }
     }
 }
 private struct AccountInput: View {
-    @Environment(\.palette) private var p
+    @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .body) private var inputSize: CGFloat = 16
     let title: String
     @Binding var text: String
     var body: some View {
-        TextField(title, text: $text, prompt: Text(title).foregroundColor(p.subtle)).font(.body)
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
-
+        FloatingLabelField(title: title, hasText: !text.isEmpty, focused: focused) {
+            TextField("", text: $text).font(.system(size: inputSize)).focused($focused).accessibilityLabel(title)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+        }.listRowSeparator(.hidden)
     }
 }

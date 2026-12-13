@@ -248,24 +248,31 @@ struct NativeEnrollmentVerificationView: View {
     @State private var password = ""
     @State private var working = false
     @State private var error: String?
-    @FocusState private var focused: Bool
+    private enum Field: Hashable { case username, password }
+    @FocusState private var focused: Field?
+    @ScaledMetric(relativeTo: .body) private var inputSize: CGFloat = 16
     let verify: (String, String) async throws -> Void
     var body: some View {
         NavigationStack {
             NativeSettingsPage(title: "验证当前账号") {
                 Section {
                     Text(kind == .passkey ? "验证后设置通行密钥" : "验证后绑定 Apple 账号").font(.subheadline)
-                    TextField("用户名", text: $username).textContentType(.username)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 44)
-                        .accessibilityIdentifier("nativeBinding.username")
-                    SecureField("当前密码", text: $password).textContentType(.password)
-                        .focused($focused).submitLabel(.done).frame(minHeight: 44)
-                        .accessibilityIdentifier("nativeBinding.password")
+                    FloatingLabelField(title: "用户名", hasText: !username.isEmpty, focused: focused == .username) {
+                        TextField("", text: $username).textContentType(.username).font(.system(size: inputSize)).frame(minHeight: 44)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused, equals: .username)
+                            .submitLabel(.next).onSubmit { focused = .password }
+                            .accessibilityLabel("用户名").accessibilityIdentifier("nativeBinding.username")
+                    }.listRowSeparator(.hidden)
+                    FloatingLabelField(title: "当前密码", hasText: !password.isEmpty, focused: focused == .password) {
+                        SecureField("", text: $password).textContentType(.password).font(.system(size: inputSize)).frame(minHeight: 44)
+                            .focused($focused, equals: .password).submitLabel(.done).onSubmit { focused = nil }
+                            .accessibilityLabel("当前密码").accessibilityIdentifier("nativeBinding.password")
+                    }.listRowSeparator(.hidden)
                 } footer: { Text("只校验当前账号，验证后直接继续绑定。") }
                 if let error { Section { Text(error).font(.footnote).foregroundStyle(p.negative).accessibilityIdentifier("nativeBinding.error") } }
                 Section {
                     Button(working ? "正在验证…" : "验证并继续") {
-                        focused = false; working = true; error = nil
+                        focused = nil; working = true; error = nil
                         Task { @MainActor in
                             defer { password = ""; working = false }
                             do { try await verify(username.trimmingCharacters(in: .whitespacesAndNewlines), password); dismiss() }
@@ -278,8 +285,8 @@ struct NativeEnrollmentVerificationView: View {
             }.toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { password = ""; dismiss() }.disabled(working) }
             }.safeAreaInset(edge: .bottom, spacing: 0) {
-                if focused {
-                    HStack { Spacer(); Button("完成") { focused = false }.accessibilityIdentifier("nativeBinding.dismissKeyboard") }
+                if focused != nil {
+                    HStack { Spacer(); Button("完成") { focused = nil }.accessibilityIdentifier("nativeBinding.dismissKeyboard") }
                         .padding(.horizontal, 20).frame(minHeight: 44).background(.bar)
                 }
             }

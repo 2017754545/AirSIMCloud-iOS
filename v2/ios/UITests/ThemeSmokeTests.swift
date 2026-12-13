@@ -1,6 +1,31 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testPasswordFormRetainsFieldMeaningAndRejectsMismatchAcrossAppearances() {
+        for theme in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "password"
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launch()
+            let password = app.secureTextFields["password.new"], repeated = app.secureTextFields["password.repeat"]
+            XCTAssertTrue(password.waitForExistence(timeout: 10))
+            password.tap(); password.typeText("disposable-password")
+            XCTAssertEqual(password.label, "新密码（至少 12 位）")
+            let done = app.buttons["password.dismissKeyboard"]
+            XCTAssertTrue(done.isHittable); done.tap()
+            repeated.tap(); repeated.typeText("different-password")
+            XCTAssertEqual(repeated.label, "再次输入新密码")
+            XCTAssertTrue(done.isHittable); done.tap()
+            let mismatch = app.descendants(matching: .any)["password.mismatch"]
+            for _ in 0..<3 where !mismatch.isHittable { app.swipeUp() }
+            XCTAssertTrue(mismatch.exists)
+            XCTAssertFalse(app.buttons["password.submit"].isEnabled)
+            XCTAssertFalse(app.textFields["login.member"].exists)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "floating-password-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testNativeBindingVerifiesInPlaceWithoutOpeningLoginOrRequestingCode() {
         for kind in ["passkey", "apple"] {
             let app = XCUIApplication()
@@ -821,6 +846,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertFalse(app.textFields["login.totp"].exists)
         member.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let focused = XCTAttachment(screenshot: app.screenshot()); focused.name = "login-floating-focus"; focused.lifetime = .keepAlways; add(focused)
         member.typeText("demouser")
         let done = app.buttons["login.dismissKeyboard"]
         XCTAssertTrue(done.isHittable); done.tap()
@@ -832,6 +858,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertLessThanOrEqual(password.frame.maxY, done.frame.minY + 1, "The focused password field must stay above the keyboard toolbar")
         let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-keyboard-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
         done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(member.label, "用户名"); XCTAssertEqual(password.label, "密码")
         let submit = app.buttons["login.submit"]
         XCTAssertTrue(submit.isHittable); XCTAssertGreaterThanOrEqual(submit.frame.height, 40); XCTAssertLessThanOrEqual(submit.frame.height, 64)
         let form = XCTAttachment(screenshot: app.screenshot()); form.name = "login-unified-fields"; form.lifetime = .keepAlways; add(form)

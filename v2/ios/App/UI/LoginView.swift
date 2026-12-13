@@ -83,24 +83,24 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("登录").font(.title3.weight(.semibold))
             VStack(spacing: 12) {
-                inputSurface(label: member.isEmpty ? "" : "用户名") {
-                    TextField("用户名", text: $member).textContentType(.username)
-                        .font(.system(size: inputFontSize))
+                FloatingLabelField(title: "用户名", hasText: !member.isEmpty, focused: focusedField == .member) {
+                    TextField("", text: $member).textContentType(.username).accessibilityLabel("用户名")
+                        .font(.system(size: inputFontSize)).frame(minHeight: 44)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focusedField, equals: .member).submitLabel(.next)
                         .onSubmit { focusedField = .password }.accessibilityIdentifier("login.member").id(Field.member)
                 }
-                inputSurface(label: password.isEmpty ? "" : "密码") {
+                FloatingLabelField(title: "密码", hasText: !password.isEmpty, focused: focusedField == .password) {
                     HStack(spacing: 8) {
                     if passwordVisible {
-                        TextField("密码", text: $password).textContentType(.password)
+                        TextField("", text: $password).textContentType(.password).accessibilityLabel("密码")
                             .font(.system(size: inputFontSize))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .focused($focusedField, equals: .password).submitLabel(.done)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("login.password")
                     } else {
-                    SecureField("密码", text: $password).textContentType(.password)
+                    SecureField("", text: $password).textContentType(.password).accessibilityLabel("密码")
                         .font(.system(size: inputFontSize))
                         .focused($focusedField, equals: .password).submitLabel(needsCode ? .next : .done)
                         .frame(minHeight: 44)
@@ -112,8 +112,9 @@ struct LoginView: View {
                     }.id(Field.password)
                 }
                 if needsCode {
-                    inputSurface {
-                        TextField(verification.codePrompt, text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    FloatingLabelField(title: verification.codePrompt, hasText: !totp.isEmpty, focused: focusedField == .totp) {
+                        TextField("", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            .font(.system(size: inputFontSize)).accessibilityLabel(verification.codePrompt)
                             .focused($focusedField, equals: .totp).accessibilityIdentifier("login.totp").id(Field.totp)
                             .onChange(of: totp) { _, value in
                                 let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
@@ -152,14 +153,6 @@ struct LoginView: View {
             }
         }.padding(24).foregroundStyle(p.text).modifier(LoginGlassCard())
             .accessibilityElement(children: .contain).accessibilityIdentifier("login.card")
-    }
-    private func inputSurface<Content: View>(label: String = "", @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label.isEmpty ? " " : label).font(.caption2).foregroundStyle(p.subtle).accessibilityHidden(true)
-            content().font(.subheadline).frame(minHeight: 44)
-        }.padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 56)
-            .background(Color.white.opacity(dark ? 0.09 : 0.66), in: RoundedRectangle(cornerRadius: 18))
-            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(dark ? 0.10 : 0.16), lineWidth: 0.5) }
     }
     private func nativeButton(_ kind: NativeLoginKind, symbol: String, label: String, id: String) -> some View {
         Button {
