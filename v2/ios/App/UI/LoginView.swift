@@ -29,10 +29,11 @@ struct LoginView: View {
                     backdrop
                     ScrollView {
                         VStack(spacing: 24) {
-                            footer.hidden().accessibilityHidden(true)
+                            brand(iconSize: availableHeight < 650 ? 72 : 88)
                             card
                             footer
                         }.frame(maxWidth: 480)
+                            .accessibilityElement(children: .contain).accessibilityIdentifier("login.content")
                             .padding(.horizontal, geometry.size.width < 375 ? 16 : 24)
                             .padding(.vertical, 24)
                             .frame(minHeight: availableHeight, alignment: .center)
@@ -69,21 +70,18 @@ struct LoginView: View {
                 Circle().fill(Color.cyan.opacity(dark ? 0.08 : 0.06)).frame(width: 340, height: 340).blur(radius: 70).offset(x: -160, y: -80)
             }.ignoresSafeArea().accessibilityHidden(true)
     }
-    private var brand: some View {
-        HStack(spacing: 10) {
-            Image("VOXORAMark").resizable().scaledToFit().frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
+    private func brand(iconSize: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            Image("VOXORAMark").resizable().scaledToFit().frame(width: iconSize, height: iconSize)
+                .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.23)).accessibilityHidden(true)
             Text("Voxora").font(.title2.weight(.semibold))
-            Spacer(minLength: 0)
-        }.foregroundStyle(p.text)
+            Text("让声音连接世界").font(.subheadline).foregroundStyle(p.subtle)
+        }.frame(maxWidth: .infinity).foregroundStyle(p.text)
+            .accessibilityElement(children: .contain).accessibilityIdentifier("login.brand")
     }
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
-            brand
-            VStack(alignment: .leading, spacing: 6) {
-                Text("登录").font(.title3.weight(.semibold))
-                Text("让声音连接世界").font(.subheadline).foregroundStyle(p.subtle)
-            }
+            Text("登录").font(.title3.weight(.semibold))
             VStack(spacing: 12) {
                 inputSurface(label: member.isEmpty ? "" : "用户名") {
                     TextField("用户名", text: $member).textContentType(.username)

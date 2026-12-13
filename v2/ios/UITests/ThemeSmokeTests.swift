@@ -725,8 +725,11 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
         let viewport = app.scrollViews["login.viewport"]
         let card = app.otherElements["login.card"]
+        let content = app.otherElements["login.content"], brand = app.otherElements["login.brand"]
         XCTAssertTrue(card.exists)
-        XCTAssertEqual(card.frame.midY, viewport.frame.midY, accuracy: 20, "The glass card must center in the available safe area")
+        XCTAssertTrue(brand.exists)
+        XCTAssertLessThan(brand.frame.maxY, card.frame.minY, "The larger app identity must sit above the glass card")
+        XCTAssertEqual(content.frame.midY, viewport.frame.midY, accuracy: 20, "The complete login composition must center in the available safe area")
         XCTAssertTrue(submit.isHittable)
         XCTAssertLessThan(password.frame.maxY, submit.frame.minY)
         XCTAssertLessThan(submit.frame.maxY, passkey.frame.minY)
