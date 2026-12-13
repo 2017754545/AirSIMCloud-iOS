@@ -52,7 +52,7 @@ Speech and interpretation start when you enable them using system Speech/Transla
 
 Apple APNs/PushKit deliver message alerts and call wakeups, processing tokens, timing and necessary routing information. Supported encrypted previews are decrypted in the local notification extension, subject to system preview settings. Lock-screen display, screen sharing and screenshots may disclose displayed content to others.
 
-Widgets share scoped gateway counts, online counts and update times with extensions in the same App Group; they do not receive message bodies, recordings or raw keys. Signing out clears the shared snapshot.
+Widgets share scoped gateway/online counts, synchronized-message and locally stored voicemail counts and update times with extensions in the same App Group. They receive no contact names, phone numbers, message bodies, recordings or raw keys. iPhone Live Activities use only generic local task state such as recording/timing/saving or voicemail-transfer progress on the Lock Screen and Dynamic Island, without communication content or account identifiers. System settings and availability may limit or disable these surfaces. Signing out or switching accounts clears shared state and ends Live Activities.
 
 When you choose to share or export recordings, contacts or diagnostics, recipients and selected apps process their copies under their rules. Diagnostic exports contain permission/switch/status/count summaries rather than automatically including private numbers, content or keys.
 
