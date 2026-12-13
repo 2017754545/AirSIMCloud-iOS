@@ -6,6 +6,7 @@ struct LoginView: View {
     @Environment(\.palette) private var p
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var inputFontSize: CGFloat = 16
     @AppStorage("cloud-v2-member") private var member = ""
     @State private var password = ""
     @State private var passwordVisible = false
@@ -23,6 +24,7 @@ struct LoginView: View {
     var body: some View {
         ScrollViewReader { proxy in
             GeometryReader { geometry in
+                let availableHeight = geometry.size.height.isFinite ? max(0, geometry.size.height) : 0
                 ZStack {
                     backdrop
                     ScrollView {
@@ -33,7 +35,7 @@ struct LoginView: View {
                         }.frame(maxWidth: 480)
                             .padding(.horizontal, geometry.size.width < 375 ? 16 : 24)
                             .padding(.vertical, 24)
-                            .frame(minHeight: geometry.size.height, alignment: .center)
+                            .frame(minHeight: availableHeight, alignment: .center)
                             .frame(maxWidth: .infinity)
                     }.scrollDismissesKeyboard(.interactively)
                         .scrollBounceBehavior(.basedOnSize)
@@ -85,6 +87,7 @@ struct LoginView: View {
             VStack(spacing: 12) {
                 inputSurface(label: member.isEmpty ? "" : "用户名") {
                     TextField("用户名", text: $member).textContentType(.username)
+                        .font(.system(size: inputFontSize))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focusedField, equals: .member).submitLabel(.next)
                         .onSubmit { focusedField = .password }.accessibilityIdentifier("login.member").id(Field.member)
@@ -93,12 +96,14 @@ struct LoginView: View {
                     HStack(spacing: 8) {
                     if passwordVisible {
                         TextField("密码", text: $password).textContentType(.password)
+                            .font(.system(size: inputFontSize))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .focused($focusedField, equals: .password).submitLabel(.done)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("login.password")
                     } else {
                     SecureField("密码", text: $password).textContentType(.password)
+                        .font(.system(size: inputFontSize))
                         .focused($focusedField, equals: .password).submitLabel(needsCode ? .next : .done)
                         .frame(minHeight: 44)
                         .onSubmit { focusedField = needsCode ? .totp : nil }.accessibilityIdentifier("login.password")

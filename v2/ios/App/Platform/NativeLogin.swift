@@ -277,7 +277,11 @@ struct NativeEnrollmentVerificationView: View {
                 }.listRowBackground(Color.clear)
             }.toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { password = ""; dismiss() }.disabled(working) }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { focused = false } }
+            }.safeAreaInset(edge: .bottom, spacing: 0) {
+                if focused {
+                    HStack { Spacer(); Button("完成") { focused = false }.accessibilityIdentifier("nativeBinding.dismissKeyboard") }
+                        .padding(.horizontal, 20).frame(minHeight: 44).background(.bar)
+                }
             }
         }.interactiveDismissDisabled(working).onDisappear { password = "" }
     }

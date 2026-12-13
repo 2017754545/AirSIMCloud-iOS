@@ -147,7 +147,7 @@ struct NativeSettingsPage<Content: View>: View {
     var body: some View {
         GeometryReader { geometry in
             Form { content.listRowBackground(p.card.opacity(0.78)) }
-                .contentMargins(.horizontal, max(16, (geometry.size.width - 720) / 2), for: .scrollContent)
+                .contentMargins(.horizontal, geometry.size.width.isFinite ? min(max(0, geometry.size.width / 2), max(16, (geometry.size.width - 720) / 2)) : 0, for: .scrollContent)
         }
             .environment(\.nativeSettings, true)
             .font(.system(size: bodySize))

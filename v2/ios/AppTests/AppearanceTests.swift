@@ -9,7 +9,7 @@ final class AppearanceTests: XCTestCase {
         XCTAssertEqual(CloudTheme.system.resolved(for: .dark), .dark)
         XCTAssertEqual(CloudTheme.light.resolved(for: .dark), .light)
         XCTAssertEqual(CloudTheme.dark.resolved(for: .light), .dark)
-        XCTAssertEqual(CloudTheme.dark.palette.bg, 0x060b1b)
+        XCTAssertEqual(CloudTheme.dark.palette.bg, 0x0b1426)
         XCTAssertEqual(CloudTheme.allCases.map(\.name), ["跟随系统", "浅色", "深色"])
     }
     func testRetiredThemePreferencesMigrateToSupportedAppearance() {

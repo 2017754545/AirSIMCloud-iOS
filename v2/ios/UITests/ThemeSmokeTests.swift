@@ -14,7 +14,8 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertFalse(app.textFields["login.member"].exists); XCTAssertFalse(app.textFields["login.totp"].exists)
             XCTAssertFalse(app.buttons["nativeBinding.continue"].isEnabled)
             password.tap(); password.typeText("disposable-password")
-            if app.toolbars.buttons["完成"].exists { app.toolbars.buttons["完成"].tap() }
+            let done = app.buttons["nativeBinding.dismissKeyboard"]
+            XCTAssertTrue(done.isHittable); done.tap()
             let proceed = app.buttons["nativeBinding.continue"]
             if !proceed.isHittable { app.swipeUp() }
             XCTAssertTrue(proceed.isEnabled); proceed.tap()
