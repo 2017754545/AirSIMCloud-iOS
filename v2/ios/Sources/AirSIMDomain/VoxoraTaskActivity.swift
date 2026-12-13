@@ -4,7 +4,7 @@ import Foundation
 
 /// Only generic task state enters system surfaces. No communication content,
 /// numbers, account IDs, tokens or endpoint keys leave the private app store.
-public struct VoxoraTaskActivity: ActivityAttributes {
+public struct VoxoraTaskActivity: ActivityAttributes, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable { case recording, voicemail }
     public enum Stage: String, Codable, Hashable, Sendable { case active, waiting, saving, completed, failed }
     public struct ContentState: Codable, Hashable, Sendable {

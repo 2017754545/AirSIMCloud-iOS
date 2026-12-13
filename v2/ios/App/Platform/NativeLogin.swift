@@ -262,7 +262,7 @@ struct NativeEnrollmentVerificationView: View {
                         .focused($focused).submitLabel(.done).frame(minHeight: 44)
                         .accessibilityIdentifier("nativeBinding.password")
                 } footer: { Text("只校验当前账号，验证后直接继续绑定。") }
-                if let error { Section { Text(error).font(.footnote).foregroundStyle(p.negative) }.accessibilityIdentifier("nativeBinding.error") }
+                if let error { Section { Text(error).font(.footnote).foregroundStyle(p.negative).accessibilityIdentifier("nativeBinding.error") } }
                 Section {
                     Button(working ? "正在验证…" : "验证并继续") {
                         focused = false; working = true; error = nil

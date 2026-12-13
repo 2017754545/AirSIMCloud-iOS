@@ -245,7 +245,6 @@ enum CloudError: LocalizedError {
         switch self {
         case .server(let code, let status):
             switch code {
-            case "recent_login_required": return "请先重新验证当前账号，再设置或移除快捷登录。"
             case "login_method_unavailable": return "此登录方式暂不可用，请使用账号密码。"
             case "credential_limit": return "已达到通行密钥数量上限，请先移除旧密钥。"
 
