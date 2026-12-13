@@ -1,18 +1,18 @@
 # Privacy statement
 
-2026-12-12 · Hank ZHONG
+2026-12-14 · Hank ZHONG
 
 ## Scope and contact
 
-Effective and updated: 2026-12-12. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.
+Effective and updated: 2026-12-13. Operator: Hank ZHONG. Privacy, access and deletion requests: zhong.hx@outlook.com.
 
 This statement covers the Voxora iPhone app, Android and Linux gateways, and the accompanying service operated by the provider. Separate deployments, legacy products and external platforms have their own operators and policies.
 
 ## Accounts and devices
 
-We process usernames, salted one-way password verifiers, sessions and revocation records for sign-in, member permissions and security actions. This release signs in with a username and password without an email code. Clients do not retain login passwords long term.
+We process usernames, salted one-way password verifiers, sessions and revocation records for iPhone sign-in, permissions and security actions. iPhone supports username/password or previously bound passkeys and Sign in with Apple, without an email code. Clients do not retain account passwords long term. Android is authorized by scanning its QR from a signed-in iPhone and stores device-specific gateway authority, without requesting or storing the account password.
 
-Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. Join challenges last five minutes; renewing a join code invalidates the previous code.
+Tenant, member, logical-device, gateway and SIM-line identifiers; device names; OS/app versions; availability; carriers; line numbers and operational diagnostics support pairing, line selection, status and troubleshooting. A pairing QR lasts at most five minutes and binds one enrollment. Refresh, expiry, revocation or completion prevents reuse for another binding.
 
 Optional passkeys keep private keys in your system credential manager; Voxora stores verification public keys and opaque identifiers, not Face ID, fingerprints or device passcodes. Optional Sign in with Apple authenticates through Apple. The server verifies the signature, application audience, random challenge and expiry, storing a keyed hash of the Apple subject without requesting Apple email or name. Initial binding requires your current account identity; matching email never merges accounts or tenants. Your credential manager may synchronize passkeys across personal devices under your settings. Native sign-in challenges expire after three minutes and are single-use.
 
@@ -20,7 +20,7 @@ Optional passkeys keep private keys in your system credential manager; Voxora st
 
 Calls and SMS require counterpart numbers, selected lines, timestamps, states, delivery identifiers, call generations and control commands. The service processes this metadata. Encryption at rest does not make metadata inaccessible to its operator.
 
-With the accompanying service and correctly configured trusted endpoint public keys, SMS bodies, live-media key material and voicemail transfers receive endpoint encryption. Missing trusted keys cause communication to fail closed rather than falling back to plaintext. Join-code entry or administrator approval does not disclose endpoint private keys or establish key trust.
+With the accompanying service and correctly configured trusted endpoint public keys, SMS bodies, live-media key material and voicemail transfers receive endpoint encryption. Missing trusted keys fail closed without plaintext fallback. During QR pairing, each endpoint generates its own private key locally; high-entropy QR bootstrap material authenticates enrollment and keys are protected automatically. Endpoint private keys never enter the QR, relay or other endpoint. A relay-supplied public key or administrator approval alone does not establish key trust.
 
 The protected application leg is between iPhone and authorized gateway. It does not extend that protection to a compromised endpoint, its operating system, the carrier, the remote caller, or the cellular/PSTN leg. Numbers, timing, traffic sizes and routing metadata are distinct from encrypted content. Protect device passcodes and the source of trusted public keys.
 
@@ -28,7 +28,7 @@ The protected application leg is between iPhone and authorized gateway. It does 
 
 Contacts support the on-device list, caller-name matching, number selection, and contact changes you confirm. Voxora does not upload the entire address book as a cloud directory. Numbers you select for calls or SMS enter that communication flow.
 
-Contact photos are chosen or captured through system contact-editing flows; there is no cloud photo album. Camera and photo access are not needed to sign in, view messages or answer an audio call. System contact synchronization follows your OS/account settings.
+Contact photos are chosen or captured through system contact-editing flows; there is no cloud photo album. iPhone also uses its camera to scan the Android gateway pairing QR. Camera frames are parsed locally without uploading video or photos. Refusing camera access prevents new QR pairing, while sign-in, message viewing and communication through an already correctly paired gateway remain available. System contact synchronization follows your OS/account settings.
 
 ## Prefix lookup and server cache
 
@@ -92,8 +92,4 @@ Where applicable, you may request access, correction, deletion, restriction or o
 
 This service is not designed for children. Minors must meet local minimum-age and guardian requirements. Material changes update this date and are communicated through available in-app entries or release notes. Silence is not consent to a new optional purpose.
 
-[Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
-
-## Public prefix-cache sources
-
-The server cache includes operator-curated public seven-digit mobile prefix facts and Juhe lookup results. Only public prefixes, province/city and carrier facts are retained; other source-table columns and the identity of the person querying are excluded. Existing cache entries take priority and are reused permanently. External services receive only cache misses. Attribution is not a live location and carrier details may differ after number portability.
+[Voxora Connect](README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)

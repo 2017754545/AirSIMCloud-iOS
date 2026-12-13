@@ -1,6 +1,6 @@
 # 许可与使用声明
 
-2026-12-12 · Hank ZHONG
+2026-12-14 · Hank ZHONG
 
 ## 提供者与适用范围
 
@@ -36,4 +36,4 @@
 
 Apple 平台下载与使用还适用 Apple 媒体服务条款及在未另行提供适用自定 EULA 时的 Apple 标准许可协议。本声明说明 Voxora 服务规则，不声称替代 Apple 或第三方权利人的条款。
 
-[Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+[Voxora Connect](README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)

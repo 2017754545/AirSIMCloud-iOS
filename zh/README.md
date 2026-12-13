@@ -8,10 +8,6 @@
 
 [第三方许可与致谢](licenses.md)
 
-[zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+[Voxora Android 2.0.11 (200041)](https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-android-download/Voxora-Android.apk)
 
-## 网关下载
-
-[Voxora Android 2.0.10 (200040)](https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-android-download/Voxora-Android.apk)
-
-需要已授权的兼容硬件、有效 SIM、账号及独立核验的端点公钥。请勿用本应用代替本机紧急呼叫。
+登录 iPhone 后扫描安卓网关二维码，自动认证配对并配置端点密钥。需要兼容硬件、有效 SIM 和网络；不能替代本机紧急呼叫。

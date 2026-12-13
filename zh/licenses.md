@@ -1,6 +1,6 @@
 # 第三方许可与致谢
 
-2026-12-12 · Hank ZHONG
+2026-12-14 · Hank ZHONG
 
 ## 声明
 
@@ -179,6 +179,8 @@ org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.6.4 — The Apache Software Licen
 org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4 — The Apache Software License, Version 2.0
 
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4 — The Apache Software License, Version 2.0
+
+com.google.zxing:core:3.5.4 — The Apache Software License, Version 2.0
 
 ## Apache-2.0.txt
 
@@ -624,4 +626,25 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 号码归属地通过经配置的聚合数据接口查询，不内置来源许可未确认的原始号码数据库。接口及返回资料适用服务方条款；使用接口不转让 API Key、商标或第三方商业再分发许可。
 
-[Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+## ZXing Core 3.5.4 · NOTICE
+
+--------------------------------------------------------------------------------
+NOTICES FOR BARCODE4J
+--------------------------------------------------------------------------------
+
+Barcode4J
+Copyright 2002-2010 Jeremias Märki
+Copyright 2005-2006 Dietmar Bürkle
+
+Portions of this software were contributed under section 5 of the
+Apache License. Contributors are listed under:
+http://barcode4j.sourceforge.net/contributors.html
+
+--------------------------------------------------------------------------------
+NOTICES FOR JCOMMANDER
+--------------------------------------------------------------------------------
+
+Copyright 2010 Cedric Beust cedric@beust.com
+
+
+[Voxora Connect](README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)

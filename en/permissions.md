@@ -1,6 +1,6 @@
 # Permissions
 
-2026-12-12 · Hank ZHONG
+2026-12-14 · Hank ZHONG
 
 ## iPhone: microphone and notifications
 
@@ -14,7 +14,7 @@ Contacts support local matching, selection and changes you confirm. Refusal stil
 
 Speech permission supports manually enabled voicemail transcription and interpretation. Refusal does not disable ordinary calls or voicemail playback. Recognition requires on-device resources and stops when unavailable.
 
-Photos/camera are for choosing or capturing contact pictures through system editing. Refusal does not affect ordinary communication. No location, advertising-tracking, Bluetooth or local-network discovery permissions are requested.
+Camera access scans the Android gateway pairing QR or captures a contact picture through system editing. Refusal prevents new QR pairing without disabling an already paired gateway. Photos are only for choosing contact pictures. Camera frames stay local and are not uploaded. No location, advertising-tracking, Bluetooth or local-network discovery permissions are requested.
 
 ## iPhone: system capabilities and extensions
 
@@ -48,4 +48,4 @@ Linux uses its dedicated configuration directory, process user, network access a
 
 Revoke OS permissions, disable Shizuku, stop the gateway or sign out. OS permissions, member roles, gateway approval and endpoint-public-key trust are separate controls; none substitutes for another.
 
-[Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+[Voxora Connect](README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)

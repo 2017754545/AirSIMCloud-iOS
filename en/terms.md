@@ -1,6 +1,6 @@
 # License and usage statements
 
-2026-12-12 · Hank ZHONG
+2026-12-14 · Hank ZHONG
 
 ## Provider and scope
 
@@ -36,4 +36,4 @@ You may revoke permissions, stop a gateway, sign out or request account closure.
 
 Apple downloads and use are also subject to Apple Media Services terms and, where no applicable custom EULA is provided, the Apple standard license agreement. These statements describe Voxora service rules and do not replace Apple or dependency rightsholder terms.
 
-[Voxora Connect](../README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
+[Voxora Connect](README.md) · [zhong.hx@outlook.com](mailto:zhong.hx@outlook.com)
