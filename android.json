@@ -1,9 +1,9 @@
 {
   "app_id": "com.voxora.gateway",
-  "version": "2.0.10",
-  "build": 200040,
-  "bytes": 1982175,
-  "sha256": "818b5f62364d56f878b9f65a3f9425b3d3420ccf4d1e4e27c967062b7d92647a",
+  "version": "2.0.11",
+  "build": 200041,
+  "bytes": 2054722,
+  "sha256": "9e366f91e79790028acf79fdb4ac21cf3027c85ce7a07962f695b3c4892f05c1",
   "signer_sha256": "91284f8c822dd3b0fb89d936232df9c21f88d807415067717c43ff6531f3cfd6",
   "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-android-download/Voxora-Android.apk"
 }
