@@ -149,8 +149,8 @@ struct LoginView: View {
     }
     private func inputSurface<Content: View>(label: String = "", @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            if !label.isEmpty { Text(label).font(.caption2).foregroundStyle(p.subtle).accessibilityHidden(true) }
-            content().font(.subheadline)
+            Text(label.isEmpty ? " " : label).font(.caption2).foregroundStyle(p.subtle).accessibilityHidden(true)
+            content().font(.subheadline).frame(minHeight: 44)
         }.padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 56)
             .background(Color.white.opacity(dark ? 0.09 : 0.66), in: RoundedRectangle(cornerRadius: 18))
             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(dark ? 0.10 : 0.16), lineWidth: 0.5) }
