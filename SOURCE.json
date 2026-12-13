@@ -1,5 +1,5 @@
 {
-  "source_revision": "61e1f4face23bb4f189f3f46743affb34210c388",
+  "source_revision": "8ba947ac9ae2a7afa9fdfa33b65ab441c2f23043",
   "build": "200166",
   "version": "2.0.9",
   "main_bundle_id": "com.voxora.ios",
@@ -68,7 +68,7 @@
     "v2/ios/App/UI/ContactCardViews.swift": "f753f7eeaf6de7982a6c53eb9065cf476b2bbadb617cc1c041c3393aca2c56b2",
     "v2/ios/App/UI/DeleteAccountView.swift": "b4a7a912d08f0642dcef213eda286f0fda0641f66e91a123846351bb909e37e8",
     "v2/ios/App/UI/E2EKeysView.swift": "9eb5d7915f33fa991ace832c1f8746a1c23155c50ea36d665865a3d714a46442",
-    "v2/ios/App/UI/FloatingLabelField.swift": "8e9f1a38c1c89b276689a623ec62cc59719b0b67509fede0b197a5f9e9240e1e",
+    "v2/ios/App/UI/FloatingLabelField.swift": "8999c805e3924dd24519c9c09882edaf200f190128000a7b0137454541fba65b",
     "v2/ios/App/UI/HistoryDeleteActions.swift": "64990c4650c2013b676b788c74f4807ace3c79d37699322aa320676954fb9e26",
     "v2/ios/App/UI/LegalViews.swift": "6a947205d5f3b01c1a23e5cbc0b969c96f62b42031edd836236fc204fda7d06f",
     "v2/ios/App/UI/LoginView.swift": "c6b0b8fa117c046569e3a17072f2a941681d4953b190d826585e7fe1814947cf",

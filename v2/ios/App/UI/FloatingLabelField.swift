@@ -24,6 +24,7 @@ struct FloatingLabelField<Content: View>: View {
             }
             .overlay(alignment: .leading) {
                 Text(title).font(.system(size: raised ? labelSize : inputSize))
+                    .lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(focused ? p.tint : p.subtle)
                     .padding(.horizontal, 4)
                     .background { if raised { p.card.clipShape(RoundedRectangle(cornerRadius: 3)) } }
