@@ -12,7 +12,7 @@ enum VoicemailSpeechFailure: LocalizedError {
     case permission, unavailable, empty, timeout
     var errorDescription: String? {
         switch self {
-        case .permission: "请在系统设置中允许 VOXORA 使用语音识别，再重试听写。"
+        case .permission: "请在系统设置中允许 Voxora 使用语音识别，再重试听写。"
         case .unavailable: "此语言的本机语音识别暂不可用，请检查系统听写语言资源后重试。"
         case .empty: "未识别到清晰语音，可以播放原音或重新听写。"
         case .timeout: "听写暂未完成，请稍后重试。"
@@ -101,8 +101,15 @@ enum VoicemailSpeechAudio {
         self.recognize = recognize ?? { try await VoicemailSpeechRequest.transcribe($0, locale: $1) }
     }
     func load(_ memo: LocalVoicemail, files: VoicemailFiles, owner: SessionOwner) async {
-        do { transcript = try await files.transcript(memo, owner: owner); if let transcript { locale = transcript.locale } }
-        catch { self.error = "已保存的听写文本暂不可用，可以重新听写。" }
+        let generation = epoch
+        do {
+            let value = try await files.transcript(memo, owner: owner)
+            guard !Task.isCancelled, epoch == generation else { return }
+            transcript = value; if let value { locale = value.locale }
+        } catch {
+            guard !Task.isCancelled, epoch == generation else { return }
+            self.error = "已保存的听写文本暂不可用，可以重新听写。"
+        }
     }
     func start(_ memo: LocalVoicemail, files: VoicemailFiles, owner: SessionOwner) {
         guard !working else { return }
@@ -120,11 +127,11 @@ enum VoicemailSpeechAudio {
                 try await files.saveTranscript(value, memo: memo, owner: owner)
                 try Task.checkCancellation()
                 if self.epoch == epoch { transcript = value }
-            } catch is CancellationError {} catch { if self.epoch == epoch { self.error = error.localizedDescription } }
+            } catch is CancellationError {} catch { if self.epoch == epoch { self.error = error.userFacingDescription } }
             if let directory { await files.removeSpeechChunks(directory, owner: owner) }
             if self.epoch == epoch { working = false; operation = nil }
         }
     }
-    func cancel() { operation?.cancel(); working = false }
+    func cancel() { epoch = UUID(); operation?.cancel(); working = false; transcript = nil; error = nil }
     func wait() async { await operation?.value }
 }

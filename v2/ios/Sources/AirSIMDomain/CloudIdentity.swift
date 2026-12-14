@@ -35,8 +35,17 @@ public struct CloudID: Hashable, Codable, Sendable, Comparable {
         try container.encode(rawValue)
     }
 
+    public static func == (lhs: CloudID, rhs: CloudID) -> Bool {
+        lhs.rawValue.utf8.elementsEqual(rhs.rawValue.utf8)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue.utf8.count)
+        for byte in rawValue.utf8 { hasher.combine(byte) }
+    }
+
     public static func < (lhs: CloudID, rhs: CloudID) -> Bool {
-        lhs.rawValue < rhs.rawValue
+        lhs.rawValue.utf8.lexicographicallyPrecedes(rhs.rawValue.utf8)
     }
 }
 

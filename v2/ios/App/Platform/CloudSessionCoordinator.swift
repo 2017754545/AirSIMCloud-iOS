@@ -5,8 +5,8 @@ enum CloudSessionError: LocalizedError {
     case signInRequired, refreshUnconfirmed, sessionChanged
     var errorDescription: String? {
         switch self {
-        case .signInRequired: "会话已失效，请重新输入密码与验证器代码"
-        case .refreshUnconfirmed: "安全续期结果未确认，请重新输入密码与验证器代码"
+        case .signInRequired: "会话已失效，请重新登录"
+        case .refreshUnconfirmed: "安全续期结果未确认，请重新登录"
         case .sessionChanged: "登录状态已变化，请重新操作"
         }
     }
@@ -60,7 +60,7 @@ enum CloudSessionError: LocalizedError {
 
     private func fresh(_ auth: SessionCredentials, now: Double) -> Bool {
         guard now < auth.session.absoluteExpiresAt - 60_000, let verified = auth.verifiedAt else { return false }
-        return verified <= now + 60_000 && now - verified < 25 * 60_000
+        return verified <= now + 60_000
     }
     func authorize(_ supplied: SessionCredentials) async throws -> SessionCredentials {
         guard let current = credentials, current.identity == supplied.identity else { throw CloudSessionError.sessionChanged }
@@ -71,7 +71,7 @@ enum CloudSessionError: LocalizedError {
             // Existing installations without a device grant can keep using their
             // access token until the server rejects it, but never beyond its cap.
             if now < current.session.absoluteExpiresAt,
-               current.verifiedAt == nil || (current.verifiedAt! <= now + 60_000 && now - current.verifiedAt! < 30 * 60_000) { return current }
+               current.verifiedAt == nil || current.verifiedAt! <= now + 60_000 { return current }
             try clear(); throw CloudSessionError.signInRequired
         }
         guard let expires = current.refreshExpiresAt, expires > now,
@@ -91,9 +91,7 @@ enum CloudSessionError: LocalizedError {
                 var next = try await renew(current)
                 issued = next
                 guard epoch == version else { throw CloudSessionError.sessionChanged }
-                guard next.session.accountId == current.session.accountId,
-                      next.session.principalId == current.session.principalId,
-                      next.session.deviceId == current.session.deviceId,
+                guard next.owner == current.owner,
                       next.session.sessionId != current.session.sessionId,
                       !next.accessToken.isEmpty, next.accessToken != current.accessToken,
                       let nextToken = next.refreshToken, !nextToken.isEmpty, nextToken != token,
@@ -142,6 +140,6 @@ enum CloudSessionError: LocalizedError {
         guard let current = credentials, current.accessToken == auth.accessToken, rotation == nil else { return }
         // A fresh access token being rejected is a revocation, not an expiry.
         if fresh(current, now: clock()) { rejected(auth) }
-        // An idle/expired token is renewed once by the next connection attempt.
+        // An expired token is renewed once by the next connection attempt.
     }
 }

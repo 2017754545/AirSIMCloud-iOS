@@ -18,9 +18,7 @@ struct ActiveCallView: View {
     var initialCall: CallDTO? = nil
     var initialPending: PendingDial? = nil
     @Environment(\.palette) private var appPalette
-    private let p = Palette(bg: 0x263746, surface: 0x506474, field: 0x506474,
-        ink: 0xffffff, sub: 0xe0e5ec, muted: 0xc0c8d2, accent: 0x64d2ff, green: 0x30d158, red: 0xff3b30)
-    @Environment(\.dynamicTypeSize) private var typeSize
+    private var p: Palette { appPalette }
     @State private var sheet: CallSheet?
     @State private var keypadVisible = false
     @State private var confirmRecording = false
@@ -58,7 +56,7 @@ struct ActiveCallView: View {
                     if keypadVisible {
                         Spacer(minLength: 16)
                         Text(dtmfInput.isEmpty ? " " : dtmfInput)
-                            .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                            .font(.system(size: 30, weight: .regular)).monospacedDigit()
                             .lineLimit(2).minimumScaleFactor(0.4).textSelection(.enabled)
                             .frame(maxWidth: .infinity, minHeight: 80).accessibilityIdentifier("call.dtmfInput")
                         PhoneKeypad(allowsPlus: false, keySize: min(88, max(64, geometry.size.width / 5)), onKey: sendDigit)
@@ -71,7 +69,7 @@ struct ActiveCallView: View {
                                 Text(Date(timeIntervalSince1970: since / 1000), style: .timer)
                                     .font(.system(.title2, design: .default, weight: .medium)).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.timer")
                             } else { Text(stateLabel).font(.title3).foregroundStyle(p.secondary).accessibilityIdentifier("call.state") }
-                            Text(store.displayName(display.peer)).font(.system(.largeTitle, design: .default, weight: .semibold))
+                            Text(store.displayName(display.peer)).font(.system(.title2, design: .default, weight: .semibold))
                                 .multilineTextAlignment(.center).textSelection(.enabled)
                             if store.displayName(display.peer) != display.peer { Text(display.peer).font(.title2).monospacedDigit().foregroundStyle(p.secondary).accessibilityIdentifier("call.peer") }
                             PhoneLocationLabel(number: display.peer, font: .title3.weight(.medium))
@@ -103,15 +101,13 @@ struct ActiveCallView: View {
                             if let message = store.audio.recorder.message { Text(message).font(.caption).foregroundStyle(p.secondary) }
                         }
                         Spacer(minLength: 24)
-                        if typeSize.isAccessibilitySize && display.state != "incoming" { callButtons }
                     }
                 }.padding(.horizontal, 24).padding(.vertical, 12).frame(maxWidth: 540)
                     .frame(minHeight: max(0, geometry.size.height)).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }.background {
-            LinearGradient(colors: [Color(hex: 0x155a88), Color(hex: 0x394a58), Color(hex: 0x423b35)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }.foregroundStyle(p.text).environment(\.palette, p).preferredColorScheme(.dark).interactiveDismissDisabled()
+            ClearGlassBackdrop()
+        }.foregroundStyle(p.text).environment(\.palette, p).interactiveDismissDisabled()
             .overlay(alignment: .topTrailing) {
                 Menu {
                     Button("通话质量", systemImage: "waveform.path.ecg") { sheet = .quality }
@@ -119,7 +115,7 @@ struct ActiveCallView: View {
                         Button("重新连接音频", systemImage: "arrow.clockwise") { store.audio.reconnect() }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(.white)
+                    Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(p.text)
                         .frame(width: 44, height: 44).nativeCallSurface()
                 }.accessibilityLabel("通话选项").accessibilityIdentifier("call.options")
                     .padding(.trailing, 20).padding(.top, 8)
@@ -138,8 +134,6 @@ struct ActiveCallView: View {
                             Button("隐藏拨号键盘") { keypadVisible = false }.font(.subheadline)
                                 .frame(maxWidth: .infinity, minHeight: 76).accessibilityIdentifier("call.hideKeypad")
                         }
-                    } else if typeSize.isAccessibilitySize {
-                        callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
                     } else { callButtons }
                 }.padding(.horizontal, 32).padding(.vertical, 12)
                     .frame(maxWidth: 540).frame(maxWidth: .infinity)
@@ -148,7 +142,7 @@ struct ActiveCallView: View {
                 NavigationStack {
                     Group {
                         switch choice {
-                        case .interpretation: InterpretationView(audio: store.audio)
+                        case .interpretation: InterpretationView(audio: store.audio, automaticallyStart: !store.previewMode)
                         case .quality: CallQualityView(audio: store.audio)
                         }
                     }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { sheet = nil } } }
@@ -170,16 +164,16 @@ struct ActiveCallView: View {
             .translationTask(localConfig) { session in
                 guard let phrase = store.audio.interpreter.localPhrase else { return }
                 do { let result = try await session.translate(phrase.text); store.audio.interpreter.translated(result.targetText, phrase: phrase) }
-                catch { if !Task.isCancelled { store.audio.interpreter.message = "翻译暂不可用，请检查语言资源后重试" } }
+                catch { if !Task.isCancelled { store.audio.interpreter.failed(phrase) } }
             }
             .translationTask(remoteConfig) { session in
                 guard let phrase = store.audio.interpreter.remotePhrase else { return }
                 do { let result = try await session.translate(phrase.text); store.audio.interpreter.translated(result.targetText, phrase: phrase) }
-                catch { if !Task.isCancelled { store.audio.interpreter.message = "翻译暂不可用，请检查语言资源后重试" } }
+                catch { if !Task.isCancelled { store.audio.interpreter.failed(phrase) } }
             }
     }
     private var callButtons: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 20) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 3), spacing: 20) {
             callAction(store.audio.speaker ? "扬声器已开" : "扬声器", symbol: "speaker.wave.2", selected: store.audio.speaker,
                 enabled: early || display.state == "active") { store.audio.toggleSpeaker() }
             callAction("同声传译", symbol: "translate", selected: store.audio.interpreter.enabled,
@@ -190,9 +184,7 @@ struct ActiveCallView: View {
                 selected: store.audio.recordingSelected, enabled: store.audio.canUseTools) {
                 if store.audio.recordingSelected { store.audio.stopRecording() } else { confirmRecording = true }
             }
-            if !typeSize.isAccessibilitySize {
-                callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
-            }
+            callControl("挂断", symbol: "phone.down.fill", color: p.negative, kind: "hangup")
             callAction("键盘", symbol: "circle.grid.3x3", enabled: display.state == "active") { keypadVisible = true }
         }.nativeCallGroup()
     }
@@ -212,24 +204,19 @@ struct ActiveCallView: View {
         }
     }
     @ViewBuilder private func callActionLabel(_ title: String, symbol: String, selected: Bool = false) -> some View {
-        if typeSize.isAccessibilitySize {
-            HStack(spacing: 16) {
-                Image(systemName: symbol).font(.system(size: 24)).frame(width: 32)
-                Text(title).font(.body).frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(16).frame(minHeight: 76)
-                .background(selected ? p.tint.opacity(0.16) : p.card, in: RoundedRectangle(cornerRadius: 16))
-        } else {
-            VStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 76, height: 76)
-                    .nativeCallSurface(tint: selected ? p.text : nil).foregroundStyle(selected ? p.background : p.text)
-                Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 26, weight: .regular)).frame(width: 76, height: 76)
+                .nativeCallSurface(tint: selected ? p.text : nil).foregroundStyle(selected ? p.background : p.text)
+            Text(title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }.contentShape([.interaction, .accessibility], Rectangle())
     }
+
     private func callAction(_ title: String, symbol: String, selected: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) { callActionLabel(title, symbol: symbol, selected: selected) }
             .foregroundStyle(selected ? p.tint : p.secondary).opacity(enabled ? 1 : 0.4)
-            .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
+            .buttonStyle(.plain).disabled(!enabled).accessibilityElement(children: .ignore)
+            .accessibilityLabel(title).accessibilityValue(selected ? "已开启" : "未开启")
+            .contentShape([.interaction, .accessibility], Rectangle())
     }
     private func sendDigit(_ digit: String) {
         guard let call, call.state == "active", dtmfInput.count < 128 else { return }
@@ -256,6 +243,10 @@ struct ActiveCallView: View {
                     .frame(width: 76, height: 76).nativeCallSurface(tint: color)
                 Text(title).font(.subheadline).foregroundStyle(p.text)
             }.frame(maxWidth: .infinity)
-        }.buttonStyle(.plain).accessibilityLabel(title).disabled(controlling || pending?.cancellationRequested == true || ["ending", "ended"].contains(display.state)).accessibilityIdentifier("call.\(kind)")
+                .contentShape([.interaction, .accessibility], Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title)
+            .disabled(controlling || pending?.cancellationRequested == true || ["ending", "ended"].contains(display.state))
+            .contentShape([.interaction, .accessibility], Rectangle())
+            .accessibilityIdentifier("call.\(kind)")
     }
 }

@@ -11,13 +11,17 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: '18.0'
     DEVELOPMENT_TEAM: '77NNLP7P42'
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: '200151'
-    MARKETING_VERSION: '2.0.0'
+    CURRENT_PROJECT_VERSION: '200159'
+    MARKETING_VERSION: '2.0.1'
+    VOXORA_PUSH_ENVIRONMENT: sandbox
+    VOXORA_DISTRIBUTION: private
 targets:
   AirSIMCloudV2:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - path: App
+        excludes: [Resources/PhoneLocation.bin, Resources/PhoneLocation.json]
     dependencies:
       - sdk: AudioToolbox.framework
       - package: AirSIMDomain

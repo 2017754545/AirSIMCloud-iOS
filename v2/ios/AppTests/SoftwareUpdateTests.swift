@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Security
 @testable import AirSIMCloudV2
 
 final class SoftwareUpdateTests: XCTestCase {
@@ -26,7 +27,7 @@ final class SoftwareUpdateTests: XCTestCase {
         return SignedReleaseCatalog(payload: base64(payload), signature: base64(try key.signature(for: payload).derRepresentation))
     }
     private func response(_ items: [SoftwareRelease]? = nil, installed: Int = 200137, state: String = "update_available",
-                          published: Double? = nil, expiry: Double? = nil, host: String = "https://airsim.bg5ipl.top",
+                          published: Double? = nil, expiry: Double? = nil, host: String = "https://" + CloudAPI.baseURL.host!,
                           seconds: Int = 1_800_003_600) throws -> SoftwareUpdateResponse {
         let items = items ?? [release()], latest = items.first { $0.platform == "ios" }
         let prefix = "\(host)/updates-v2/ios/\(String(repeating: "a", count: 40))/"
@@ -38,7 +39,7 @@ final class SoftwareUpdateTests: XCTestCase {
             downloadExpiresAt: state == "update_available" ? Double(seconds) * 1000 : nil)
     }
     private func verify(_ value: SoftwareUpdateResponse, build: Int = 200137) throws -> VerifiedSoftwareUpdate {
-        try SoftwareUpdateVerifier.verify(value, installedBuild: build, now: now, publicKey: key.publicKey.pemRepresentation)
+        try SoftwareUpdateVerifier.verify(value, installedBuild: build, now: now, publicKey: key.publicKey.pemRepresentation, acceptRelease: { _ in })
     }
     func testSignedUpdateUsesSystemInstallerAndPreservesTheExactPackageIdentity() throws {
         let result = try verify(response())
@@ -94,5 +95,19 @@ final class SoftwareUpdateTests: XCTestCase {
         XCTAssertTrue(UpdateTrustKey.pem.contains("BEGIN PUBLIC KEY"))
         XCTAssertFalse(UpdateTrustKey.pem.contains("PRIVATE"))
         XCTAssertEqual(try P256.Signing.PublicKey(pemRepresentation: UpdateTrustKey.pem).x963Representation.count, 65)
+    }
+    func testPreviouslySeenSignedReleaseCannotBeReplayedAcrossWatermarkReloads() throws {
+        let service = "com.starryxhs.airsim.tests.update-watermark." + UUID().uuidString
+        defer { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary) }
+        let watermark = SoftwareUpdateWatermark(service: service)
+        let newer = try response([release(build: 200139)])
+        _ = try SoftwareUpdateVerifier.verify(newer, installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: watermark.accept)
+        let reloaded = SoftwareUpdateWatermark(service: service)
+        XCTAssertThrowsError(try SoftwareUpdateVerifier.verify(response(), installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: reloaded.accept))
+        _ = try SoftwareUpdateVerifier.verify(newer, installedBuild: 200137, now: now,
+            publicKey: key.publicKey.pemRepresentation, acceptRelease: reloaded.accept)
+        XCTAssertThrowsError(try reloaded.accept(nil))
     }
 }

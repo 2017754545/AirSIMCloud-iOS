@@ -4,7 +4,7 @@ import SwiftUI
 import CoreTransferable
 import UniformTypeIdentifiers
 
-// System contact forms perform the actual save, with the user's Done/Cancel controls.
+// Write to system Contacts only after the user confirms Done; Cancel keeps the store unchanged.
 fileprivate struct EditableContact: Identifiable {
     let id = UUID()
     let contact: CNContact
@@ -66,11 +66,11 @@ private actor ContactEditorLoader {
                 let contact = CNMutableContact()
                 contact.phoneNumbers = numbers.map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
                 editor = EditableContact(contact: contact.copy() as! CNContact, existing: false)
-            } catch { self.error = "请在系统设置中允许 VOXORA 访问联系人，再新建联系人。" }
+            } catch { self.error = "请在系统设置中允许 Voxora 访问联系人，再新建联系人。" }
         }
     }
     func open(_ identifier: String, adding number: String?) {
-        loading = true
+        guard !loading else { return }; loading = true
         Task {
             defer { loading = false }
             do {
@@ -82,6 +82,7 @@ private actor ContactEditorLoader {
     }
 }
 struct NativeContactManagementSection: View {
+    @Environment(\.palette) private var p
     @Bindable var actions: NativeContactActions
     let name: String
     let numbers: [String]
@@ -93,7 +94,7 @@ struct NativeContactManagementSection: View {
             } else {
                 Button("添加姓名") { actions.create(numbers: numbers) }.accessibilityIdentifier("contact.addName")
             }
-        }
+        }.listRowBackground(p.card.opacity(0.82))
         Section {
             ShareLink(item: ContactShare(name: contactID == nil ? "" : name, numbers: numbers), preview: SharePreview(name)) {
                 Text("共享联系人")
@@ -104,7 +105,7 @@ struct NativeContactManagementSection: View {
                     .accessibilityIdentifier("contact.addExisting")
             }
             if actions.loading { ProgressView("正在读取联系人") }
-        }.disabled(actions.loading)
+        }.disabled(actions.loading).listRowBackground(p.card.opacity(0.82))
     }
 }
 // Present from the stable list root, never from a recyclable Form/Section row.
@@ -183,6 +184,8 @@ private struct NativeContactEditor: View {
     @State private var draft: ContactEditDraft
     @State private var saving = false
     @State private var error: String?
+    private enum Field: Hashable { case family, given, middle, nickname, company, job, phone(UUID), email(UUID) }
+    @FocusState private var editing: Field?
     private let labels = [CNLabelPhoneNumberMobile,CNLabelHome,CNLabelWork,CNLabelPhoneNumberMain,CNLabelPhoneNumberiPhone,CNLabelOther]
     init(value: EditableContact, completed: @escaping () -> Void) {
         self.value = value; self.completed = completed
@@ -190,16 +193,16 @@ private struct NativeContactEditor: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
+            NativeSettingsPage(title: value.existing ? "编辑联系人" : "新建联系人") {
                 Section {
-                    TextField("姓氏", text: $draft.familyName).textContentType(.familyName)
-                    TextField("名字", text: $draft.givenName).textContentType(.givenName)
-                    TextField("中间名", text: $draft.middleName).textContentType(.middleName)
-                    TextField("昵称", text: $draft.nickname).textContentType(.nickname)
+                    TextField("姓氏", text: $draft.familyName).textContentType(.familyName).focused($editing, equals: .family)
+                    TextField("名字", text: $draft.givenName).textContentType(.givenName).focused($editing, equals: .given)
+                    TextField("中间名", text: $draft.middleName).textContentType(.middleName).focused($editing, equals: .middle)
+                    TextField("昵称", text: $draft.nickname).textContentType(.nickname).focused($editing, equals: .nickname)
                 }
                 Section {
-                    TextField("公司", text: $draft.organization).textContentType(.organizationName)
-                    TextField("职位", text: $draft.jobTitle).textContentType(.jobTitle)
+                    TextField("公司", text: $draft.organization).textContentType(.organizationName).focused($editing, equals: .company)
+                    TextField("职位", text: $draft.jobTitle).textContentType(.jobTitle).focused($editing, equals: .job)
                 }
                 Section("电话") {
                     ForEach($draft.phones) { $phone in
@@ -210,6 +213,7 @@ private struct NativeContactEditor: View {
                                 }
                             }.labelsHidden().frame(maxWidth: 105)
                             TextField("电话号码", text: $phone.value).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                                .focused($editing, equals: .phone(phone.id))
                         }
                     }.onDelete { draft.phones.remove(atOffsets: $0) }
                     Button("添加电话", systemImage: "plus.circle.fill") { draft.phones.append(.init(label: CNLabelPhoneNumberMobile, value: "")) }
@@ -217,12 +221,16 @@ private struct NativeContactEditor: View {
                 Section("电子邮件") {
                     ForEach($draft.emails) { $email in
                         TextField("电子邮件", text: $email.value).keyboardType(.emailAddress)
+                            .focused($editing, equals: .email(email.id))
                             .textContentType(.emailAddress).textInputAutocapitalization(.never)
                     }.onDelete { draft.emails.remove(atOffsets: $0) }
                     Button("添加电子邮件", systemImage: "plus.circle.fill") { draft.emails.append(.init(label: CNLabelOther, value: "")) }
                 }
                 if saving { Section { ProgressView("正在保存联系人") } }
             }.autocorrectionDisabled().disabled(saving)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if editing != nil { HStack { Spacer(); Button("收起键盘") { editing = nil } }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar) }
+                }
                 .navigationTitle(value.existing ? "编辑联系人" : "新建联系人").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { completed() }.disabled(saving) }
@@ -244,6 +252,7 @@ private struct NativeContactEditor: View {
     }
 }
 private struct NativeExistingContactPicker: View {
+    @Environment(\.palette) private var p
     @Bindable var store: CloudStore
     let selected: (String?) -> Void
     @State private var query = ""
@@ -256,7 +265,7 @@ private struct NativeExistingContactPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if contacts.isEmpty { ContentUnavailableView(query.isEmpty ? "没有可用联系人" : "没有匹配的联系人", systemImage: "person.crop.circle") }
+                if contacts.isEmpty { ContentUnavailableView(query.isEmpty ? "没有可用联系人" : "没有匹配的联系人", systemImage: "person.crop.circle").listRowBackground(Color.clear) }
                 ForEach(contacts) { contact in
                     Button { selected(contact.id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -264,8 +273,9 @@ private struct NativeExistingContactPicker: View {
                             if let phone = contact.numbers.first { Text(phone).font(.subheadline).foregroundStyle(.secondary) }
                         }
                     }
-                }
-            }.navigationTitle("选择联系人").navigationBarTitleDisplayMode(.inline)
+                }.listRowBackground(p.card.opacity(0.82))
+            }.scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+                .navigationTitle("选择联系人").navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索姓名或号码")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { selected(nil) } } }
                 .task { if !store.previewMode { await store.loadContacts() } }

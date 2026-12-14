@@ -11,10 +11,17 @@ struct SessionCredentials: Codable, Sendable {
     var verifiedAt: Double? = nil
     var refreshAttempted: Bool? = nil
     var identity: String { localSessionId ?? accessToken }
+    // A profile must be rechecked after server token rotation as well as login.
+    var authorizationIdentity: [Data] { [Data(identity.utf8), Data(session.sessionId.utf8)] }
     var owner: SessionOwner { SessionOwner(accountId: session.accountId, principalId: session.principalId, deviceId: session.deviceId) }
 }
 struct SessionOwner: Equatable, Sendable {
     let accountId, principalId, deviceId: String
+    static func == (left: Self, right: Self) -> Bool {
+        left.accountId.utf8.elementsEqual(right.accountId.utf8)
+            && left.principalId.utf8.elementsEqual(right.principalId.utf8)
+            && left.deviceId.utf8.elementsEqual(right.deviceId.utf8)
+    }
 }
 struct LoginSession: Codable, Sendable {
     let sessionId: String
@@ -22,6 +29,7 @@ struct LoginSession: Codable, Sendable {
     let principalId: String
     let deviceId: String
     let absoluteExpiresAt: Double
+    var loginName: String? = nil
 }
 struct LoginRequest: Encodable, Sendable {
     let accountId: String?
@@ -31,6 +39,44 @@ struct LoginRequest: Encodable, Sendable {
     let device: LoginDevice
     var rememberDevice = false
     var username: String? = nil
+    var emailCode: String? = nil
+    var emailChallenge: String? = nil
+
+    static func make(account: String?, member: String, device: String?, password: String,
+                     totp: String, rememberDevice: Bool) throws -> Self {
+        let member = member.trimmingCharacters(in: .whitespacesAndNewlines)
+        let account = account?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let device = device?.trimmingCharacters(in: .whitespacesAndNewlines)
+        func valid(_ value: String) -> Bool {
+            !value.isEmpty && value.count <= 128 && !value.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+        }
+        guard valid(member), device.map(valid) ?? true else { throw CloudError.invalidLoginName }
+        var accountID = account, principalID = account == nil ? nil : member, username: String? = account == nil ? member : nil
+        if let account { guard valid(account) else { throw CloudError.invalidLoginName } }
+        else if member.contains("/") {
+            let parts = member.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 2, parts.allSatisfy(valid) else { throw CloudError.invalidLoginName }
+            accountID = parts[0]; principalID = parts[1]; username = nil
+        }
+        return Self(accountId: accountID, principalId: principalID, password: password, totp: totp,
+                    device: LoginDevice(deviceId: device, deviceLabel: "iPhone"),
+                    rememberDevice: rememberDevice, username: username)
+    }
+    func permits(_ session: LoginSession) -> Bool {
+        func exact(_ left: String, _ right: String) -> Bool { left.utf8.elementsEqual(right.utf8) }
+        if let principalId {
+            guard exact(session.principalId, principalId) else { return false }
+        } else if let username {
+            // A canonical public alias is returned only after both factors
+            // were verified against its immutable tenant/principal binding.
+            if let alias = session.loginName {
+                guard AccountFormValidation.username(username), exact(alias, username.lowercased()) else { return false }
+            } else if !exact(session.principalId, username) { return false }
+        } else { return false }
+        if let accountId, !exact(session.accountId, accountId) { return false }
+        if let deviceID = device.deviceId, !exact(session.deviceId, deviceID) { return false }
+        return true
+    }
 }
 private struct RefreshRequest: Encodable, Sendable {
     let accountId, principalId, refreshToken: String
@@ -49,11 +95,31 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var lines: [LineDTO]
     var displayName: String? = nil
     var lastSeenAt: Double? = nil
+    var status: String? = nil
+    var joinExpiresAt: Double? = nil
+    var isPending: Bool { status == "pending" }
+    func hasLiveJoinClaim(at date: Date = Date()) -> Bool {
+        isPending && joinExpiresAt.map { $0.isFinite && $0 > date.timeIntervalSince1970 * 1000 } == true
+    }
+    var statusText: String {
+        if isPending {
+            if let expiry = joinExpiresAt, expiry <= Date().timeIntervalSince1970 * 1000 { return "加入码已过期" }
+            return "待确认"
+        }
+        return online ? "在线" : "离线"
+    }
     var name: String {
         let value = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return value.isEmpty ? "设备名称未上报" : value
     }
     var deviceTypeName: String { kind == "u30air" ? "Linux 网关" : (kind == "android" ? "安卓网关" : "网关") }
+}
+enum GatewayJoinCode {
+    static func normalize(_ value: String) -> String { value.filter { !$0.isWhitespace && $0 != "-" } }
+    static func valid(_ value: String) -> Bool {
+        let code = normalize(value)
+        return code.utf8.count == 6 && code.allSatisfy { "0123456789".contains($0) }
+    }
 }
 struct LineDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: String { lineId }
@@ -174,21 +240,42 @@ final class CloudRedirectPolicy: NSObject, URLSessionTaskDelegate {
 enum CloudError: LocalizedError {
     case server(String, Int)
     case invalidResponse
+    case invalidLoginName
     var code: String? { if case .server(let code, _) = self { code } else { nil } }
     var status: Int? { if case .server(_, let status) = self { status } else { nil } }
     var errorDescription: String? {
         switch self {
         case .server(let code, let status):
             switch code {
+            case "login_method_unavailable": return "此登录方式暂不可用，请使用账号密码。"
+            case "credential_limit": return "已达到通行密钥数量上限，请先移除旧密钥。"
+
             case "invalid_credentials", "unauthorized", "invalid_refresh": return "登录信息无效或会话已过期，请重新登录"
             case "device_authorization_limit": return "保持登录的设备授权已达上限，请先在账号安全中撤销不再使用的会话"
             case "gateway_offline": return "该网关已离线，请检查网关连接"
             case "line_selection_required": return "请选择用于本次操作的 SIM 卡"
             case "requested_line_unavailable": return "所选 SIM 卡当前不可用"
             case "permission_denied": return "当前账号没有此操作权限"
-            case "login_rate_limited": return "尝试次数较多，请稍后重试"
-            case "reauthentication_required": return "请先重新验证密码与验证器代码，再执行安全操作"
+            case "client_update_required": return "请先更新 iPhone 上的 Voxora，再创建新用户"
+            case "member_service_unavailable": return "新用户创建暂不可用，请稍后重试"
+            case "independent_tenant_required": return "此历史账号需要先完成独立租户迁移，请联系项目运营者"
+            case "join_code_invalid": return "加入码无效、已过期或已锁定，请在网关端重新获取"
+            case "invalid_gateway_join": return "请输入网关显示的六位数字加入码"
+            case "gateway_join_rate_limited", "gateway_join_limit": return "加入或确认次数较多，请稍后重试"
+            case "gateway_busy": return "请先结束该网关的通话并等待当前操作完成，再移除网关"
+            case "login_rate_limited", "email_rate_limited": return "尝试次数较多，请稍后重试"
+            case "email_unavailable": return "验证码邮件暂时发送失败，请稍后重试"
+            case "invalid_email": return "请输入有效的邮箱地址"
+            case "invalid_login_name": return "用户名需为 3–32 位，以字母开头，可包含数字、点、下划线和短横线"
+            case "login_name_unavailable": return "这个用户名暂不可用，请换一个"
+            case "reauthentication_required": return "请先重新验证当前账号，再执行安全操作"
+            case "account_verification_failed": return "用户名或密码不正确，请确认当前账号后重试"
+            case "recent_login_required": return "请验证当前账号后继续"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
+            case "deletion_owner_transfer_required": return "请先在成员管理中将管理权交给另一位有效成员，再注销本人账号"
+            case "deletion_password_invalid": return "当前密码不正确，未执行账号注销"
+            case "account_calls_active": return "账号仍有通话进行，请结束通话后再执行此操作"
+            case "invalid_account_deletion": return "请核对账号注销确认信息"
             case "member_exists": return "这个成员 ID 已存在，请先检查成员列表"
             case "member_revoked": return "该成员已撤销，不能恢复或重复使用原 ID"
             case "member_limit": return "成员数量已达上限"
@@ -196,17 +283,35 @@ enum CloudError: LocalizedError {
             case "invalid_display_name": return "请输入有效的成员名称"
             case "invalid_role", "invalid_member_status": return "所选成员权限或状态无效"
             case "session_not_found": return "该登录会话已不可用，请刷新列表"
-            default: return "操作未完成（\(code)，\(status)）"
+            default: return "操作未完成（\(status)），请稍后重试"
             }
         case .invalidResponse: return "云端响应无效，请稍后重试"
+        case .invalidLoginName: return "请输入邀请方提供的用户名"
         }
     }
 }
 
+enum ConnectionPrivacy {
+    static func redact(_ value: String) -> String {
+        value.replacingOccurrences(of: #"(?i)(?:https?://|wss?://)?(?<![a-z0-9.-])(?:voxora\.bg5ipl\.top|airsim\.bg5ipl\.top|123\.60\.79\.97)(?![a-z0-9.-])(?::[0-9]+)?(?:/[^\s\"'<>，。；）)]*)?"#,
+            with: "服务连接", options: .regularExpression)
+    }
+}
+extension Error {
+    var userFacingDescription: String {
+        if (self as NSError).domain == NSURLErrorDomain {
+            return "网络连接暂不可用，请检查网络后重试"
+        }
+        return ConnectionPrivacy.redact(localizedDescription)
+    }
+}
+
 actor CloudAPI {
-    static let baseURL = URL(string: "https://airsim.bg5ipl.top/v2/")!
+    // The signed TestFlight application must never use the existing V2 service.
+    static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "VoxoraDistribution") as? String == "testflight"
+        ? "https://voxora.bg5ipl.top/v2/" : "https://airsim.bg5ipl.top/v2/")!
     static func trusted(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host == baseURL.host && (url.port == nil || url.port == 443)
+        url.scheme == "https" && url.host == baseURL.host && (url.port ?? 443) == (baseURL.port ?? 443)
             && url.user == nil && url.password == nil && url.path.hasPrefix("/v2/")
             && !url.path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
     }
@@ -218,6 +323,13 @@ actor CloudAPI {
     }
     static func component(_ identifier: String) -> String {
         identifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? ""
+    }
+    static func socketEndpoint(_ path: String) throws -> URL {
+        let http = try endpoint(path)
+        guard var parts = URLComponents(url: http, resolvingAgainstBaseURL: false) else { throw CloudError.invalidResponse }
+        parts.scheme = "wss"
+        guard let socket = parts.url else { throw CloudError.invalidResponse }
+        return socket
     }
     private let session: URLSession
     private let coordinator: CloudSessionCoordinator?
@@ -275,7 +387,7 @@ actor CloudAPI {
         }
         return .pending
     }
-    func get<T: Decodable & Sendable>(_ type: T.Type, path: String, auth: SessionCredentials) async throws -> T {
+    func get<T: Decodable & Sendable>(_ type: T.Type, path: String, auth: SessionCredentials? = nil) async throws -> T {
         try await request(type, path: path, method: "GET", body: nil, auth: auth)
     }
     func post<T: Decodable & Sendable, B: Encodable & Sendable>(_ type: T.Type, path: String, body: B, auth: SessionCredentials? = nil) async throws -> T {
@@ -286,6 +398,9 @@ actor CloudAPI {
     func confirmGateway(_ code: String, auth: SessionCredentials) async throws -> GatewayConfirmResponse {
         try await post(GatewayConfirmResponse.self, path: "gateways/confirm",
                        body: GatewayConfirmRequest(code: code), auth: auth)
+    }
+    func confirmGateway(gatewayID: String, auth: SessionCredentials) async throws -> GatewayConfirmResponse {
+        try await post(GatewayConfirmResponse.self, path: "gateways/confirm", body: ["gateway_id": gatewayID], auth: auth)
     }
     func revokeGateway(_ gatewayID: String, auth: SessionCredentials) async throws -> GatewayRevokeResponse {
         try await request(GatewayRevokeResponse.self, path: "gateways/\(Self.component(gatewayID))",

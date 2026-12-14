@@ -9,30 +9,111 @@ import hashlib
 import hmac
 import html
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
 import secrets
-import shutil
+import stat
 import sys
 import time
 from urllib.parse import quote, urlencode
 import qrcode
 
+# Establish the boundary before any output is created, regardless of the
+# caller's umask. This preparation host must enforce POSIX ownership/modes.
+os.umask(0o077)
+
+def private_directory(path):
+    path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    for ancestor in path.absolute().parents:
+        parent = ancestor.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid not in (0, os.getuid()) or (parent.st_mode & 0o022 and not (parent.st_uid == 0 and parent.st_mode & stat.S_ISVTX)):
+            raise ValueError("private output has an untrusted parent directory")
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("private directory must be owner-owned, mode 0700 and not a symlink")
+
+def private_key(path):
+    private_directory(path.parent)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parent = os.fstat(directory)
+        if parent.st_uid != os.getuid() or parent.st_mode & 0o077: raise ValueError("install key parent is not private")
+        try:
+            fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        except FileExistsError:
+            fd = None
+        if fd is not None:
+            with os.fdopen(fd, "wb") as file:
+                file.write(secrets.token_hex(32).encode("ascii")); file.flush(); os.fsync(file.fileno())
+            os.fsync(directory)
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1 or info.st_size > 128:
+                raise ValueError("install key must be owner-owned, private, regular and have one link")
+            return file.read(128).strip()
+    finally:
+        os.close(directory)
+
+
+def package_digest(package):
+    digest = hashlib.sha256()
+    total = 0
+    for chunk in iter(lambda: package.read(1024*1024), b""):
+        total += len(chunk)
+        if total > 1_073_741_824: raise ValueError("source package exceeds size limit")
+        digest.update(chunk)
+    return digest.hexdigest()
+
 
 def main(source, report_path, revision, key_path, output):
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
+        raise ValueError("prepare installation on a POSIX host enforcing private ownership and no-follow opens")
     if not re.fullmatch(r"[0-9a-f]{7,40}", revision):
         raise ValueError("invalid source revision")
     if any((parent / ".git").exists() for target in [output, key_path] for parent in target.resolve().parents):
         raise ValueError("install output and key must stay outside the checkout")
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    if report.get("signature_verified") is not True or report.get("sha256") != digest or report.get("bundle_id") != "com.starryxhs.airsim":
-        raise ValueError("a matching macOS signature verification report is required")
-    if not key_path.exists():
-        key_path.parent.mkdir(parents=True, exist_ok=True)
-        key_path.write_text(secrets.token_hex(32), encoding="ascii")
-    key = key_path.read_bytes().strip()
+    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as package:
+        info = os.fstat(package.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022 or info.st_nlink != 1 or not 0 < info.st_size <= 1_073_741_824:
+            raise ValueError("source IPA must be a trusted regular file with one link")
+        digest = package_digest(package)
+        if report.get("signature_verified") is not True or report.get("sha256") != digest or report.get("bundle_id") != "com.starryxhs.airsim":
+            raise ValueError("a matching macOS signature verification report is required")
+        _publish(package, report, digest, revision, key_path, output)
+
+
+def verified_copy(package, target, expected):
+    temporary = target.with_name("private-" + secrets.token_hex(16) + ".part")
+    try:
+        package.seek(0)
+        digest = hashlib.sha256()
+        copied_bytes = 0
+        with temporary.open("xb") as copied:
+            for chunk in iter(lambda: package.read(1024*1024), b""):
+                copied_bytes += len(chunk)
+                if copied_bytes > 1_073_741_824: raise ValueError("source package exceeds size limit")
+                digest.update(chunk); copied.write(chunk)
+            copied.flush(); os.fsync(copied.fileno())
+        if digest.hexdigest() != expected:
+            raise ValueError("source package changed while staging")
+        with temporary.open("rb") as copied:
+            if package_digest(copied) != expected:
+                raise ValueError("staged package digest mismatch")
+        os.rename(temporary,target)
+        directory = os.open(target.parent,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try: os.fsync(directory)
+        finally: os.close(directory)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _publish(package, report, digest, revision, key_path, output):
+    key = private_key(key_path)
     if not re.fullmatch(rb"[0-9a-f]{64}", key):
         raise ValueError("invalid distribution key")
     expires = int(time.time()) + 72 * 3600
@@ -42,9 +123,10 @@ def main(source, report_path, revision, key_path, output):
         signature = hmac.new(key, f"airsim-v2-install-v1\n{expires}\n{path}".encode(), hashlib.sha256).hexdigest()
         return base + path + "?" + urlencode({"expires": expires, "sig": signature})
     destination = output / revision
-    destination.mkdir(parents=True, exist_ok=False)
+    private_directory(output)
+    destination.mkdir(mode=0o700, exist_ok=False)
     ipa_name = f"AirSIMCloudV2-{revision}-signed.ipa"
-    shutil.copyfile(source, destination / ipa_name)
+    verified_copy(package, destination / ipa_name, digest)
     ipa_url, manifest_url, page_url = signed(ipa_name), signed("manifest.plist"), signed("index.html")
     manifest = {"items": [{"assets": [{"kind": "software-package", "url": ipa_url}], "metadata": {
         "bundle-identifier": report["bundle_id"], "bundle-version": report["build"], "kind": "software", "title": "VOXORA"

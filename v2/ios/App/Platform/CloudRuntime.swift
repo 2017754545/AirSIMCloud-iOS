@@ -57,7 +57,8 @@ import CryptoKit
                 guard let token else { continue }
                 guard self.store === store, store.credentials?.identity == auth.identity else { return }
                 let response = try await store.api.post(PushRegistration.self, path: "devices/push",
-                    body: PushRegistrationRequest(tokenKind: kind, environment: "sandbox", token: token), auth: auth)
+                    body: PushRegistrationRequest(tokenKind: kind, environment: try PushApplication.environment(),
+                        token: token, topic: try PushApplication.topic(kind: kind)), auth: auth)
                 guard self.store === store, store.credentials?.identity == auth.identity else { return }
                 guard response.deviceId == auth.session.deviceId else { throw CloudError.invalidResponse }
             }
@@ -78,6 +79,29 @@ import CryptoKit
             }
         }
     }
+    // The secret arrives only over APNs, never in the registration response.
+    // Echo it with the current login and current token so another installation
+    // cannot enable SMS previews by submitting someone else's token.
+    func confirmNotificationReceipt(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        guard userInfo["event"] as? String == "push.challenge" else { return false }
+        guard let store, !store.previewMode, let auth = store.credentials,
+              userInfo["account_id"] as? String == auth.session.accountId,
+              userInfo["device_id"] as? String == auth.session.deviceId,
+              let token = notificationToken,
+              let proofId = userInfo["proof_id"] as? String, UUID(uuidString: proofId) != nil,
+              let proof = userInfo["proof"] as? String, proof.utf8.count == 43,
+              proof.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return true }
+        do {
+            _ = try await store.api.post(PushRegistration.self, path: "devices/push",
+                body: PushReceiptConfirmation(environment: try PushApplication.environment(),
+                    topic: try PushApplication.topic(kind: "background"), token: token, proofId: proofId, proof: proof), auth: auth)
+        } catch {
+            // Registration retries regenerate an expired receipt challenge.
+            guard self.store === store, store.credentials?.identity == auth.identity else { return true }
+            await registerTokens()
+        }
+        return true
+    }
     static func callUUID(_ eventId: String) -> UUID {
         let bytes = Array(SHA256.hash(data: Data(eventId.utf8)).prefix(16))
         return UUID(uuid: (bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],
@@ -89,7 +113,7 @@ import CryptoKit
     func incoming(eventId: String, completion: @escaping (Error?) -> Void) {
         cancelDiagnostics()
         let id = Self.callUUID(eventId)
-        callKit.reportIncoming(id: id, name: "VOXORA 来电", completion: completion)
+        callKit.reportIncoming(id: id, name: "Voxora 来电", completion: completion)
         Task {
             for _ in 0..<20 {
                 if store?.credentials != nil { break }
@@ -118,7 +142,17 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     let tokenKind: String
     let environment: String
     let token: String
+    let topic: String
     let diagnosticCalls = 1
+}
+private struct PushReceiptConfirmation: Encodable, Sendable {
+    let tokenKind = "background"
+    let environment: String
+    let topic: String
+    let diagnosticCalls = 1
+    let token: String
+    let proofId: String
+    let proof: String
 }
 
 @MainActor final class CloudAppDelegate: NSObject, UIApplicationDelegate,
@@ -126,6 +160,11 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     private var pushRegistry: PKPushRegistry?
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        TaskLiveActivity.clear()
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: "VOXORA_SMS", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: "收到一条新短信", options: []),
+            UNNotificationCategory(identifier: "VOXORA_VOICEMAIL", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: "收到新的语音留言", options: [])
+        ])
         #if !targetEnvironment(simulator)
         // APNs tokens may change between launches; registration does not present the permission prompt.
         application.registerForRemoteNotifications()
@@ -161,7 +200,7 @@ private struct PushRegistrationRequest: Encodable, Sendable {
               let event = payload.dictionaryPayload["event"] as? String,
               ["call.incoming", "diagnostic.incoming"].contains(event) else {
             let id = UUID()
-            CloudRuntime.shared.callKit.reportIncoming(id: id, name: "VOXORA 来电") { _ in
+            CloudRuntime.shared.callKit.reportIncoming(id: id, name: "Voxora 来电") { _ in
                 CloudRuntime.shared.callKit.end(id, reason: .failed); completion()
             }
             return
@@ -172,7 +211,10 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         Task { await CloudRuntime.shared.store?.synchronizeEvents() }
-        completionHandler([.banner, .sound, .badge])
+        if notification.request.content.userInfo["event"] as? String == "push.challenge" {
+            Task { _ = await CloudRuntime.shared.confirmNotificationReceipt(notification.request.content.userInfo) }
+            completionHandler([])
+        } else { completionHandler([.banner, .sound, .badge]) }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
@@ -186,6 +228,7 @@ private struct PushRegistrationRequest: Encodable, Sendable {
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         Task {
+            if await CloudRuntime.shared.confirmNotificationReceipt(userInfo) { completionHandler(.newData); return }
             guard let store = CloudRuntime.shared.store, store.credentials != nil else { completionHandler(.noData); return }
             let previous = store.lastSync
             await store.synchronizeEvents()

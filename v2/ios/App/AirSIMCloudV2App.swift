@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main struct VOXORACloudV2App: App {
     @UIApplicationDelegateAdaptor(CloudAppDelegate.self) private var appDelegate
@@ -25,7 +26,9 @@ import SwiftUI
                 CloudRootView(store: store)
                 #endif
             }
+                .environment(\.phoneLookup, store.phoneLocations)
                 .cloudAppearance(theme)
+                .dynamicTypeSize(.large)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .onContinueUserActivity("INStartCallIntent") { activity in
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
@@ -34,7 +37,13 @@ import SwiftUI
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
                 }
                 .onOpenURL { url in
-                    if let number = SystemDialRequest.number(from: url) { store.receiveSystemDial(number) }
+                    if let destination = WidgetNavigation.destination(url) {
+                        if store.credentials != nil {
+                            store.tab = destination == .messages ? 2 : 3
+                            store.openDeviceStatus = destination == .devices
+                            store.openVoicemailInbox = destination == .voicemail
+                        }
+                    } else { store.receiveDialURL(url) }
                 }
                 .task {
                     if themeName != theme.rawValue { themeName = theme.rawValue }
@@ -81,10 +90,10 @@ struct CloudRootView: View {
             ActiveCallView(store: store, initialCall: store.presentedCall, initialPending: store.pendingDial)
                 .id(store.presentedCall?.id ?? store.pendingDial?.id.uuidString ?? "none")
         }
-        .alert("VOXORA", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+        .alert("Voxora", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog("选择拨出线路", isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
+        .confirmationDialog(store.externalDialTitle, isPresented: $store.choosingExternalLine, titleVisibility: .visible) {
             ForEach(store.callLines) { route in
                 Button("\(route.gateway.name) · SIM \(route.line.slotIndex + 1) · \(route.line.caption)") {
                     Task { await store.completeExternalDial(route: route) }
@@ -113,17 +122,7 @@ struct CloudTabsView: View {
             Tab("联系人", systemImage: "person.crop.circle.fill", value: 4) { NavigationStack { ContactsView(store: store) } }
             Tab("拨号键盘", systemImage: "circle.grid.3x3.fill", value: 1) { NavigationStack { DialView(store: store) } }
             Tab("消息", systemImage: "message.fill", value: 2) { NavigationStack { MessagesView(store: store) } }
-            #if compiler(>=6.4)
-            if #available(iOS 27.0, *) {
-                Tab(value: 3, role: .prominent) { NavigationStack { AccountView(store: store) } } label: {
-                    Label("我的", systemImage: "person.crop.circle")
-                }
-            } else {
-                Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
-            }
-            #else
             Tab("我的", systemImage: "person.crop.circle", value: 3) { NavigationStack { AccountView(store: store) } }
-            #endif
         }.nativeTabBehavior()
 
     }
@@ -143,52 +142,18 @@ struct CloudPage<Content: View>: View {
 // Shared native settings container for the secondary and tertiary account pages.
 struct NativeSettingsPage<Content: View>: View {
     @Environment(\.palette) private var p
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 16
     let title: String
     @ViewBuilder var content: Content
     var body: some View {
-        Form { content }
-            .environment(\.nativeSettings, true)
-            .scrollDismissesKeyboard(.interactively)
-            .scrollContentBackground(.hidden).background(p.background)
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-    }
-}
-struct LoginView: View {
-    @Bindable var store: CloudStore
-    @Environment(\.palette) private var p
-    @AppStorage("cloud-v2-member") private var member = ""
-    @State private var password = ""
-    @State private var totp = ""
-    @State private var rememberDevice = false
-    var body: some View {
-        NativeSettingsPage(title: "VOXORA") {
-            Section {
-                VStack(spacing: 16) {
-                    VOXORABrandHeader()
-                    Text("登录 VOXORA").font(.title2.weight(.semibold))
-                }.frame(maxWidth: .infinity).padding(.vertical, 24)
-            }.listRowBackground(Color.clear)
-            Section {
-                loginField("用户名", text: $member).textContentType(.username).accessibilityIdentifier("login.member")
-                SecureField("密码", text: $password).textContentType(.password).accessibilityIdentifier("login.password")
-                TextField("六位验证器代码", text: $totp).keyboardType(.numberPad).textContentType(.oneTimeCode).accessibilityIdentifier("login.totp")
-            }
-            Section {
-                Toggle("在此 iPhone 保持登录", isOn: $rememberDevice).accessibilityIdentifier("login.rememberDevice")
-            } footer: {
-                Text(rememberDevice ? "设备授权保存在此 iPhone 的钥匙串中，最近使用后 7 天、最多 30 天；安全操作仍需重新验证。" : "本次登录保存在此 iPhone 的钥匙串中，空闲 30 分钟或最多 12 小时后需要重新登录。")
-            }
-            Section { NavigationLink("连接与账号帮助") { HelpView() } }
-        }.navigationBarTitleDisplayMode(.large).safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                Task { await store.signIn(member: member, password: password, totp: totp, rememberDevice: rememberDevice); password = ""; totp = "" }
-            } label: { Text("登录").frame(maxWidth: .infinity, minHeight: 32) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(store.busy || member.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || totp.count != 6)
-                .accessibilityIdentifier("login.submit").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
+        GeometryReader { geometry in
+            Form { content.listRowBackground(p.card.opacity(0.78)) }
+                .contentMargins(.horizontal, geometry.size.width.isFinite ? min(max(0, geometry.size.width / 2), max(16, (geometry.size.width - 720) / 2)) : 0, for: .scrollContent)
         }
-    }
-    private func loginField(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text, prompt: Text(title).foregroundColor(p.subtle)).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
+            .environment(\.nativeSettings, true)
+            .font(.system(size: bodySize))
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }

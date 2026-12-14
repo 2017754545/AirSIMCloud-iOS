@@ -1,14 +1,16 @@
 import Foundation
 import CryptoKit
 import AirSIMMedia
+typealias MediaPeerKeyProvider = @Sendable (SessionOwner,String)throws -> E2ETrustRecord?
 
 enum CloudMediaError: LocalizedError {
-    case unavailable, invalidFrame, unconfirmed
+    case unavailable, invalidFrame, unconfirmed, untrustedPeer
     var errorDescription: String? {
         switch self {
         case .unavailable: "通话音频暂不可用，请检查网关的音频桥状态"
         case .invalidFrame: "通话音频校验失败，已停止音频连接"
         case .unconfirmed: "网关尚未确认音频连接，请检查设备状态"
+        case .untrustedPeer: "请在“我的—设备状态”中扫描网关二维码，完成加密配置后重试"
         }
     }
 }
@@ -34,6 +36,7 @@ private struct MediaLease: Sendable {
 /// One transport per logical device. Keys stay in memory and never appear in a URL or log.
 actor CloudMediaTransport {
     private let api: CloudAPI
+    private let keyProvider:MediaPeerKeyProvider
     private var lease: MediaLease?
     private var pendingStop: MediaLease?
     private var stopOperation: String?
@@ -45,7 +48,7 @@ actor CloudMediaTransport {
     private var sequence: UInt32 = 0
     private var canSend = false
     private var stopped = true
-    init(api: CloudAPI) { self.api = api }
+    init(api: CloudAPI,keyProvider:@escaping MediaPeerKeyProvider = {try E2EKeyVault.load(owner:$0,gateway:$1)}) { self.api = api;self.keyProvider=keyProvider }
 
     func start(call: CallDTO, auth: SessionCredentials, early: Bool,
                ready: @escaping @MainActor @Sendable () -> Void = {},
@@ -63,20 +66,28 @@ actor CloudMediaTransport {
         guard lease == nil, pendingStop == nil else { throw CloudMediaError.unavailable }
         let id = UUID().uuidString.lowercased()
         let expiresAt = Int64(Date().timeIntervalSince1970 * 1000) + 3_590_000
-        lease = MediaLease(id: id, call: call, owner: auth.owner, expiresAt: expiresAt)
-        stopped = false
         let key = SymmetricKey(size: .bits256)
         var root = key.withUnsafeBytes { Data($0) }
         defer { root.resetBytes(in: root.startIndex..<root.endIndex) }
         let binding = try MediaBinding(accountID: auth.session.accountId, deviceID: auth.session.deviceId,
             gatewayID: call.gatewayId, callID: call.callId, generation: Int64(call.generation),
             actualLineID: call.actualLineId, sessionID: id, expiresAt: expiresAt)
-        cipher = try MediaFrameCipher(rootKey: root, binding: binding)
-        sequence = 0; canSend = !early
+        let frameCipher = try MediaFrameCipher(rootKey: root, binding: binding)
         let commandId = UUID().uuidString.lowercased()
+        let wrappedKey:String
+        if Bundle.main.object(forInfoDictionaryKey:"VoxoraDistribution") as? String == "testflight" {
+            guard let record=try keyProvider(auth.owner,call.gatewayId) else {throw CloudMediaError.untrustedPeer}
+            _ = try record.validate(expected:E2EKeyVault.scope(owner:auth.owner,gateway:call.gatewayId),role:.client)
+            wrappedKey=try E2EMessage.seal(root,record:record,purpose:.mediaKey,line:call.actualLineId,
+                operation:call.callId,instance:id,generation:Int64(call.generation),expires:expiresAt,
+                now:Int64(Date().timeIntervalSince1970*1000)).encoded()
+        } else {wrappedKey=root.base64EncodedString().replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")}
         let command = MediaStartCommand(commandId: commandId, operationId: commandId, gatewayId: call.gatewayId,
             call: call.commandCall, payload: .init(sessionId: id, state: early ? "early" : "active", expiresAt: expiresAt,
-            mediaKey: root.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")))
+            mediaKey:wrappedKey))
+        // Commit transport state only after trust lookup and key wrapping succeed.
+        lease=MediaLease(id:id,call:call,owner:auth.owner,expiresAt:expiresAt)
+        stopped=false;cipher=frameCipher;sequence=0;canSend = !early
         do {
             let accepted = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
             guard accepted.commandId == commandId else { throw CloudError.invalidResponse }
@@ -95,7 +106,7 @@ actor CloudMediaTransport {
             guard confirmed else { throw CloudMediaError.unconfirmed }
             try Task.checkCancellation()
             guard lease?.id == id else { throw CancellationError() }
-            var request = URLRequest(url: URL(string: "wss://airsim.bg5ipl.top/v2/media/socket")!)
+            var request = URLRequest(url: try CloudAPI.socketEndpoint("media/socket"))
             request.timeoutInterval = 10
             let fields = [
                 "Authorization": "Bearer \(auth.accessToken)", "x-airsim-principal-id": auth.session.principalId,

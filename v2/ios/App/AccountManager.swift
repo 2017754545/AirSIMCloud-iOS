@@ -1,6 +1,14 @@
 import Foundation
 import Observation
 
+struct AccountDeletionAcknowledgement: Decodable, Sendable {
+    let deleted: Bool
+    let accountId: String
+    let principalId: String
+    func permits(_ owner: SessionOwner) -> Bool {
+        deleted && accountId.utf8.elementsEqual(owner.accountId.utf8) && principalId.utf8.elementsEqual(owner.principalId.utf8)
+    }
+}
 @Observable @MainActor final class AccountManager {
     var profile: AccountProfile?
     var members: [AccountMember] = []
@@ -10,21 +18,59 @@ import Observation
     var needsReauthentication = false
     private(set) var busy = false
     private(set) var loading = false
+    private(set) var loadingProfile = false
     private(set) var hasMoreSessions = false
     private var nextSession: String?
+    private var profileIdentity: String?
+    private var profileRequest = UUID()
+
+    func canManageMembers(_ store: CloudStore) -> Bool {
+        guard let auth = store.credentials, let profile else { return false }
+        let requiresPlatformGrant = Bundle.main.object(forInfoDictionaryKey: "VoxoraDistribution") as? String == "testflight"
+        let granted = requiresPlatformGrant ? profile.platformAdministrator == true : (profile.platformAdministrator ?? true)
+        return profile.role == .owner && granted && profileMatches(profile, auth)
+    }
+
+    func canManageGateways(_ store: CloudStore) -> Bool {
+        guard let auth = store.credentials, let profile else { return false }
+        return profile.role != .viewer && profileMatches(profile, auth)
+    }
+
+    private func profileMatches(_ profile: AccountProfile, _ auth: SessionCredentials) -> Bool {
+        profile.accountId.utf8.elementsEqual(auth.session.accountId.utf8)
+            && profile.principalId.utf8.elementsEqual(auth.session.principalId.utf8)
+            && profile.sessionId.utf8.elementsEqual(auth.session.sessionId.utf8)
+    }
 
     func loadProfile(_ store: CloudStore) async {
-        guard !store.previewMode, let auth = store.credentials else { return }
+        guard !Task.isCancelled else { return }
+        let request = UUID(); profileRequest = request; loadingProfile = true; errorMessage = nil
+        defer { if profileRequest == request { loadingProfile = false } }
+        #if DEBUG
+        if store.previewMode {
+            if profileIdentity != store.credentials?.identity { created = nil }
+            ScreenshotHost.fillAccount(self, store: store); profileIdentity = store.credentials?.identity; return
+        }
+        #endif
+        profile = nil; members = []
+        guard !store.previewMode, let auth = store.credentials else {
+            created = nil; profileIdentity = nil; return
+        }
+        if profileIdentity != auth.identity { created = nil }
+        profileIdentity = auth.identity
         do {
             let result = try await store.api.get(AccountProfile.self, path: "account", auth: auth)
-            guard sameSession(store, auth) else { return }
-            guard result.accountId == auth.session.accountId, result.principalId == auth.session.principalId,
-                  result.sessionId == store.credentials?.session.sessionId else { throw CloudError.invalidResponse }
+            guard !Task.isCancelled, profileRequest == request, sameSession(store, auth) else { return }
+            guard let current = store.credentials, profileMatches(result, current) else { throw CloudError.invalidResponse }
             profile = result
-        } catch { handle(error, store: store, auth: auth) }
+            if !canManageMembers(store) { created = nil }
+        } catch { if profileRequest == request { handle(error, store: store, auth: auth) } }
     }
     func loadMembers(_ store: CloudStore) async {
-        guard !store.previewMode, let auth = store.credentials, !loading else { return }
+        #if DEBUG
+        if store.previewMode { return }
+        #endif
+        guard !store.previewMode, let auth = store.credentials, !loading, canManageMembers(store) else { members = []; return }
         loading = true; defer { loading = false }
         do {
             let result = try await store.api.get(AccountMembersResponse.self, path: "members", auth: auth)
@@ -33,6 +79,9 @@ import Observation
         } catch { handle(error, store: store, auth: auth) }
     }
     func loadSessions(_ store: CloudStore, reset: Bool = true) async {
+        #if DEBUG
+        if store.previewMode { ScreenshotHost.fillAccount(self, store: store); return }
+        #endif
         guard !store.previewMode, let auth = store.credentials, !loading else { return }
         if !reset && !hasMoreSessions { return }
         let cursor = reset ? nil : nextSession
@@ -50,15 +99,18 @@ import Observation
             hasMoreSessions = result.sessions.count == 50 && result.nextBefore != nil && result.nextBefore != cursor
         } catch { handle(error, store: store, auth: auth) }
     }
-    func createMember(_ store: CloudStore, principal: String, name: String, role: AccountRole) async -> Bool {
-        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner,
-              AccountFormValidation.memberID(principal), AccountFormValidation.name(name) else { return false }
+    func createMember(_ store: CloudStore, principal: String, name: String, role: AccountRole, email: String = "") async -> Bool {
+        let principal = principal.lowercased()
+        guard !busy, !store.previewMode, let auth = store.credentials, canManageMembers(store),
+              AccountFormValidation.username(principal), AccountFormValidation.name(name) else { return false }
+        guard profile?.loginVerification != .email || AccountFormValidation.email(email) else { return false }
         busy = true; defer { busy = false }
         do {
             let result = try await store.api.post(OneTimeMemberCredentials.self, path: "members",
-                body: ["principal_id": principal, "display_name": name, "role": role.rawValue], auth: auth)
+                body: ["principal_id": principal, "username": principal.lowercased(), "display_name": name, "role": role.rawValue, "email": email, "credentials_format": "password-v1"], auth: auth)
             guard sameSession(store, auth), result.principalId == principal, result.role == role,
-                  !result.temporaryPassword.isEmpty, result.totpUri.hasPrefix("otpauth://totp/") else { throw CloudError.invalidResponse }
+                  !result.temporaryPassword.isEmpty,
+                  (result.verification == .password || result.verification == .email || result.totpUri?.hasPrefix("otpauth://totp/") == true) else { throw CloudError.invalidResponse }
             created = result
             await loadMembers(store)
             return true
@@ -70,7 +122,7 @@ import Observation
         }
     }
     func updateMember(_ store: CloudStore, member: AccountMember, role: AccountRole, status: MemberStatus) async -> Bool {
-        guard !busy, !store.previewMode, let auth = store.credentials, profile?.role == .owner, member.status != .revoked else { return false }
+        guard !busy, !store.previewMode, let auth = store.credentials, canManageMembers(store), member.status != .revoked else { return false }
         busy = true; defer { busy = false }
         do {
             let result = try await store.api.post(MemberMutationResponse.self, path: "members/\(CloudAPI.component(member.id))",
@@ -98,6 +150,17 @@ import Observation
             return false
         }
     }
+    func changeUsername(_ store: CloudStore, username: String) async -> Bool {
+        guard !busy, !store.previewMode, let auth = store.credentials, AccountFormValidation.username(username) else { return false }
+        busy = true; defer { busy = false }
+        do {
+            let result = try await store.api.post(PasswordChangeResponse.self, path: "account/username",
+                body: ["username": username.lowercased()], auth: auth)
+            guard sameSession(store, auth), result.changed, result.signInRequired else { throw CloudError.invalidResponse }
+            UserDefaults.standard.set(username.lowercased(), forKey: "cloud-v2-member")
+            return store.clearLocalSession()
+        } catch { handle(error, store: store, auth: auth); return false }
+    }
     func revokeSession(_ store: CloudStore, session: AccountSession) async -> Bool {
         guard !busy, !store.previewMode, let auth = store.credentials, session.revokedAt == nil else { return false }
         busy = true; defer { busy = false }
@@ -109,6 +172,31 @@ import Observation
             return true
         } catch { handle(error, store: store, auth: auth); return false }
     }
+    func deleteSelf(_ store:CloudStore,password:String) async -> Bool {
+        guard !busy,!store.previewMode,let auth=store.credentials,!password.isEmpty else { return false }
+        guard !store.audio.running,!store.audio.recorder.recording,!store.audio.recorder.saving else {
+            errorMessage = "请先结束通话并等待录音保存完成"; return false
+        }
+        busy=true;defer{busy=false}
+        do {
+            let result=try await store.api.post(AccountDeletionAcknowledgement.self,path:"account/delete",body:["password":password,"confirmation":"DELETE_MY_ACCOUNT"],auth:auth)
+            guard sameSession(store,auth),result.permits(auth.owner) else { throw CloudError.invalidResponse }
+            var localCleanupFailed=false
+            do { try store.audio.recorder.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
+            do { try await store.voicemail.eraseForDeletedAccount(auth) } catch { localCleanupFailed=true }
+            do { try E2EKeyVault.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
+            do { try QRPairingPendingStore.eraseForDeletedAccount(auth.owner) } catch { localCleanupFailed=true }
+            guard sameSession(store,auth) else { return false }
+            let cleared=store.clearLocalSession()
+            if localCleanupFailed { store.errorMessage="服务端账号已注销，本机部分数据清理未完成。请解锁设备后清理本机数据；已导出或分享的副本需在接收位置删除。" }
+            return cleared
+        } catch {
+            if (error as? CloudError)?.status == nil,sameSession(store,auth),!Task.isCancelled {
+                errorMessage="注销结果尚未确认，请检查网络后重新登录核实；不要重复创建同名账号。"
+            } else { handle(error,store:store,auth:auth) }
+            return false
+        }
+    }
     private func sameSession(_ store: CloudStore, _ auth: SessionCredentials) -> Bool {
         store.credentials?.identity == auth.identity
     }
@@ -118,6 +206,6 @@ import Observation
         if failure?.code == "reauthentication_required" { needsReauthentication = true }
         else if failure?.status == 401 {
             if store.clearLocalSession() { store.errorMessage = "会话已失效，请重新登录" }
-        } else { errorMessage = error.localizedDescription }
+        } else { errorMessage = error.userFacingDescription }
     }
 }

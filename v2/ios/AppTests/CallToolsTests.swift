@@ -3,6 +3,13 @@ import AVFAudio
 @testable import AirSIMCloudV2
 
 final class CallToolsTests: XCTestCase {
+    func testPCMConversionClipsBeforeIntegerConversionAndRejectsNonFiniteSamples() {
+        for sample in [Float.nan, .infinity, -.infinity] { XCTAssertEqual(PCMCollector.pcm16(sample), 0) }
+        for sample in [Float.greatestFiniteMagnitude, 100, 1] { XCTAssertEqual(PCMCollector.pcm16(sample), 32767) }
+        for sample in [-Float.greatestFiniteMagnitude, -100, -1] { XCTAssertEqual(PCMCollector.pcm16(sample), -32768) }
+        XCTAssertEqual(PCMCollector.pcm16(0.5), 16384)
+        XCTAssertEqual(PCMCollector.pcm16(-0.5), -16384)
+    }
     func testEachHardwareClockMustAdvanceEvenWhenTheOtherDirectionWorks() {
         var input = CallIOProgress(now: 10)
         XCTAssertFalse(input.stalled(now: 11, capture: true, received: true, captured: 0, rendered: 160))
@@ -105,6 +112,7 @@ final class CallToolsTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start(); XCTAssertTrue(recorder.recording)
         let up = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(64)] })
         let down = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(192)] })
@@ -131,6 +139,7 @@ final class CallToolsTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = CloudCallRecorder(directory: folder, clock: { 0 })
+        recorder.bind(owner: SessionOwner(accountId: "recording-account", principalId: "owner", deviceId: "iphone"))
         recorder.start()
         // Two seconds delivered in separate directional bursts, then stop without a timer tick.
         for remote in [true, false] {
@@ -153,7 +162,9 @@ final class CallToolsTests: XCTestCase {
             XCTAssertEqual(channels[0][index * 160], Float(4096 + index) / 32768, accuracy: 0.0001)
             XCTAssertEqual(channels[1][index * 160], Float(-4096 - index) / 32768, accuracy: 0.0001)
         }
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1, "No raw PCM remains after a successful save")
+        let paths = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(paths.filter { $0.hasSuffix(".caf") }.count, 1)
+        XCTAssertFalse(paths.contains { $0.hasSuffix(".pcm") }, "No raw PCM remains after a successful save")
     }
     @MainActor func testRecordingPlaybackCannotChangeTheSessionDuringCalls() {
         var prepared = 0

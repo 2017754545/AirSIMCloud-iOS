@@ -163,6 +163,9 @@ import Synchronization
     }
     func testSMSConfirmationKeepsItsOwnTextNumberAndSIMAfterSelectionChanges() async throws {
         let scenario = RoutingScenario(), (run, store, _) = try setup(scenario)
+        // This fixture checks immutable route/draft binding. Cryptographic
+        // framing and pinned-key rejection have their own coverage below.
+        store.encodeSMS={text,_,_,_,_,_ in text}
         defer { SessionStubProtocol.remove(run) }
         let original = gateway(); store.gateways = [original]
         let draft = try XCTUnwrap(store.prepareSMS(peer: "10086", text: "fixture original message",
@@ -176,6 +179,15 @@ import Synchronization
         XCTAssertEqual(request.peer, "10086"); XCTAssertEqual(request.text, "fixture original message")
         XCTAssertEqual(request.operation, draft.id.uuidString.lowercased())
         XCTAssertEqual(request.auth, "Bearer old")
+    }
+    func testSMSSendWithoutTrustedDeviceKeyDoesNotSubmitCommand() async throws {
+        guard E2ESMSCodec.required else {return}
+        let scenario=RoutingScenario(),(run,store,_)=try setup(scenario)
+        defer {SessionStubProtocol.remove(run)}
+        let original=gateway();store.gateways=[original]
+        let draft=try XCTUnwrap(store.prepareSMS(peer:"10086",text:"unpaired fixture",route:.init(gateway:original,line:original.lines[0])))
+        let sent=await store.sendSMS(draft)
+        XCTAssertFalse(sent);XCTAssertTrue(scenario.commands.isEmpty);XCTAssertNotNil(store.errorMessage)
     }
     func testSMSConfirmationCannotMoveToAReplacementLogin() async throws {
         let scenario = RoutingScenario(), (run, store, coordinator) = try setup(scenario)

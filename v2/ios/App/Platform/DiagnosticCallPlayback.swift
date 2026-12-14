@@ -45,12 +45,12 @@ struct DiagnosticCallDTO: Decodable, Sendable {
     func receive(eventId: String, completion: @escaping (Error?) -> Void) {
         let id = CloudRuntime.callUUID(eventId)
         if entries[id] != nil {
-            callKit.reportIncoming(id: id, name: "VOXORA 测试来电", completion: completion)
+            callKit.reportIncoming(id: id, name: "Voxora 测试来电", completion: completion)
             return
         }
         let entry = Entry(event: eventId, auth: storeProvider()?.credentials)
         entries[id] = entry
-        callKit.reportIncoming(id: id, name: "VOXORA 测试来电") { [weak self] error in
+        callKit.reportIncoming(id: id, name: "Voxora 测试来电") { [weak self] error in
             completion(error)
             guard let self, self.entries[id] === entry else { return }
             if error != nil { self.finish(id, state: "failed", result: "callkit_rejected"); return }
@@ -60,7 +60,7 @@ struct DiagnosticCallDTO: Decodable, Sendable {
                     guard let call = try await entry.ready?.value, self.owns(id, entry), call.playable(event: entry.event) else {
                         self.finish(id, state: "failed", result: "diagnostic_expired"); return
                     }
-                    self.callKit.updateIncomingName(id, name: call.title ?? "VOXORA 测试来电")
+                    self.callKit.updateIncomingName(id, name: call.title ?? "Voxora 测试来电")
                     _ = try await self.report(entry, state: "ringing", result: "callkit_reported")
                 } catch { self.finish(id, state: "failed", result: "diagnostic_fetch_failed") }
             }
@@ -78,7 +78,9 @@ struct DiagnosticCallDTO: Decodable, Sendable {
             guard self.owns(id, entry) else { throw CloudError.invalidResponse }
             let call = try await store.api.get(DiagnosticCallDTO.self,
                 path: "diagnostic-calls/\(CloudAPI.component(eventId))", auth: auth)
-            guard self.owns(id, entry), call.playable(event: eventId) else { throw CloudError.invalidResponse }
+            guard self.owns(id, entry), call.eventId == eventId, call.state == "created" || call.playable(event: eventId) else { throw CloudError.invalidResponse }
+            // Fetching metadata is read-only; record actual receipt explicitly.
+            if call.state == "created" { return try await self.report(entry,state:"received",result:"pushkit_received") }
             return call
         }
         entry.expiry = Task { [weak self] in
@@ -108,6 +110,8 @@ struct DiagnosticCallDTO: Decodable, Sendable {
             guard let call = try await entry.ready?.value, owns(id, entry), call.playable(event: entry.event) else {
                 finish(id, state: "failed", result: "diagnostic_expired"); return false
             }
+            // An immediate answer may race the incoming-report completion task.
+            _ = try await report(entry, state: "ringing", result: "callkit_reported")
             let confirmed = try await report(entry, state: "answered", result: "user_answered")
             guard owns(id, entry), ["answered", "playing"].contains(confirmed.state) else { return false }
             entry.answered = true; speakIfReady(id, entry, call: call)

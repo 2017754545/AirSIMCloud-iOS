@@ -3,14 +3,23 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import os
+import uuid
 
 output = Path('build/hang-samples')
 output.mkdir(parents=True, exist_ok=True)
 first_seen = {}
 captured = set()
+device=str(uuid.UUID(sys.argv[1])).upper()
+product=os.environ.get('APP_PRODUCT','AirSIMCloudV2')
+if product not in {'AirSIMCloudV2','Voxora'}:raise ValueError('Unexpected app product')
 while True:
-    result = subprocess.run(['pgrep', '-x', 'AirSIMCloudV2'], capture_output=True, text=True)
-    active = {int(value) for value in result.stdout.split() if value.isdigit()}
+    result = subprocess.run(['pgrep', '-x', product], capture_output=True, text=True,timeout=10)
+    active=set()
+    for value in result.stdout.split():
+        if not value.isdigit():continue
+        command=subprocess.run(['ps','-ww','-p',value,'-o','command='],capture_output=True,text=True,timeout=10).stdout
+        if '/Devices/'+device+'/' in command:active.add(int(value))
     first_seen = {pid:when for pid,when in first_seen.items() if pid in active}
     for pid in active:
         started = first_seen.setdefault(pid, time.monotonic())

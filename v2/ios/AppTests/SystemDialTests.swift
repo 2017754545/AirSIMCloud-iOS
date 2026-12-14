@@ -3,6 +3,32 @@ import Intents
 @testable import AirSIMCloudV2
 
 @MainActor final class SystemDialTests: XCTestCase {
+    private func routedStore() throws -> CloudStore {
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {})
+        try coordinator.restore(.init(accessToken: "fixture", session: .init(sessionId: "s", accountId: "a", principalId: "p", deviceId: "d", absoluteExpiresAt: Date().timeIntervalSince1970 * 1000 + 3600000)))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator)
+        store.previewMode = true // No network, CallKit or physical calls in this regression.
+        let line = LineDTO(lineId: "sim1", slotIndex: 0, displayLabel: "SIM 1", carrierLabel: "", displayNumber: "", callCapable: true, smsCapable: true)
+        let gateway = GatewayDTO(gatewayId: "g", kind: "android", online: true, capabilities: ["call"], lines: [line])
+        store.gateways = [gateway]; store.selectedCallLine = LineSelection(gateway: gateway, line: line)
+        return store
+    }
+    func testExternalLinkAlwaysNeedsExplicitConfirmationEvenWithDefaultLine() async throws {
+        let store = try routedStore()
+        XCTAssertTrue(store.receiveDialURL(URL(string: "voxora://call?number=10010")!))
+        await store.processExternalDial(refreshFirst: false)
+        XCTAssertEqual(store.externalDial?.peer, "10010"); XCTAssertTrue(store.choosingExternalLine)
+        XCTAssertEqual(store.externalDialTitle, "呼叫 10010？"); XCTAssertNil(store.pendingDial)
+        XCTAssertTrue(store.receiveDialURL(URL(string: "voxora://call?number=10086")!))
+        XCTAssertEqual(store.externalDial?.peer, "10010", "A second link must not replace the number being confirmed")
+        store.cancelExternalDial(); XCTAssertNil(store.externalDial); XCTAssertFalse(store.choosingExternalLine)
+    }
+    func testPhoneIntentStillTakesTheAutomaticRouteWithoutURLConfirmation() async throws {
+        let store = try routedStore()
+        XCTAssertTrue(store.receiveSystemDial("10010"))
+        await store.processExternalDial(refreshFirst: false)
+        XCTAssertNil(store.externalDial); XCTAssertFalse(store.choosingExternalLine)
+    }
     func testPhoneIntentUsesOnlyTheExactPhoneHandle() {
         func person(_ value: String, type: INPersonHandleType = .phoneNumber) -> INPerson {
             INPerson(personHandle: INPersonHandle(value: value, type: type), nameComponents: nil,
@@ -39,7 +65,7 @@ import Intents
         for text in ["等待通话音频", "等待系统启用通话音频", "正在连接通话音频", "接通前仅收听", "通话媒体已连接"] { XCTAssertNil(CallAudioNotice.issue(for: text)) }
         XCTAssertEqual(CallAudioNotice.issue(for: "网关下行音频超时"), "网关下行音频超时")
         XCTAssertEqual(PhoneLocationDirectory.label("10010"), "中国联通 · 全国客服")
-        XCTAssertEqual(PhoneLocationDirectory.label("+8613800138000"), "北京 · 中国移动")
+        XCTAssertNil(PhoneLocationDirectory.label("+8613800138000"), "Do not invent prefix metadata when no licensed database is bundled")
         XCTAssertNil(PhoneLocationDirectory.label("+12125550100"))
     }
 }

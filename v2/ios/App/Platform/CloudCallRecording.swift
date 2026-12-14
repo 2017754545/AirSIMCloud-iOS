@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CryptoKit
 @preconcurrency import AVFAudio
 
 struct CallRecording: Identifiable {
@@ -37,7 +38,7 @@ private final class CallRecordingWriter: @unchecked Sendable {
         do {
             for path in paths {
                 guard FileManager.default.createFile(atPath: path.path, contents: nil,
-                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else { throw CocoaError(.fileWriteUnknown) }
+                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
                 opened.append(try FileHandle(forWritingTo: path))
             }
         } catch { for file in opened { try? file.close() }; for path in paths { try? FileManager.default.removeItem(at: path) }; throw error }
@@ -101,7 +102,8 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 completion(true, incomplete)
             } catch {
                 try? FileManager.default.removeItem(at: temporary)
-                completion(false, true) // Keep the private raw parts for recovery, never upload them.
+                for path in raw { try? FileManager.default.removeItem(at: path) }
+                completion(false, true)
             }
         }
     }
@@ -116,17 +118,31 @@ private final class CallRecordingWriter: @unchecked Sendable {
     var message: String?
     private var writer: CallRecordingWriter?
     private var activeURL: URL?
-    private let directory: URL
+    private var lastActivityUpdate: TimeInterval = 0
+    private let root: URL
+    private var owner: SessionOwner?
+    private var directory: URL? {
+        guard let owner, let scope = try? JSONEncoder().encode([owner.accountId, owner.principalId, owner.deviceId]) else { return nil }
+        let name = SHA256.hash(data: scope).map { String(format: "%02x", $0) }.joined()
+        return root.appendingPathComponent(name, isDirectory: true)
+    }
     private let clock: @Sendable () -> TimeInterval
     private let writePCM: @Sendable (FileHandle, Data) throws -> Void
     init(directory: URL? = nil, clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          writePCM: @escaping @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }) {
-        self.directory = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
+        self.root = directory ?? URL.documentsDirectory.appendingPathComponent("CallRecordings", isDirectory: true)
         self.clock = clock
         self.writePCM = writePCM
     }
+    func bind(owner: SessionOwner?) {
+        guard self.owner != owner else { return }
+        stop()
+        self.owner = owner
+        recordings = []; message = nil
+        reload()
+    }
     func start() {
-        guard !recording, !saving else { return }
+        guard !recording, !saving, let directory else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
@@ -140,26 +156,48 @@ private final class CallRecordingWriter: @unchecked Sendable {
                 }
             }
             activeURL = url; startedAt = Date(); recording = true; message = nil
+            lastActivityUpdate = clock()
+            if let startedAt { TaskLiveActivity.set(.recording, stage: .active, startedAt: startedAt) }
         } catch { writer = nil; message = "无法开始录音，请检查本机存储空间" }
     }
     func append(_ data: Data, remote: Bool, segment: String = "continuous") {
         guard recording, data.count == 320 else { return }
         writer?.append(data, remote: remote, segment: segment, at: clock())
+        if let startedAt, clock() - lastActivityUpdate >= 30 {
+            lastActivityUpdate = clock()
+            TaskLiveActivity.set(.recording, stage: .active, startedAt: startedAt)
+        }
     }
     func stop() {
         guard recording, let writer else { return }
+        let savedOwner = owner
+        TaskLiveActivity.set(.recording, stage: .saving, startedAt: startedAt ?? Date())
         recording = false; saving = true; self.writer = nil; startedAt = nil
         message = "正在保存双方录音…"
         writer.finish { [weak self] success, partial in
             Task { @MainActor in
                 guard let self else { return }
                 self.saving = false; self.activeURL = nil
-                self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，本机音频片段已保留"
+                if self.owner == savedOwner {
+                    TaskLiveActivity.set(.recording, stage: success ? .completed : .failed, startedAt: Date())
+                    self.message = success ? (partial ? "录音已保存，但部分音频未能写入" : "双方录音已保存到此 iPhone") : "录音保存失败，临时音频已清理"
+                }
                 self.reload()
             }
         }
     }
     func reload() {
+        guard let directory else { recordings = []; return }
+        // A crash may leave private PCM or a partially assembled CAF behind.
+        // Remove only our exact scratch names; preserve active/final recordings.
+        let all = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in all where url.lastPathComponent.hasPrefix(".") {
+            var name = String(url.lastPathComponent.dropFirst())
+            for suffix in [".local.pcm", ".remote.pcm"] where name.hasSuffix(suffix) { name = String(name.dropLast(suffix.count)) }
+            guard name.hasSuffix(".caf"), UUID(uuidString: String(name.dropLast(4))) != nil,
+                  name != activeURL?.lastPathComponent else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles)) ?? []
         recordings = urls.filter { $0.pathExtension == "caf" && $0 != activeURL }.compactMap { url in
             guard let file = try? AVAudioFile(forReading: url) else { return nil }
@@ -168,9 +206,16 @@ private final class CallRecordingWriter: @unchecked Sendable {
         }.sorted { $0.created > $1.created }
     }
     func delete(_ item: CallRecording) {
-        guard item.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
+        guard let directory, item.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
         do { try FileManager.default.removeItem(at: item.url); reload() }
         catch { message = "未能删除录音，请稍后重试" }
+    }
+    func eraseForDeletedAccount(_ expected: SessionOwner) throws {
+        guard owner == expected, !recording, !saving, let directory else { throw CloudSessionError.sessionChanged }
+        let safe = root.resolvingSymlinksInPath().appendingPathComponent(directory.lastPathComponent, isDirectory: true)
+        guard directory.resolvingSymlinksInPath().standardizedFileURL == safe.standardizedFileURL else { throw CloudSessionError.sessionChanged }
+        if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+        recordings = []; message = nil
     }
 }
 

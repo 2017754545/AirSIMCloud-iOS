@@ -1,10 +1,16 @@
-# AirSIM iOS V2
+# Voxora iOS
 
-此目录是全新 iOS 18+ 实现，不引用根目录旧 `ios/` 原型，也不包含 Watch target。固定主 App Bundle ID 为 `com.starryxhs.airsim`。
+此目录为 iOS 18+ 原生客户端。本次使用 `project-testflight.yml`，主 App 为 `com.voxora.ios`，小组件与通知扩展分别为 `com.voxora.ios.widgets` 和 `com.voxora.ios.notifications`。旧工程标识仅保留兼容用途，不作为本次测试包的签名身份。
 
-当前 200128 候选使用 Xcode 27 / iOS 27 SDK 的系统电话风格：通话、联系人、拨号键盘、消息、我的五个主导航。iOS 27 的底栏用 prominent 角色将“我的”独立置于右侧；旧系统使用兼容底栏。“我的”保留原有账号、设备、线路、录音、权限、外观与支持二三级菜单，并使用原生 Form/Section。浅色、深色与跟随系统替代旧六套主题；旧版记录保留在下文。包含 XcodeGen 工程、V2 HTTPS 网络层、Keychain 会话、双卡选择、原线路回拨、短信会话与发送确认。UI 工艺采用 unslop（Damir Sokolovsky，CC BY 4.0），页面参考清单见 `docs/CLOUD_V2_UI_REFERENCE.md`。
+本版源码采用 A 清透玻璃配色、正常字号、浮动标签与一体五项底栏，拨号和通话操作保持原布局。根据可用安全区域调整卡片、留白及间距，保留最小触摸范围，不按 DPI 整页压缩。覆盖浅色、深色、小屏、键盘、通知和扩展。Debug 截图环境只用虚拟联系人、号码及非功能性扫码预览，不代表实体 iPhone 验收。
 
-Mac 上先安装 XcodeGen 与 librsvg，在仓库根目录运行 `rsvg-convert -w 1024 -h 1024 v2/ios/Brand/AppIcon.svg -o v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png`，再运行 `cd v2/ios && xcodegen generate` 后打开工程。图标沿用已有 AirSIM 品牌矢量资产，不沿用旧客户端业务代码。使用 Codemagic 的 `ios-v2-build` 与 iOS 公开仓的 `AirSIM iOS 27 native review` 运行领域、客户端、真机 SDK 编译及原生界面检查。模拟器固定 iPhone 16 Pro Max / iOS 27+；浅色、深色和系统自动切换均需验证。BUILD-ONLY IPA 仅用于编译验证，安装前需要主 App 与每个内嵌扩展各自有效的描述文件及匹配签名。
+当前源码准备将安卓免账号扫码、设备本地生成密钥与自动保护保存接入本次三端更新；协议见 [扫码配对约定](../protocol/qr-enrollment-v1.md)。此说明不代表已构建、验证、上传或交付。完整项目审阅和修复完成后，才允许编译、测试与上传；既有 V2 与已发布安装包保持不变。
+
+准备构建时，将 `v2/ios/Brand/AppIcon.png` 原样复制到 `v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png`，然后在 `v2/ios` 执行 `xcodegen generate --spec project-testflight.yml`。当前玻璃图标以 PNG 为准，历史 SVG 不用于重生成当前品牌资源。CI 在 Mac 上完成 SDK 编译与原生检查；签名前核验固定源码、完整测试结果、真实截图、团队、主 App 与两个扩展的包名、版本和描述文件。未签名构建不能作为可安装包交付，模拟器录像不能作为实体设备录像。
+
+TestFlight 邀请与安卓下载入口保持不变；固定安卓链接仅在新版签名、版本及完整下载校验后更新文件。公开测试说明只描述实际交付功能，不包含客户端私钥、配对二维码或未验证的功能声明。
+
+## 历史构建记录（不作为当前交付状态或构建指引）
 
 已接入但仍需构建/真机验证：CallKit 拨号与接听/拒接/挂断/DTMF、PushKit 来电报告与精确身份关联、APNs 令牌注册、真实系统权限状态及事件触发同步。短信/通话事件按游标分页，在云端记录匹配后确认；拨号只对本次命令做最多 30 秒的结果核对，不轮询对端网关。最近回拨使用历史线路，不借用另一网关；通话关联使用命令 ID、网关、代次与实际 SIM，不按号码/时间猜测。
 

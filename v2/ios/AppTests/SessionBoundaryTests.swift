@@ -1,8 +1,42 @@
 import XCTest
 import Synchronization
+import CryptoKit
+import AirSIMMedia
 @testable import AirSIMCloudV2
 
 @MainActor final class SessionBoundaryTests: XCTestCase {
+    func testQualifiedLoginAcceptsSuccessfulResponseAndRejectsOtherTenant() async throws {
+        for wrongTenant in [false, true] {
+            let run = UUID().uuidString
+            let requests = Mutex<[[String: String]]>([])
+            SnapshotProtocol.install(run) { response in
+                if response.request.url?.path.hasSuffix("session/login") == true {
+                    let body = (try? JSONSerialization.jsonObject(with: response.bodyData())) as? [String: Any] ?? [:]
+                    requests.withLock { $0.append(["account": body["account_id"] as? String ?? "", "principal": body["principal_id"] as? String ?? ""]) }
+                    response.finish(object: ["access_token": "login-fixture-token", "session": ["session_id": "login-fixture-session",
+                        "account_id": wrongTenant ? "another-tenant" : "tenant-a", "principal_id": "owner-a", "device_id": "iphone-a",
+                        "absolute_expires_at": Date().timeIntervalSince1970 * 1000 + 3_600_000]], status: 201)
+                } else { response.finish(object: ["messages": [], "events": [], "next_after": 0, "gateways": [], "calls": []]) }
+            }
+            defer { SnapshotProtocol.remove(run) }
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {})
+            let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+                configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+            let success = await store.signIn(member: "tenant-a/owner-a", password: "fixture password", totp: "123456")
+            XCTAssertEqual(success, !wrongTenant)
+            XCTAssertEqual(requests.withLock { $0 }, [["account": "tenant-a", "principal": "owner-a"]])
+            XCTAssertEqual(coordinator.credentials?.session.accountId, wrongTenant ? nil : "tenant-a")
+            XCTAssertEqual(store.errorMessage == nil, !wrongTenant)
+        }
+    }
+    private nonisolated static func fixtureTrust(_ owner:SessionOwner,_ gateway:String)throws -> E2ETrustRecord? {
+        let local=P256.KeyAgreement.PrivateKey(),peer=P256.KeyAgreement.PrivateKey()
+        let scope=try E2EScope(accountID:owner.accountId,principalID:owner.principalId,deviceID:owner.deviceId,gatewayID:gateway)
+        return try E2ETrustRecord(scope:scope,localRole:.client,privateKey:local.rawRepresentation,peerPublicKey:peer.publicKey.x963Representation,
+            localKeyID:E2EEnvelope.keyID(local.publicKey),peerKeyID:E2EEnvelope.keyID(peer.publicKey),epoch:1)
+    }
+    private func testTransport(api:CloudAPI)->CloudMediaTransport {CloudMediaTransport(api:api,keyProvider:Self.fixtureTrust)}
+    private func testAudio(api:CloudAPI)->CloudAudioController {CloudAudioController(api:api,keyProvider:Self.fixtureTrust)}
     private let now = 1_800_000_000_000.0
     private func credential(_ token: String, account: String = "account-a", principal: String = "owner-a") -> SessionCredentials {
         SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: account,
@@ -21,6 +55,35 @@ import Synchronization
             try? await Task.sleep(for: .milliseconds(10))
         }
         return predicate()
+    }
+    func testNotificationReceiptUsesCurrentAccountAndAPNsTokenOnly() async throws {
+        let run = UUID().uuidString
+        let requests = Mutex<[Data]>([])
+        SnapshotProtocol.install(run) { response in
+            if response.request.url?.path.hasSuffix("devices/push") == true {
+                requests.withLock { $0.append(response.bodyData()) }
+                response.finish(object: ["device_id": "iphone-a", "preview_verified": true])
+            } else { response.finish(object: ["messages": [], "events": [], "gateways": [], "calls": []]) }
+        }
+        defer { SnapshotProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        try coordinator.restore(credential("receipt"))
+        let store = CloudStore(loadSession: false, sessionCoordinator: coordinator,
+            configuration: configuration(run, protocolClass: SnapshotProtocol.self))
+        let runtime = CloudRuntime.makeForTesting()
+        runtime.store = store; runtime.notificationToken = String(repeating: "ab", count: 32)
+        let payload: [AnyHashable: Any] = ["event": "push.challenge", "account_id": "account-a", "device_id": "iphone-a",
+            "proof_id": UUID().uuidString, "proof": String(repeating: "A", count: 43)]
+        var wrong = payload; wrong["account_id"] = "account-b"
+        let ignored = await runtime.confirmNotificationReceipt(wrong)
+        XCTAssertTrue(ignored); XCTAssertTrue(requests.withLock { $0.isEmpty })
+        let handled = await runtime.confirmNotificationReceipt(payload)
+        XCTAssertTrue(handled)
+        XCTAssertEqual(requests.withLock { $0.count }, 1)
+        runtime.notificationToken = nil
+        _ = await runtime.confirmNotificationReceipt(payload)
+        XCTAssertEqual(requests.withLock { $0.count }, 1)
+        runtime.store = nil
     }
     func testLateDialSubmissionCannotClearReplacementLoginCallOrRecording() async throws {
         for account in ["account-a", "account-b"] {
@@ -139,7 +202,7 @@ import Synchronization
         let old = credential("old")
         try coordinator.restore(old)
         let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
-        let transport = CloudMediaTransport(api: api)
+        let transport = testTransport(api: api)
         let call = CallDTO(gatewayId: "gateway-a", callId: "exact-call", generation: 7, actualLineId: "sim-2",
                            state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
         do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) }
@@ -174,7 +237,7 @@ import Synchronization
             let old = credential("old")
             try coordinator.restore(old)
             let api = CloudAPI(coordinator: coordinator, configuration: configuration(run, protocolClass: SessionStubProtocol.self))
-            let transport = CloudMediaTransport(api: api)
+            let transport = testTransport(api: api)
             var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 1, actualLineId: "sim-1",
                               state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
             do { try await transport.start(call: call, auth: old, early: false, receive: { _ in }, failed: { _ in }) } catch {}
@@ -233,7 +296,7 @@ import Synchronization
             let old = credential("old")
             let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
             try coordinator.restore(old)
-            let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+            let transport = testTransport(api: CloudAPI(coordinator: coordinator,
                 configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
             var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
                 state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
@@ -259,7 +322,7 @@ import Synchronization
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         let auth = credential("retry")
         try coordinator.restore(auth)
-        let audio = CloudAudioController(api: CloudAPI(coordinator: coordinator,
+        let audio = testAudio(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
         let call = CallDTO(gatewayId: "gateway-a", callId: "same-call", generation: 7, actualLineId: "sim-2",
             state: "active", peer: "", startedAt: now)
@@ -287,7 +350,7 @@ import Synchronization
         let old = credential("old")
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
-        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+        let transport = testTransport(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SnapshotProtocol.self)))
         let first = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-1",
             state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
@@ -313,7 +376,7 @@ import Synchronization
         let old = credential("old")
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         try coordinator.restore(old)
-        let transport = CloudMediaTransport(api: CloudAPI(coordinator: coordinator,
+        let transport = testTransport(api: CloudAPI(coordinator: coordinator,
             configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
         var call = CallDTO(gatewayId: "gateway-a", callId: "old-call", generation: 7, actualLineId: "sim-2",
             state: "active", peer: "10086", startedAt: now, activeAt: now, endedAt: nil, terminalReason: nil)
@@ -470,6 +533,20 @@ private final class SnapshotProtocol: URLProtocol, @unchecked Sendable {
         handler(self)
     }
     override func stopLoading() { terminal.withLock { $0 = true } }
+    // URLSession may convert an HTTP body into a stream before URLProtocol receives it.
+    // Read the actual submitted bytes instead of treating a missing httpBody as {}.
+    func bodyData() -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open(); defer { stream.close() }
+        var body = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            body.append(contentsOf: buffer.prefix(count))
+        }
+        return body
+    }
     func finish(owner: String) {
         guard let url = request.url else { return }
         let object: [String: Any]

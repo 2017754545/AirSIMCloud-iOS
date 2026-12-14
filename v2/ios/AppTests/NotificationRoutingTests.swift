@@ -36,7 +36,11 @@ import Synchronization
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
         configuration.httpAdditionalHeaders = ["x-airsim-unit-test":run]
-        return CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: configuration)
+        let store=CloudStore(loadSession:false,sessionCoordinator:coordinator,configuration:configuration)
+        // Routing fixtures supply already decoded SMS; cryptographic admission
+        // has independent authenticated-envelope and cross-tenant tests.
+        store.decodeSMS={value,_ in value}
+        return store
     }
     func testExactRetainedEventOpensOlderSMSInsteadOfNewestMessageOrDefaultTab() async throws {
         let run = UUID().uuidString, paths = NotificationPaths()
@@ -58,6 +62,10 @@ import Synchronization
             store.queueNotification(value); await store.waitForNotificationRouting()
             XCTAssertTrue(paths.values.isEmpty); XCTAssertNil(store.openedMessage); XCTAssertNotNil(store.errorMessage)
         }
+    }
+    func testNotificationOwnerDoesNotFoldUnicodeTenantSpellings() {
+        let hint = target(account:"scope-\u{00e9}")
+        XCTAssertFalse(hint.permits(SessionOwner(accountId:"scope-e\u{0301}",principalId:"p",deviceId:"d")))
     }
     func testWrongEventEchoGatewaySequenceAndExpiredEventNeverOpenUnrelatedContent() async throws {
         for (value, status) in [(event(id:"wrong"),200),(event(gateway:"other"),200),(event(sequence:12),200),(event(),404)] {

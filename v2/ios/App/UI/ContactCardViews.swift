@@ -13,7 +13,7 @@ struct NativeContactHeader: View {
                 Label(lineLabel, systemImage: "simcard").font(.subheadline).foregroundStyle(p.secondary)
                     .multilineTextAlignment(.center)
             }
-            Text(name).font(.system(.largeTitle, design: .default, weight: .semibold))
+            Text(name).font(.system(.title2, design: .default, weight: .semibold))
                 .multilineTextAlignment(.center).textSelection(.enabled)
             if !number.isEmpty && number != name {
                 Text(number).font(.subheadline).foregroundStyle(p.subtle)
@@ -79,10 +79,15 @@ struct PhoneLocationLabel: View {
     let number: String
     var font: Font = .caption
     @Environment(\.palette) private var p
+    @Environment(\.phoneLookup) private var lookup
     var body: some View {
-        if let label = PhoneLocationDirectory.label(number) {
-            Text(label).font(font).foregroundStyle(p.subtle)
-                .accessibilityIdentifier("phone.location")
+        Group {
+            if let label = PhoneLocationDirectory.label(number) ?? lookup?.label(number) {
+                Text(label).font(font).foregroundStyle(p.subtle)
+                    .accessibilityIdentifier("phone.location")
+            }
+        }.task(id: number + (lookup?.identity ?? "") + String(lookup?.enabled ?? false)) {
+            await lookup?.load(number)
         }
     }
 }
@@ -101,7 +106,7 @@ struct ContactCallHistoryView: View {
     var body: some View {
         List {
             if calls.isEmpty {
-                ContentUnavailableView("还没有通话记录", systemImage: "phone", description: Text("与\(name)的 VOXORA 通话会显示在这里"))
+                ContentUnavailableView("还没有通话记录", systemImage: "phone", description: Text("与\(name)的 Voxora 通话会显示在这里"))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(calls) { call in

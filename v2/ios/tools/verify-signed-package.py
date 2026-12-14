@@ -114,6 +114,7 @@ def verify(source, expected):
             require(not extensions, "widget extension is not part of this release")
         return {
             "sha256": actual, "bundle_id": info["CFBundleIdentifier"],
+            "signer_sha256": hashlib.sha256(leaf).hexdigest(),
             "version": info["CFBundleShortVersionString"], "build": info["CFBundleVersion"],
             "minimum_ios": info["MinimumOSVersion"], "signature_verified": True,
             "profile_expires_at": profile["ExpirationDate"].isoformat() + "Z",

@@ -11,18 +11,19 @@ enum CloudTheme: String, CaseIterable, Identifiable, Codable, Sendable {
     func resolved(for systemScheme: ColorScheme) -> CloudTheme { self == .system ? (systemScheme == .dark ? .dark : .light) : self }
     var palette: Palette {
         switch self {
-        case .light: Palette(bg: 0xf2f2f7, surface: 0xffffff, field: 0xe5e5ea, ink: 0x000000, sub: 0x3c3c43, muted: 0x636366, accent: 0x007aff, green: 0x248a3d, red: 0xff3b30)
-        case .system, .dark: Palette(bg: 0x060b1b, surface: 0x11141c, field: 0x1c2230, ink: 0xffffff, sub: 0xc2ccdb, muted: 0x8e9bb0, accent: 0x0a84ff, green: 0x30d158, red: 0xff453a)
+        case .light: Palette(bg: 0xf1f5ff, surface: 0xffffff, field: 0xe8effb, ink: 0x14213d, sub: 0x43546f, muted: 0x586880, accent: 0x2563d9, green: 0x247552, red: 0xc63645)
+        case .system, .dark: Palette(bg: 0x0b1426, surface: 0x19283f, field: 0x25354e, ink: 0xffffff, sub: 0xcbd6e8, muted: 0xa5b5cc, accent: 0x80b7ff, green: 0x71d6ab, red: 0xff8e99)
         }
     }
 }
 
 private struct CloudAppearance: ViewModifier {
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 16
     @Environment(\.colorScheme) private var systemScheme
     let theme: CloudTheme
     func body(content: Content) -> some View {
         let palette = theme.resolved(for: systemScheme).palette
-        content.environment(\.palette, palette).tint(palette.tint)
+        content.environment(\.palette, palette).tint(palette.tint).font(.system(size: bodySize))
     }
 }
 extension View {
@@ -66,7 +67,21 @@ struct CloudCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }.padding(.horizontal, 16)
-            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .background(p.card.opacity(0.82), in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+struct ClearGlassBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.palette) private var p
+    var body: some View {
+        if reduceTransparency { p.background.ignoresSafeArea() }
+        else {
+            LinearGradient(colors: scheme == .dark
+                ? [Color(hex: 0x0b1426), Color(hex: 0x172940), Color(hex: 0x201d38)]
+                : [Color(hex: 0xf1f7ff), Color(hex: 0xe7efff), Color(hex: 0xf0ecff)],
+                startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        }
     }
 }
 struct CloudRow: View {
@@ -164,7 +179,7 @@ struct CloudPageHeading: View {
     var subtitle: String = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.largeTitle.weight(.semibold)).foregroundStyle(p.text).accessibilityAddTraits(.isHeader)
+            Text(title).font(.title2.weight(.semibold)).foregroundStyle(p.text).accessibilityAddTraits(.isHeader)
             if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(p.subtle) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -178,10 +193,11 @@ func cloudDate(_ milliseconds: Double) -> String {
 // System materials, with compatibility fallbacks for pre-Liquid Glass devices.
 private struct NativeCallSurface: ViewModifier {
     @Environment(\.palette) private var p
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var tint: Color?
     @ViewBuilder func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !reduceTransparency {
             content.glassEffect(.regular.tint(tint).interactive(), in: Circle())
         } else { content.background(tint ?? p.input, in: Circle()) }
         #else
@@ -201,9 +217,10 @@ private struct NativeCallGroup: ViewModifier {
 }
 private struct NativeMessageSurface: ViewModifier {
     @Environment(\.palette) private var p
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ViewBuilder func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !reduceTransparency {
             content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
         } else { content.background(p.card, in: RoundedRectangle(cornerRadius: 26)) }
         #else
@@ -242,6 +259,7 @@ extension View {
 
 // Settings navigation uses the same icon tile and label hierarchy as iOS Settings.
 struct NativeSettingsLabel: View {
+    @Environment(\.palette) private var p
     let title: String
     let symbol: String
     var value: String = ""
@@ -249,8 +267,8 @@ struct NativeSettingsLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.white).frame(width: 28, height: 28)
-                .background(color, in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(p.tint).frame(width: 28, height: 28)
+                .background(p.tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 7))
                 .accessibilityHidden(true)
             Text(title).foregroundStyle(.primary)
             Spacer(minLength: 8)

@@ -2,6 +2,7 @@ import SwiftUI
 import Observation
 import Contacts
 import AVFAudio
+import UserNotifications
 
 struct LineSelection: Hashable, Identifiable, Sendable {
     let gateway: GatewayDTO
@@ -66,8 +67,13 @@ struct SystemCallRequest: Sendable {
     var gateways: [GatewayDTO] = []
     var calls: [CallDTO] = []
     var messages: [SMSDTO] = []
+    @ObservationIgnored var decodeSMS:@MainActor (SMSDTO,SessionOwner)->SMSDTO = {E2ESMSCodec.decode($0,owner:$1)}
+    @ObservationIgnored var encodeSMS:@MainActor (String,String,SessionCredentials,String,String,String)throws->String = {
+        try E2ESMSCodec.encode($0,peer:$1,auth:$2,gateway:$3,line:$4,command:$5)
+    }
     var deletingHistory = false
     @ObservationIgnored var historyRevision = 0
+    var gatewayManagementError: String?
     var contacts: [LocalContact] = []
     private var resolvedContactNames: [String: String] = [:]
     @ObservationIgnored var callerNameLookup: @Sendable (String) async -> String? = PhoneContactLookup.name(for:)
@@ -83,6 +89,7 @@ struct SystemCallRequest: Sendable {
     var dialedNumber = ""
     var tab = 0
     var openVoicemailInbox = false
+    var openDeviceStatus = false
     var openedMessage: SMSDTO?
     var openedCall: CallDTO?
     var openedVoicemail: LocalVoicemail?
@@ -115,6 +122,7 @@ struct SystemCallRequest: Sendable {
     var contactPermission = CNContactStore.authorizationStatus(for: .contacts)
     var loadingContacts = false
     var contactMessage: String?
+    let phoneLocations: PhoneLocationLookup
     let api: CloudAPI
     let audio: CloudAudioController
     let callKit = CloudRuntime.shared.callKit
@@ -132,6 +140,7 @@ struct SystemCallRequest: Sendable {
         linePreferences = LinePreferences(defaults: lineDefaults ?? (loadSession ? .standard : nil))
         let client = CloudAPI(coordinator: sessionCoordinator, configuration: configuration)
         api = client
+        phoneLocations = PhoneLocationLookup(api:client,coordinator:sessionCoordinator,defaults:lineDefaults ?? (loadSession ? .standard : nil))
         voicemail = CloudVoicemail(api: client)
         let audio = CloudAudioController(api: api)
         self.audio = audio
@@ -140,6 +149,13 @@ struct SystemCallRequest: Sendable {
         sessionCoordinator.discard = { await client.discardSession($0) }
         sessionCoordinator.didChange = { [weak self] old, next in
             guard let self else { return }
+            if old?.identity != next?.identity {
+                SharedWidgetStore.clear()
+                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+                UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            }
+            self.phoneLocations.bind(self.previewMode ? nil : next)
+            self.audio.recorder.bind(owner: next?.owner)
             if next == nil { self.clearRuntimeState(preservingIntentFor: old?.owner) }
             else if let next {
                 if let old, old.owner != next.owner || old.identity != next.identity {
@@ -156,7 +172,9 @@ struct SystemCallRequest: Sendable {
         guard loadSession else { return }
         CloudRuntime.shared.store = self
         do { try sessionCoordinator.restore(SessionVault.load()) }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = error.userFacingDescription }
+        phoneLocations.bind(credentials)
+        audio.recorder.bind(owner: credentials?.owner)
         restoreLinePreferences()
         callKit.onControl = { [weak self] call, kind, digit in
             guard let self else { return false }
@@ -219,21 +237,17 @@ struct SystemCallRequest: Sendable {
         gateways.flatMap { gateway in gateway.lines.filter { forSMS ? $0.smsCapable : $0.callCapable }.map { LineSelection(gateway: gateway, line: $0) } }
     }
     @discardableResult
-    func signIn(account: String? = nil, member: String, device: String? = nil, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true) async -> Bool {
+    func signIn(account: String? = nil, member: String, device: String? = nil, password: String, totp: String, rememberDevice: Bool = false, reportError: Bool = true, emailChallenge: String? = nil) async -> Bool {
         guard !busy else { return false }
         busy = true
         defer { busy = false }
         do {
             let previous = credentials
-            let request = LoginRequest(
-                accountId: account?.trimmingCharacters(in: .whitespacesAndNewlines),
-                principalId: account == nil ? nil : member.trimmingCharacters(in: .whitespacesAndNewlines), password: password, totp: totp,
-                device: LoginDevice(deviceId: device?.trimmingCharacters(in: .whitespacesAndNewlines), deviceLabel: "iPhone"),
-                rememberDevice: rememberDevice, username: account == nil ? member.trimmingCharacters(in: .whitespacesAndNewlines) : nil)
+            var request = try LoginRequest.make(account: account, member: member, device: device,
+                password: password, totp: totp, rememberDevice: rememberDevice)
+            if let emailChallenge { request.emailCode = totp; request.emailChallenge = emailChallenge }
             let response = try await api.post(SessionCredentials.self, path: "session/login", body: request)
-            guard (request.accountId == nil || response.session.accountId == request.accountId),
-                  response.session.principalId == (request.principalId ?? request.username),
-                  (request.device.deviceId == nil || response.session.deviceId == request.device.deviceId),
+            guard request.permits(response.session),
                   !response.session.accountId.isEmpty, !response.session.deviceId.isEmpty, !response.accessToken.isEmpty,
                   !response.session.sessionId.isEmpty, response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
                   rememberDevice == (response.refreshToken?.isEmpty == false) else {
@@ -247,7 +261,7 @@ struct SystemCallRequest: Sendable {
             await synchronizeEvents()
             return true
         } catch {
-            if reportError { errorMessage = error.localizedDescription }
+            if reportError { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -263,7 +277,7 @@ struct SystemCallRequest: Sendable {
         } catch {
             guard credentials?.identity == auth.identity else { return }
             if (error as? CloudError)?.status == 401 { clearLocalSession() }
-            else { errorMessage = "退出未完成：\(error.localizedDescription)" }
+            else { errorMessage = "退出未完成：\(error.userFacingDescription)" }
         }
     }
     @discardableResult
@@ -271,10 +285,12 @@ struct SystemCallRequest: Sendable {
         notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID()
         pendingNotification = nil; notificationOwner = nil; externalDial = nil
         do { try sessionCoordinator.clear() }
-        catch { errorMessage = error.localizedDescription; return false }
+        catch { errorMessage = error.userFacingDescription; return false }
         return true
     }
     private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
+        SharedWidgetStore.clear()
+        TaskLiveActivity.clear()
         let queuedNotification = owner.flatMap { expected in
             pendingNotification.flatMap { target in
                 (notificationOwner == nil || notificationOwner == expected) && target.permits(expected) ? target : nil
@@ -285,6 +301,7 @@ struct SystemCallRequest: Sendable {
         }
         voicemail.reset()
         openVoicemailInbox = false
+        openDeviceStatus = false
         notificationTask?.cancel(); notificationTask = nil; notificationRevision = UUID(); pendingNotification = queuedNotification
         notificationOwner = queuedNotification == nil ? nil : owner
         notificationOpening = false; openedMessage = nil; openedCall = nil; openedVoicemail = nil; callScreenHidden = false
@@ -298,7 +315,7 @@ struct SystemCallRequest: Sendable {
         externalDial = queuedDial; choosingExternalLine = false
         cancelOutgoingID = nil
         gateways = []; calls = []; messages = []
-        historyRevision += 1; deletingHistory = false
+        historyRevision += 1; deletingHistory = false; gatewayManagementError = nil
         resolvedContactNames = [:]
         selectedCallLine = nil; selectedSMSLine = nil; presentedCall = nil
         preferredCallLineID = nil; preferredSMSLineID = nil
@@ -325,7 +342,7 @@ struct SystemCallRequest: Sendable {
             let result = try await (directory, history, sms)
             guard credentials?.identity == auth.identity else { return false }
             guard revision == historyRevision else { return false }
-            gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages
+            gateways = result.0.gateways; calls = result.1.calls; messages = result.2.messages.map{decodeSMS($0,auth.owner)}
             selectedCallLine = restoreSelection(preferred: preferredCallLineID, choices: callLines, automaticSingleLine: false)
             selectedSMSLine = restoreSelection(preferred: preferredSMSLineID, choices: smsLines)
             let previousCallID = presentedCall?.id
@@ -355,11 +372,12 @@ struct SystemCallRequest: Sendable {
             callKit.synchronize(calls)
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
+            SharedWidgetStore.save(auth: auth, gateways: gateways, messageCount: messages.count, voicemailCount: voicemail.messages.count)
             if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
             if pendingNotification != nil { processPendingNotification() }
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -373,15 +391,25 @@ struct SystemCallRequest: Sendable {
         selectedCallLine = route
     }
     @discardableResult
-    func receiveSystemDial(_ number: String) -> Bool {
+    func receiveSystemDial(_ number: String, requiresConfirmation: Bool = false) -> Bool {
         guard let number = PhoneNumberText.dialable(number) else { return false }
         if let previous = lastExternalDial, previous.peer == number, Date().timeIntervalSince(previous.at) < 3 { return true }
         guard pendingDial == nil, presentedCall == nil else { errorMessage = "已有通话正在进行"; return true }
+        // An incoming link cannot replace the number currently awaiting the user's decision.
+        guard externalDial == nil else { return true }
         lastExternalDial = (number, Date())
-        externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date())
+        externalDial = ExternalDialRequest(peer: number, owner: credentials?.owner, receivedAt: Date(), requiresConfirmation: requiresConfirmation)
         dialedNumber = number; tab = 1
         Task { await self.processExternalDial() }
         return true
+    }
+    @discardableResult
+    func receiveDialURL(_ url: URL) -> Bool {
+        guard let number = SystemDialRequest.number(from: url) else { return false }
+        return receiveSystemDial(number, requiresConfirmation: true)
+    }
+    var externalDialTitle: String {
+        externalDial.map { "呼叫 \($0.peer)？" } ?? "选择拨出线路"
     }
     func processExternalDial(refreshFirst: Bool = true) async {
         guard !processingExternalDial, !busy, externalDial != nil, credentials != nil else { return }
@@ -392,6 +420,7 @@ struct SystemCallRequest: Sendable {
               request.owner == nil || request.owner == auth.owner,
               Date().timeIntervalSince(request.receivedAt) < 120 else { cancelExternalDial(); return }
         guard pendingDial == nil, presentedCall == nil else { cancelExternalDial(); return }
+        if request.requiresConfirmation { choosingExternalLine = true; return }
         guard let route = selectedCallLine else { choosingExternalLine = true; return }
         externalDial = nil; choosingExternalLine = false
         await dial(peer: request.peer, route: route)
@@ -424,9 +453,9 @@ struct SystemCallRequest: Sendable {
         }?.name ?? resolvedContactNames[normalized] ?? number
     }
     func systemCallerName(_ number: String) -> String {
-        let name = displayName(number)
-        guard let location = PhoneLocationDirectory.shared?.lookup(number) else { return name }
-        return "\(name) · \(location.description)"
+        // CallKit also persists this value in the system Phone recents. Keep
+        // it strictly to contact identity; location/carrier belong in our UI.
+        displayName(number)
     }
     func resolveSystemCallerName(_ number: String) async -> String? {
         guard let owner = credentials?.identity else { return nil }
@@ -584,8 +613,11 @@ struct SystemCallRequest: Sendable {
               route.gateway.online else {
             errorMessage = "所确认的短信线路已不可用，请重新选择并确认"; return false
         }
-        return await submit(kind: "send_sms", route: route, payload: ["peer": draft.peer, "text": draft.text],
-            operationId: draft.id.uuidString.lowercased(), expectedLoginId: draft.loginId)
+        do {
+            let id=draft.id.uuidString.lowercased()
+            let text=try encodeSMS(draft.text,draft.peer,auth,draft.gatewayId,draft.lineId,id)
+            return await submit(kind:"send_sms",route:route,payload:["peer":draft.peer,"text":text],operationId:id,expectedLoginId:draft.loginId)
+        }catch {errorMessage="短信加密未完成，请在“我的—设备状态”中扫描网关二维码后重试";return false}
     }
     @discardableResult
     func submit(kind: String, route: LineSelection, payload: [String: String] = [:], call: CallDTO? = nil, operationId: String? = nil, expectedLoginId: String? = nil) async -> Bool {
@@ -609,7 +641,7 @@ struct SystemCallRequest: Sendable {
             else { await refresh() }
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
@@ -631,35 +663,68 @@ struct SystemCallRequest: Sendable {
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return false
         }
     }
     func confirmGateway(code: String) async -> Bool {
-        let normalized = code.uppercased().filter { $0.isLetter || $0.isNumber }
-        guard !previewMode, normalized.count == 6, let auth = credentials else {
-            errorMessage = "请输入安卓网关显示的 6 位加入码"
+        gatewayManagementError = nil
+        let normalized = GatewayJoinCode.normalize(code)
+        guard !previewMode, GatewayJoinCode.valid(normalized), let auth = credentials else {
+            gatewayManagementError = "请输入安卓网关显示的 6 位加入码"
             return false
         }
         do {
             _ = try await api.confirmGateway(normalized, auth: auth)
             guard credentials?.identity == auth.identity else { return false }
+            historyRevision += 1
+            snapshotRequest?.task.cancel(); snapshotRequest = nil
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
+            return false
+        }
+    }
+    func confirmPendingGateway(_ gatewayID: String) async -> Bool {
+        gatewayManagementError = nil
+        guard !previewMode, let auth = credentials,
+              gateways.contains(where: { $0.gatewayId == gatewayID && $0.hasLiveJoinClaim() }) else {
+            gatewayManagementError = "加入请求已过期或不可用，请在网关端重新获取加入码"
+            return false
+        }
+        do {
+            let result = try await api.confirmGateway(gatewayID: gatewayID, auth: auth)
+            guard credentials?.identity == auth.identity else { return false }
+            guard result.gatewayId == gatewayID && result.status == "offline" else { throw CloudError.invalidResponse }
+            if let index = gateways.firstIndex(where: { $0.gatewayId == gatewayID }) {
+                gateways[index].status = "offline"; gateways[index].joinExpiresAt = nil
+            }
+            historyRevision += 1
+            snapshotRequest?.task.cancel(); snapshotRequest = nil
+            await refresh()
+            return true
+        } catch {
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
             return false
         }
     }
     func removeGateway(_ gatewayID: String) async -> Bool {
+        gatewayManagementError = nil
         guard !previewMode, let auth = credentials else { return false }
         do {
             _ = try await api.revokeGateway(gatewayID, auth: auth)
             guard credentials?.identity == auth.identity else { return false }
+            historyRevision += 1
+            snapshotRequest?.task.cancel(); snapshotRequest = nil
+            gateways.removeAll { $0.gatewayId == gatewayID }
+            if let pending = try QRPairingPendingStore.load(owner: auth.owner, gateway: gatewayID) {
+                try QRPairingPendingStore.clear(owner: auth.owner, gateway: gatewayID, offerID: pending.offer.publicOffer.offerId)
+            }
             await refresh()
             return true
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { gatewayManagementError = error.userFacingDescription }
             return false
         }
     }
@@ -732,7 +797,7 @@ struct SystemCallRequest: Sendable {
             }
             return nil
         } catch {
-            if credentials?.identity == auth.identity { errorMessage = error.localizedDescription }
+            if credentials?.identity == auth.identity { errorMessage = error.userFacingDescription }
             return nil
         }
     }
@@ -755,9 +820,33 @@ struct SystemCallRequest: Sendable {
             }
         } catch {
             if !Task.isCancelled, credentials?.identity == auth.identity, (error as? CloudError)?.status != 404 {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userFacingDescription
             }
             return nil
         }
+    }
+}
+
+extension CloudStore {
+    func signInNative(member: String, kind: NativeLoginKind, authorization: NativeLoginAuthorization) async {
+        guard !busy, !previewMode else { return }
+        busy = true; defer { busy = false }
+        let previous = credentials
+        do {
+            let request = try LoginRequest.make(account: nil, member: member, device: nil, password: "", totp: "", rememberDevice: true)
+            let challenge = try await api.post(NativeLoginChallenge.self, path: "session/native/options", body: NativeLoginRequest(login: request, kind: kind))
+            let proof = try await authorization.perform(challenge, kind: kind, registration: false)
+            let response = try await api.post(SessionCredentials.self, path: "session/native/verify", body: NativeLoginRequest(login: request, kind: kind, proof: proof))
+            guard credentials?.identity == previous?.identity, challenge.owner.permits(response.session), request.permits(response.session),
+                  !response.accessToken.isEmpty, !response.session.sessionId.isEmpty,
+                  response.session.absoluteExpiresAt > Date().timeIntervalSince1970 * 1000,
+                  response.refreshToken?.isEmpty == false else { await api.discardSession(response); throw CloudError.invalidResponse }
+            // Use the same owner-scoped session/key coordinator as password login.
+            do { try sessionCoordinator.acceptLogin(response) }
+            catch { await api.discardSession(response); throw error }
+            if let previous { await api.discardSession(previous) }
+            await CloudRuntime.shared.registerTokens(); await synchronizeEvents()
+        } catch NativeLoginFailure.cancelled { }
+        catch { errorMessage = error.userFacingDescription }
     }
 }

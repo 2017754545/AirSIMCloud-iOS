@@ -22,7 +22,8 @@ struct NotificationTarget: Sendable, Equatable {
         permits(auth.owner)
     }
     func permits(_ owner: SessionOwner) -> Bool {
-        (accountId == nil || accountId == owner.accountId) && (deviceId == nil || deviceId == owner.deviceId)
+        (accountId.map { $0.utf8.elementsEqual(owner.accountId.utf8) } ?? true)
+            && (deviceId.map { $0.utf8.elementsEqual(owner.deviceId.utf8) } ?? true)
     }
     func matches(_ value: CloudEventDTO) -> Bool {
         value.eventId == eventId && value.event == event && value.gatewayId == gatewayId && (sequence == nil || sequence == value.sequence)
@@ -67,7 +68,7 @@ extension CloudStore {
         } catch {
             guard !Task.isCancelled, notificationRevision == revision, credentials?.identity == auth.identity else { return }
             errorMessage = (error as? CloudError)?.status == 404
-                ? "这条通知的内容已过期或在当前账号中不可用" : "打开通知失败：\(error.localizedDescription)"
+                ? "这条通知的内容已过期或在当前账号中不可用" : "打开通知失败：\(error.userFacingDescription)"
         }
     }
     func openNotificationContent(_ event: CloudEventDTO, identity: String) async {
@@ -83,7 +84,9 @@ extension CloudStore {
                ["incoming", "outgoing"].contains(direction), let at = event.payload.occurredAt, at.isFinite,
                !delivery.isEmpty, !line.isEmpty, !peer.isEmpty {
                 let message = SMSDTO(gatewayId: event.gatewayId, deliveryId: delivery, actualLineId: line, direction: direction, peer: peer, body: body, occurredAt: at)
-                messages.append(message); match = message
+                guard let owner=credentials?.owner else {return}
+                let decoded=decodeSMS(message,owner)
+                messages.append(decoded); match = decoded
             }
             guard let match else { errorMessage = "该通知对应的短信暂不可用"; return }
             callScreenHidden = presentedCall != nil || pendingDial != nil
