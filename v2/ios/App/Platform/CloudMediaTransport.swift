@@ -10,7 +10,7 @@ enum CloudMediaError: LocalizedError {
         case .unavailable: "通话音频暂不可用，请检查网关的音频桥状态"
         case .invalidFrame: "通话音频校验失败，已停止音频连接"
         case .unconfirmed: "网关尚未确认音频连接，请检查设备状态"
-        case .untrustedPeer: "请先在“我的—设备密钥”中导入并核对当前网关密钥"
+        case .untrustedPeer: "请在“我的—设备状态”中扫描网关二维码，完成加密配置后重试"
         }
     }
 }

@@ -290,6 +290,7 @@ struct SystemCallRequest: Sendable {
     }
     private func clearRuntimeState(preservingIntentFor owner: SessionOwner? = nil) {
         SharedWidgetStore.clear()
+        TaskLiveActivity.clear()
         let queuedNotification = owner.flatMap { expected in
             pendingNotification.flatMap { target in
                 (notificationOwner == nil || notificationOwner == expected) && target.permits(expected) ? target : nil
@@ -371,7 +372,7 @@ struct SystemCallRequest: Sendable {
             callKit.synchronize(calls)
             voicemail.synchronize(auth: auth, gateways: gateways)
             lastSync = Date()
-            SharedWidgetStore.save(auth: auth, gateways: gateways)
+            SharedWidgetStore.save(auth: auth, gateways: gateways, messageCount: messages.count, voicemailCount: voicemail.messages.count)
             if externalDial != nil { Task { await self.processExternalDial(refreshFirst: false) } }
             if pendingNotification != nil { processPendingNotification() }
             return true
@@ -616,7 +617,7 @@ struct SystemCallRequest: Sendable {
             let id=draft.id.uuidString.lowercased()
             let text=try encodeSMS(draft.text,draft.peer,auth,draft.gatewayId,draft.lineId,id)
             return await submit(kind:"send_sms",route:route,payload:["peer":draft.peer,"text":text],operationId:id,expectedLoginId:draft.loginId)
-        }catch {errorMessage="请先在“我的—设备密钥”中导入并核对当前网关密钥";return false}
+        }catch {errorMessage="短信加密未完成，请在“我的—设备状态”中扫描网关二维码后重试";return false}
     }
     @discardableResult
     func submit(kind: String, route: LineSelection, payload: [String: String] = [:], call: CallDTO? = nil, operationId: String? = nil, expectedLoginId: String? = nil) async -> Bool {
@@ -717,6 +718,9 @@ struct SystemCallRequest: Sendable {
             historyRevision += 1
             snapshotRequest?.task.cancel(); snapshotRequest = nil
             gateways.removeAll { $0.gatewayId == gatewayID }
+            if let pending = try QRPairingPendingStore.load(owner: auth.owner, gateway: gatewayID) {
+                try QRPairingPendingStore.clear(owner: auth.owner, gateway: gatewayID, offerID: pending.offer.publicOffer.offerId)
+            }
             await refresh()
             return true
         } catch {

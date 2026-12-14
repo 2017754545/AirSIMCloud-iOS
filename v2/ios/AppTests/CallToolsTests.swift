@@ -3,6 +3,13 @@ import AVFAudio
 @testable import AirSIMCloudV2
 
 final class CallToolsTests: XCTestCase {
+    func testPCMConversionClipsBeforeIntegerConversionAndRejectsNonFiniteSamples() {
+        for sample in [Float.nan, .infinity, -.infinity] { XCTAssertEqual(PCMCollector.pcm16(sample), 0) }
+        for sample in [Float.greatestFiniteMagnitude, 100, 1] { XCTAssertEqual(PCMCollector.pcm16(sample), 32767) }
+        for sample in [-Float.greatestFiniteMagnitude, -100, -1] { XCTAssertEqual(PCMCollector.pcm16(sample), -32768) }
+        XCTAssertEqual(PCMCollector.pcm16(0.5), 16384)
+        XCTAssertEqual(PCMCollector.pcm16(-0.5), -16384)
+    }
     func testEachHardwareClockMustAdvanceEvenWhenTheOtherDirectionWorks() {
         var input = CallIOProgress(now: 10)
         XCTAssertFalse(input.stalled(now: 11, capture: true, received: true, captured: 0, rendered: 160))

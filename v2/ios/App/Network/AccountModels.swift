@@ -4,7 +4,7 @@ enum AccountRole: String, Codable, CaseIterable, Identifiable, Sendable {
     case owner, `operator`, viewer
     var id: String { rawValue }
     var label: String {
-        switch self { case .owner: "管理员"; case .operator: "操作员"; case .viewer: "只读成员" }
+        switch self { case .owner: "管理员"; case .operator: "普通用户"; case .viewer: "只读用户" }
     }
 }
 enum MemberStatus: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -20,7 +20,12 @@ struct AccountProfile: Decodable, Sendable {
     let displayName, sessionId: String
     var username: String? = nil
     var loginVerification: LoginVerificationMode? = nil
+    var platformAdministrator: Bool? = nil
     var name: String { displayName.isEmpty ? principalId : displayName }
+    var roleLabel: String {
+        guard let platformAdministrator else { return role.label }
+        return platformAdministrator && role == .owner ? "管理员" : role == .viewer ? "只读用户" : "普通用户"
+    }
 }
 struct AccountMember: Decodable, Identifiable, Sendable {
     var id: String { principalId }
@@ -29,7 +34,13 @@ struct AccountMember: Decodable, Identifiable, Sendable {
     let status: MemberStatus
     let displayName: String
     let createdAt: Double
+    var username: String? = nil
+    var platformAdministrator: Bool? = nil
     var name: String { displayName.isEmpty ? principalId : displayName }
+    var roleLabel: String {
+        guard let platformAdministrator else { return role.label }
+        return platformAdministrator && role == .owner ? "管理员" : role == .viewer ? "只读用户" : "普通用户"
+    }
 }
 struct AccountMembersResponse: Decodable, Sendable { let members: [AccountMember] }
 struct MemberMutationResponse: Decodable, Sendable {
@@ -57,7 +68,7 @@ struct AccountSession: Decodable, Identifiable, Sendable {
     let current: Bool
     var name: String { deviceLabel.isEmpty ? (platform == "ios" ? "iPhone" : platform) : deviceLabel }
     func valid(at now: Double) -> Bool {
-        revokedAt == nil && absoluteExpiresAt > now && lastSeenAt > now - 1_800_000
+        revokedAt == nil && absoluteExpiresAt.isFinite && absoluteExpiresAt > now
     }
 }
 struct AccountSessionsResponse: Decodable, Sendable { let sessions: [AccountSession]; let nextBefore: String? }

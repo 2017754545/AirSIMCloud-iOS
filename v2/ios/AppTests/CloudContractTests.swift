@@ -2,6 +2,15 @@ import XCTest
 @testable import AirSIMCloudV2
 
 final class CloudContractTests: XCTestCase {
+    func testAuthorizationTaskIdentityDistinguishesByteDifferentServerSessions() {
+        func auth(_ session:String) -> SessionCredentials {
+            .init(accessToken:"fixture-token",session:.init(sessionId:session,accountId:"tenant",principalId:"user",deviceId:"iphone",absoluteExpiresAt:1_900_000_000_000),localSessionId:"same-logical-login")
+        }
+        let first=auth("session-" + String(UnicodeScalar(0x00e9)!))
+        let second=auth("session-e" + String(UnicodeScalar(0x0301)!))
+        XCTAssertEqual(first.identity,second.identity)
+        XCTAssertNotEqual(first.authorizationIdentity,second.authorizationIdentity)
+    }
     func testShortLoginAliasBindsCanonicalNameWithoutRenamingEncryptedIdentity() throws {
         let request = try LoginRequest.make(account: nil, member: "ZhongHX", device: nil,
             password: "fixture password", totp: "123456", rememberDevice: false)

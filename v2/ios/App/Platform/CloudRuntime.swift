@@ -160,6 +160,11 @@ private struct PushReceiptConfirmation: Encodable, Sendable {
     private var pushRegistry: PKPushRegistry?
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        TaskLiveActivity.clear()
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: "VOXORA_SMS", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: "收到一条新短信", options: []),
+            UNNotificationCategory(identifier: "VOXORA_VOICEMAIL", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: "收到新的语音留言", options: [])
+        ])
         #if !targetEnvironment(simulator)
         // APNs tokens may change between launches; registration does not present the permission prompt.
         application.registerForRemoteNotifications()

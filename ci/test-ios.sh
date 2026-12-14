@@ -11,7 +11,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
   focused)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes
-      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
+      -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStandardTypographyKeepsCallControlsReachable
       -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
   phone|states)
     TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
@@ -79,7 +79,7 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened) ;;
   voicemail) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVOXORACallControlsAndNativeInterpretation
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStandardTypographyKeepsCallControlsReachable
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVoicemailAndNativeContactFormsAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSSearchOpensOlderMatchAndPreservesQueryAcrossAppearanceModes
@@ -97,25 +97,20 @@ case "${AIRSIM_VALIDATION_SCOPE:-navigation}" in
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactCardsAndCallHistoryAcrossPalettes
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNativeContactsNavigateToDialConfirmation) ;;
   call-feedback) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testSMSSearchOpensOlderMatchAndPreservesQueryAcrossAppearanceModes
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testInterpretationConversationAndRealProcessingStatesFitCompactGlassPages
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testInterpretationTypingPreviewAndSettingsHaveSeparateReachableControls
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testNotificationDestinationsOpenMessageCallAndVoicemailDetails
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialWithoutDefaultChoosesBeforePreparingCall
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testVOXORACallControlsAndNativeInterpretation
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testCallMetadataRemainsReadableAcrossPalettes
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStandardTypographyKeepsCallControlsReachable
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
   security) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests) ;;
-  security-login) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testCompactPagesKeepControlsReachable
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPasswordLoginOmitsCodeAndOffersBothBoundNativeMethods
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testAllFiveTabsRemainInOneBarAndDialLayoutIsPreserved
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLegalStatementsAreAvailableBeforeLogin
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStoreScreenshotsUseOnlySyntheticData
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testPhoneAttributionSettingsExplainPrefixPrivacy
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginFieldsKeepEqualHeightsAndKeyboardDismisses) ;;
+  security-login) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests -only-testing:AirSIMCloudV2UITests) ;;
   gateway) TEST_SELECTION=(-only-testing:AirSIMCloudV2Tests
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayJoinShowsPendingAndRejectsMalformedCode
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testGatewayDetailReflectsSnapshotChanges
@@ -135,7 +130,7 @@ if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "phone" ]; then
   TEST_SELECTION+=(-only-testing:AirSIMCloudV2UITests/LaunchPermissionsTests -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testConnectionCheckAlwaysShowsItsResult -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testDialShowsPreparationWithoutWaitingForGateway
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
     -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes
-    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testLargeTextKeepsCallControlsReachable)
+    -only-testing:AirSIMCloudV2UITests/ThemeSmokeTests/testStandardTypographyKeepsCallControlsReachable)
 fi
 mkdir -p build
 # Retained native stacks show UIKit system media stalling in AVPlayer/CoreAudio on the CI simulator.
@@ -170,7 +165,12 @@ fi
 if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "contacts" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "gateway" ]; then
   # Only the disposable simulator receives this grant. The app requests real
   # user authorization before presenting a system contact editor on an iPhone.
-  xcrun simctl privacy "$DEVICE_ID" grant contacts com.starryxhs.airsim
+  case "${APP_PRODUCT:-AirSIMCloudV2}" in
+    Voxora) CONTACT_BUNDLE=com.voxora.ios ;;
+    AirSIMCloudV2) CONTACT_BUNDLE=com.starryxhs.airsim ;;
+    *) echo 'Unexpected simulator application identity'; exit 1 ;;
+  esac
+  xcrun simctl privacy "$DEVICE_ID" grant contacts "$CONTACT_BUNDLE"
 fi
 python3 ci/sample-native-hangs.py "$DEVICE_ID" &
 SAMPLE_PID=$!
@@ -211,6 +211,10 @@ if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${AIRSIM
   xcrun simctl shutdown "$DEVICE_ID"
   python3 ci/boot-simulator.py "$DEVICE_ID"
   if [ "${AIRSIM_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
+    # The complete UI suite opens Contacts editors and cancels without saving.
+    # Seed prior consent only in this disposable simulator, after installation;
+    # the separate first-launch test still resets microphone authorization.
+    xcrun simctl privacy "$DEVICE_ID" grant contacts "$SIMULATOR_BUNDLE_ID"
     # Warm the selected app after the unit-host restart. This uses only the
     # Debug memory-only fixture; all login assertions still run in XCTest.
     SIMCTL_CHILD_AIRSIM_UI_CAPTURE=home xcrun simctl launch --terminate-running-process "$DEVICE_ID" "$SIMULATOR_BUNDLE_ID"

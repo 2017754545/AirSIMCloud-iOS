@@ -91,9 +91,7 @@ enum CloudSessionError: LocalizedError {
                 var next = try await renew(current)
                 issued = next
                 guard epoch == version else { throw CloudSessionError.sessionChanged }
-                guard next.session.accountId == current.session.accountId,
-                      next.session.principalId == current.session.principalId,
-                      next.session.deviceId == current.session.deviceId,
+                guard next.owner == current.owner,
                       next.session.sessionId != current.session.sessionId,
                       !next.accessToken.isEmpty, next.accessToken != current.accessToken,
                       let nextToken = next.refreshToken, !nextToken.isEmpty, nextToken != token,

@@ -28,6 +28,7 @@ import UIKit
             }
                 .environment(\.phoneLookup, store.phoneLocations)
                 .cloudAppearance(theme)
+                .dynamicTypeSize(.large)
                 .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .onContinueUserActivity("INStartCallIntent") { activity in
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
@@ -36,8 +37,12 @@ import UIKit
                     if let number = SystemDialRequest.number(from: activity) { store.receiveSystemDial(number) }
                 }
                 .onOpenURL { url in
-                    if WidgetNavigation.isDeviceStatus(url) {
-                        if store.credentials != nil { store.tab = 3; store.openDeviceStatus = true }
+                    if let destination = WidgetNavigation.destination(url) {
+                        if store.credentials != nil {
+                            store.tab = destination == .messages ? 2 : 3
+                            store.openDeviceStatus = destination == .devices
+                            store.openVoicemailInbox = destination == .voicemail
+                        }
                     } else { store.receiveDialURL(url) }
                 }
                 .task {
@@ -137,16 +142,18 @@ struct CloudPage<Content: View>: View {
 // Shared native settings container for the secondary and tertiary account pages.
 struct NativeSettingsPage<Content: View>: View {
     @Environment(\.palette) private var p
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 16
     let title: String
     @ViewBuilder var content: Content
     var body: some View {
         GeometryReader { geometry in
-            Form { content }
-                .contentMargins(.horizontal, max(16, (geometry.size.width - 720) / 2), for: .scrollContent)
+            Form { content.listRowBackground(p.card.opacity(0.78)) }
+                .contentMargins(.horizontal, geometry.size.width.isFinite ? min(max(0, geometry.size.width / 2), max(16, (geometry.size.width - 720) / 2)) : 0, for: .scrollContent)
         }
             .environment(\.nativeSettings, true)
+            .font(.system(size: bodySize))
             .scrollDismissesKeyboard(.interactively)
-            .scrollContentBackground(.hidden).background(p.background)
+            .scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }

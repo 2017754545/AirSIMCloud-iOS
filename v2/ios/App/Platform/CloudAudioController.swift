@@ -35,6 +35,13 @@ enum CallProximityPolicy {
 
 /// Only the input tap accesses its converter. The lock also serializes teardown.
 final class PCMCollector: @unchecked Sendable {
+    static func pcm16(_ sample: Float) -> Int16 {
+        guard sample.isFinite else { return 0 }
+        // Clip before scaling/converting: a finite out-of-range float can
+        // overflow Int, and multiplying it first can also produce infinity.
+        let clipped = max(-1, min(1, sample))
+        return Int16(max(-32768, min(32767, Int((clipped * 32768).rounded()))))
+    }
     private let lock = NSLock()
     private let converter: AVAudioConverter
     private let format: AVAudioFormat
@@ -56,8 +63,7 @@ final class PCMCollector: @unchecked Sendable {
         let status = converter.convert(to: output, error: &error) { _, state in source.next(state) }
         guard status != .error, error == nil, let samples = output.floatChannelData?[0] else { return }
         for index in 0..<Int(output.frameLength) {
-            let sample = samples[index].isFinite ? samples[index] : 0
-            let value = Int16(max(-32768, min(32767, Int((sample * 32768).rounded()))))
+            let value = Self.pcm16(samples[index])
             let bits = UInt16(bitPattern: value)
             pending.append(UInt8(bits & 255)); pending.append(UInt8(bits >> 8))
         }
@@ -160,7 +166,12 @@ struct CallIOProgress {
     }
     private var connectionIssue: String?
     var visibleIssue: String? { localIssue ?? connectionIssue }
-    private(set) var running = false
+    private(set) var running = false {
+        didSet {
+            guard oldValue != running, recorder.recording, let startedAt = recorder.startedAt else { return }
+            TaskLiveActivity.set(.recording, stage: running ? .active : .waiting, startedAt: startedAt)
+        }
+    }
     private(set) var muted = false
     private(set) var speaker = false
     private(set) var quality = CallQualityMetrics()
@@ -179,8 +190,16 @@ struct CallIOProgress {
     private var localSpeech: AVSpeechSynthesizer?
     private var speechFrames: [Data] = []
     private var speechTask: Task<Void, Never>?
+    private var speechRevision = UUID()
+    private var recognitionResumeAt: TimeInterval = 0
+    var speechActivity: String? {
+        if localSpeech?.isSpeaking == true { return "正在本机播放中文" }
+        if speechTask != nil || !speechFrames.isEmpty { return "正在向对方播报英语" }
+        return nil
+    }
     private var probing: Task<Void, Never>?
     private var toolsCallID: String?
+    private(set) var toolsRevision = UUID()
     private(set) var recordingPending = false
     var recordingSelected: Bool { recordingPending || recorder.recording }
     var canUseTools: Bool {
@@ -258,6 +277,7 @@ struct CallIOProgress {
     }
     func update(call: CallDTO?, auth: SessionCredentials?, gateway: GatewayDTO?) {
         if toolsCallID != call?.id || desiredAuth?.owner != auth?.owner || desiredAuth?.identity != auth?.identity {
+            toolsRevision = UUID()
             setMuted(false)
             stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = call?.id
         }
@@ -267,6 +287,7 @@ struct CallIOProgress {
         reconcile()
     }
     func endCall() {
+        toolsRevision = UUID()
         setMuted(false)
         stopTools(); interpreter.clear(); quality = CallQualityMetrics(); microphoneFrames = 0; renderedFrames = 0; toolsCallID = nil
         desiredCall = nil; desiredAuth = nil; desiredGateway = nil
@@ -282,7 +303,7 @@ struct CallIOProgress {
     }
     func setMuted(_ value: Bool) {
         muted = value
-        if value { speechTask?.cancel(); speechTask = nil; speech?.stopSpeaking(at: .immediate); speechFrames = [] }
+        if value { speechRevision = UUID(); speechTask?.cancel(); speechTask = nil; speech?.stopSpeaking(at: .immediate); speechFrames = [] }
     }
     func toggleMute() { setMuted(!muted) }
     func toggleSpeaker() {
@@ -311,12 +332,18 @@ struct CallIOProgress {
         interpreter.stop(); cancelSpeech()
     }
     func cancelSpeech() {
+        speechRevision = UUID()
         speechTask?.cancel(); speechTask = nil
         speech?.stopSpeaking(at: .immediate); localSpeech?.stopSpeaking(at: .immediate); speechFrames = []
     }
     func speak(_ text: String, toRemote: Bool) {
         guard running, canUseTools, !muted || !toRemote else { return }
-        let utterance = AVSpeechUtterance(string: String(text.prefix(300)))
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        guard text.count <= 300 else { interpreter.message = "单次播报最多 300 字，请缩短译文后重试"; return }
+        cancelSpeech()
+        let epoch = speechRevision
+        let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: toRemote ? "en-US" : "zh-CN")
         if !toRemote {
             if localSpeech == nil { localSpeech = AVSpeechSynthesizer() }
@@ -328,8 +355,9 @@ struct CallIOProgress {
         let writer = SpeechPCMWriter(continuation)
         speech?.write(utterance) { @Sendable buffer in writer.append(buffer) }
         speechTask = Task { [weak self] in
+            defer { if self?.speechRevision == epoch { self?.speechTask = nil } }
             for await frame in stream {
-                guard let self, !Task.isCancelled, self.canUseTools else { continuation.finish(); return }
+                guard let self, !Task.isCancelled, self.speechRevision == epoch, self.canUseTools else { continuation.finish(); return }
                 if self.speechFrames.count < 1_500 { self.speechFrames.append(frame) }
             }
         }
@@ -338,8 +366,12 @@ struct CallIOProgress {
         stopRecording(); stopInterpretation(); probing?.cancel(); probing = nil
     }
     private func prepareOutgoing(_ pcm: Data, microphone: Bool) -> Data {
+        let speaking = speechTask != nil || !speechFrames.isEmpty || localSpeech?.isSpeaking == true
+        if speaking { recognitionResumeAt = ProcessInfo.processInfo.systemUptime + 0.3 }
         let outgoing = muted ? Data(repeating: 0, count: 320) : (speechFrames.isEmpty ? pcm : speechFrames.removeFirst())
-        if microphone && !muted && localSpeech?.isSpeaking != true { interpreter.append(pcm, remote: false) }
+        if microphone && !muted && !speaking && ProcessInfo.processInfo.systemUptime >= recognitionResumeAt {
+            interpreter.append(pcm, remote: false)
+        }
         // Preserve locally captured audio even if the live network queue must discard stale frames.
         record(outgoing, remote: false)
         return outgoing

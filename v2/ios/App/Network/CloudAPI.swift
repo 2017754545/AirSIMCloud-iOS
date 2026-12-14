@@ -11,6 +11,8 @@ struct SessionCredentials: Codable, Sendable {
     var verifiedAt: Double? = nil
     var refreshAttempted: Bool? = nil
     var identity: String { localSessionId ?? accessToken }
+    // A profile must be rechecked after server token rotation as well as login.
+    var authorizationIdentity: [Data] { [Data(identity.utf8), Data(session.sessionId.utf8)] }
     var owner: SessionOwner { SessionOwner(accountId: session.accountId, principalId: session.principalId, deviceId: session.deviceId) }
 }
 struct SessionOwner: Equatable, Sendable {
@@ -245,7 +247,6 @@ enum CloudError: LocalizedError {
         switch self {
         case .server(let code, let status):
             switch code {
-            case "recent_login_required": return "请先重新验证当前账号，再设置或移除快捷登录。"
             case "login_method_unavailable": return "此登录方式暂不可用，请使用账号密码。"
             case "credential_limit": return "已达到通行密钥数量上限，请先移除旧密钥。"
 
@@ -255,6 +256,9 @@ enum CloudError: LocalizedError {
             case "line_selection_required": return "请选择用于本次操作的 SIM 卡"
             case "requested_line_unavailable": return "所选 SIM 卡当前不可用"
             case "permission_denied": return "当前账号没有此操作权限"
+            case "client_update_required": return "请先更新 iPhone 上的 Voxora，再创建新用户"
+            case "member_service_unavailable": return "新用户创建暂不可用，请稍后重试"
+            case "independent_tenant_required": return "此历史账号需要先完成独立租户迁移，请联系项目运营者"
             case "join_code_invalid": return "加入码无效、已过期或已锁定，请在网关端重新获取"
             case "invalid_gateway_join": return "请输入网关显示的六位数字加入码"
             case "gateway_join_rate_limited", "gateway_join_limit": return "加入或确认次数较多，请稍后重试"
@@ -265,10 +269,12 @@ enum CloudError: LocalizedError {
             case "invalid_login_name": return "用户名需为 3–32 位，以字母开头，可包含数字、点、下划线和短横线"
             case "login_name_unavailable": return "这个用户名暂不可用，请换一个"
             case "reauthentication_required": return "请先重新验证当前账号，再执行安全操作"
+            case "account_verification_failed": return "用户名或密码不正确，请确认当前账号后重试"
+            case "recent_login_required": return "请验证当前账号后继续"
             case "last_owner_protected": return "必须保留至少一位有效的账号所有者"
             case "deletion_owner_transfer_required": return "请先在成员管理中将管理权交给另一位有效成员，再注销本人账号"
             case "deletion_password_invalid": return "当前密码不正确，未执行账号注销"
-            case "account_calls_active": return "请先结束当前账号的通话，再注销账号"
+            case "account_calls_active": return "账号仍有通话进行，请结束通话后再执行此操作"
             case "invalid_account_deletion": return "请核对账号注销确认信息"
             case "member_exists": return "这个成员 ID 已存在，请先检查成员列表"
             case "member_revoked": return "该成员已撤销，不能恢复或重复使用原 ID"

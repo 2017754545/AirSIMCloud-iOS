@@ -16,7 +16,7 @@ class ApprovalEvidenceTests(unittest.TestCase):
   self.config=dict(public_commit='a'*40,source_revision='b'*40,branch='reviewed',build='200158',source_sha256={'file':'c'*64},
    workflow_sha256=hashlib.sha256(self.workflow).hexdigest(),minimum_tests=144)
   self.run=dict(id=123,status='completed',conclusion='success',event='workflow_dispatch',head_sha='a'*40,head_branch='reviewed',
-   path=module.WORKFLOW,repository=dict(full_name=module.REPOSITORY))
+   path=module.WORKFLOW,repository=dict(full_name=module.REPOSITORY,id=module.REPOSITORY_ID))
   self.manifest=dict(source_revision='b'*40,build='200158',file_sha256={'file':'c'*64})
   self.info=dict(public_commit='a'*40,source_revision='b'*40,build='200158',validation_scope='security',signed=False)
   self.tests=dict(result='Passed',failedTests=0,skippedTests=0,passedTests=144,devicesAndConfigurations=[dict(device=dict(deviceName='iPhone 16 Pro Max',osVersion='27.2'))])
@@ -29,6 +29,12 @@ class ApprovalEvidenceTests(unittest.TestCase):
   return module.verify_evidence(self.config,self.run,artifact or metadata,original if raw is None else raw,self.ipa if ipa is None else ipa,self.manifest,self.workflow)
  def test_approved_original_build(self):
   self.assertEqual(self.check(),dict(bundle_id='com.starryxhs.airsim',build='200158',version='2.0.0'))
+ def test_repository_rename_keeps_the_original_numeric_identity(self):
+  self.run['repository']['id']=module.REPOSITORY_ID+1
+  with self.assertRaises(ValueError):self.check()
+  self.run['repository']['id']=module.REPOSITORY_ID
+  self.run['repository']['full_name']='2017754545/Other'
+  with self.assertRaises(ValueError):self.check()
  def test_unsuccessful_or_other_ci_cannot_approve(self):
   for field,value in [('conclusion','failure'),('head_sha','d'*40),('event','pull_request'),('head_branch','unreviewed')]:
    with self.subTest(field=field):

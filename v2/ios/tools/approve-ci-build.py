@@ -21,7 +21,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from build_approval import DOMAIN
 
-REPOSITORY="2017754545/AirSIMCloud-iOS"
+REPOSITORY="2017754545/Voxora-iOS"
+REPOSITORY_ID=1481158044
 WORKFLOW=".github/workflows/ios-audit.yml"
 
 def require(value,message):
@@ -53,7 +54,8 @@ def api(path,token):
 def verify_evidence(config,run,artifact,archive,ipa,manifest,workflow):
     require(run.get("status")=="completed" and run.get("conclusion")=="success" and run.get("event")=="workflow_dispatch","CI has not passed")
     require(run.get("head_sha")==config["public_commit"] and run.get("head_branch")==config["branch"]
-        and run.get("path")==WORKFLOW and run.get("repository",{}).get("full_name")==REPOSITORY,"CI identity differs from approved source")
+        and run.get("path")==WORKFLOW and run.get("repository",{}).get("full_name")==REPOSITORY
+        and run.get("repository",{}).get("id")==REPOSITORY_ID,"CI identity differs from approved source")
     require(hashlib.sha256(workflow).hexdigest()==config["workflow_sha256"],"CI workflow is not trusted")
     require(artifact.get("name")==("Voxora-iOS-27-audit" if config.get("bundle_id")=="com.voxora.ios" else "AirSIM-iOS-27-audit") and not artifact.get("expired")
         and artifact.get("workflow_run",{}).get("id")==run["id"],"CI artifact identity is invalid")

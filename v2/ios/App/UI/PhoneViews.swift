@@ -15,8 +15,8 @@ struct HomeView: View {
         List {
             if filtered.isEmpty {
                 EmptyCloudView(title: store.calls.isEmpty ? "还没有通话记录" : "没有匹配的通话", message: "使用拨号键盘开始通话", symbol: "phone")
-                    .listRowSeparator(.hidden)
-                Button("去拨号") { store.tab = 1 }
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                Button("去拨号") { store.tab = 1 }.listRowBackground(Color.clear)
             }
             ForEach(filtered) { call in
                 NavigationLink { CallDetailView(store: store, call: call) } label: {
@@ -39,8 +39,8 @@ struct HomeView: View {
             }.onDelete { indices in
                 let selected=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil }
                 Task { await store.deleteHistory(calls:selected) }
-            }.listRowBackground(p.card)
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
+            }.listRowBackground(p.card.opacity(0.82))
+        }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
             .navigationTitle("通话").accessibilityIdentifier("home.title")
             .searchable(text: $query, prompt: "搜索联系人或号码")
             .refreshable { await store.refresh() }
@@ -95,7 +95,8 @@ struct LinePickerView: View {
                 }
             } header: { Text("选择现在要使用的号码") }
               footer: { Text(purpose == .sms ? "仅通过所选设备与 SIM 卡发送短信" : "仅通过所选设备与 SIM 卡拨打") }
-        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(p.background)
+                .listRowBackground(p.card.opacity(0.82))
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
             .navigationTitle("设备与号码选择").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -154,18 +155,18 @@ struct DialView: View {
                     Spacer(minLength: 0)
                     VStack(spacing: 6) {
                         Text(store.dialedNumber.isEmpty ? " " : store.dialedNumber)
-                            .font(.system(size: 36, weight: .regular)).monospacedDigit()
+                            .font(.system(size: 30, weight: .regular)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.4).frame(minHeight: 44).accessibilityIdentifier("dial.number")
                         let name = store.displayName(store.dialedNumber)
                         Text(name == store.dialedNumber ? " " : name).font(.subheadline).foregroundStyle(p.tint)
                         PhoneLocationLabel(number: store.dialedNumber)
                     }.frame(maxWidth: .infinity)
-                    PhoneKeypad(keySize: keySize, keyTint: Color(hex: 0x587D89).opacity(0.12)) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
+                    PhoneKeypad(keySize: keySize, keyTint: p.tint.opacity(0.05)) { value in if store.dialedNumber.count < 32 { store.dialedNumber += value } }
                     HStack(spacing: 24) {
                         Color.clear.frame(width: keySize, height: keySize)
                         Button(action: placeCall) {
                             Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white)
-                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(hex: 0x187E83))
+                                .frame(width: keySize, height: keySize).nativeCallSurface(tint: Color(hex: 0x16868c))
                         }.disabled(store.busy || store.pendingDial != nil || store.dialedNumber.isEmpty)
                             .accessibilityLabel("拨打电话").accessibilityIdentifier("dial.call")
                         Button {
@@ -179,7 +180,7 @@ struct DialView: View {
                 }.padding(.horizontal, 28).padding(.vertical, 12)
                     .frame(maxWidth: 440).frame(minHeight: geometry.size.height).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
-        }.background(p.card).toolbar(.hidden, for: .navigationBar)
+        }.background { ClearGlassBackdrop() }.toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $choosing, onDismiss: {
                 requestedNumber = nil
                 if let selectedDial {
@@ -220,7 +221,7 @@ struct PhoneKeypad: View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(keySize), spacing: 24), count: 3), spacing: 20) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 VStack(spacing: 2) {
-                        Text(key).font(.system(size: 40, weight: .regular))
+                        Text(key).font(.system(size: 30, weight: .regular))
                         Text(labels[index]).font(.system(size: 10, weight: .semibold)).tracking(2).frame(height: 12).foregroundStyle(p.text)
                     }.foregroundStyle(p.text).frame(width: keySize, height: keySize).nativeCallSurface(tint: keyTint)
 
@@ -294,7 +295,7 @@ struct CallDetailView: View {
                 Section {
                     Button("删除通话记录",role:.destructive) { Task { if await store.deleteHistory(calls:[call]) { dismiss() } } }
                         .disabled(store.deletingHistory).accessibilityIdentifier("history.call.delete")
-                }
+                }.listRowBackground(p.card.opacity(0.82))
             }
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(NativeContactBackdrop())

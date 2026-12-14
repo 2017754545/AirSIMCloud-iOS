@@ -5,9 +5,10 @@ import Synchronization
 @MainActor final class SessionRefreshTests: XCTestCase {
     private let now = 1_800_000_000_000.0
     private func credential(_ token: String, identity: String? = "login-a", verified: Double? = nil,
-                            device: String = "iphone-a", remember: Bool = true, expiring: Bool = false, expiry: Double? = nil) -> SessionCredentials {
-        SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: "account-a",
-            principalId: "owner-a", deviceId: device, absoluteExpiresAt: expiry ?? now + (expiring ? 30_000 : 12 * 60 * 60_000)),
+                            device: String = "iphone-a", remember: Bool = true, expiring: Bool = false, expiry: Double? = nil,
+                            account: String = "account-a", principal: String = "owner-a") -> SessionCredentials {
+        SessionCredentials(accessToken: token, session: LoginSession(sessionId: "session-\(token)", accountId: account,
+            principalId: principal, deviceId: device, absoluteExpiresAt: expiry ?? now + (expiring ? 30_000 : 12 * 60 * 60_000)),
             refreshToken: remember ? "refresh-\(token)" : nil,
             refreshExpiresAt: remember ? now + 30 * 24 * 60 * 60_000 : nil,
             refreshIdleExpiresAt: remember ? now + 7 * 24 * 60 * 60_000 : nil,
@@ -40,6 +41,19 @@ import Synchronization
         // A call cleanup holding the old access object resolves to the new token.
         let resolved = try await coordinator.authorize(old)
         XCTAssertEqual(resolved.accessToken, "new")
+    }
+    func testRefreshCannotReplaceAnOwnerWithACanonicallyEquivalentIdentifier() async throws {
+        for field in ["account", "principal", "device"] {
+            let composed = "scope-\u{00e9}", decomposed = "scope-e\u{0301}"
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            let old = credential("old", verified:now-120_000, device:field == "device" ? composed : "iphone-a",
+                expiring:true, account:field == "account" ? composed : "account-a", principal:field == "principal" ? composed : "owner-a")
+            try coordinator.restore(old)
+            coordinator.renew = { _ in self.credential("new", device:field == "device" ? decomposed : "iphone-a",
+                account:field == "account" ? decomposed : "account-a", principal:field == "principal" ? decomposed : "owner-a") }
+            do { _ = try await coordinator.authorize(old); XCTFail("A different UTF-8 owner was accepted") } catch {}
+            XCTAssertNil(coordinator.credentials)
+        }
     }
     func testLostRefreshResponseIsNeverReplayedIncludingAfterRestart() async throws {
         var stored: SessionCredentials?, requests = 0

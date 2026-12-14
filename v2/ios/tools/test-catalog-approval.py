@@ -12,7 +12,8 @@ class CatalogApprovalTests(unittest.TestCase):
   self.key=Ed25519PrivateKey.generate();self.public=self.key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)
   self.raw=b'fixture signed artifact';self.item=dict(platform='ios',revision='a'*40,build=200158,version='2.0.0',app_id='com.starryxhs.airsim',sha256=hashlib.sha256(self.raw).hexdigest())
   self.report=dict(signature_verified=True,sha256=self.item['sha256'],build='200158',bundle_id=self.item['app_id'],signer_sha256='b'*64)
-  self.run=dict(id=7,status='completed',conclusion='success',event='workflow_dispatch',path='.github/workflows/ios-verify-private.yml',head_sha='c'*40)
+  self.run=dict(id=7,status='completed',conclusion='success',event='workflow_dispatch',path='.github/workflows/ios-verify-private.yml',head_sha='c'*40,
+   repository=dict(id=module.ci.REPOSITORY_ID,full_name=module.ci.REPOSITORY))
   self.unsigned=self.root/'unsigned.ipa';self.unsigned.write_bytes(b'fixture original unsigned bytes')
   now=int(time.time()*1000);payload=dict(schema=1,purpose='ios-signing',source_revision='a'*40,build_identity='fixture:ci:123',
    artifact_sha256=hashlib.sha256(self.unsigned.read_bytes()).hexdigest(),artifact_bytes=self.unsigned.stat().st_size,issued_at=now,expires_at=now+60000,

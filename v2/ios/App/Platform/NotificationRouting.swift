@@ -22,7 +22,8 @@ struct NotificationTarget: Sendable, Equatable {
         permits(auth.owner)
     }
     func permits(_ owner: SessionOwner) -> Bool {
-        (accountId == nil || accountId == owner.accountId) && (deviceId == nil || deviceId == owner.deviceId)
+        (accountId.map { $0.utf8.elementsEqual(owner.accountId.utf8) } ?? true)
+            && (deviceId.map { $0.utf8.elementsEqual(owner.deviceId.utf8) } ?? true)
     }
     func matches(_ value: CloudEventDTO) -> Bool {
         value.eventId == eventId && value.event == event && value.gatewayId == gatewayId && (sequence == nil || sequence == value.sequence)

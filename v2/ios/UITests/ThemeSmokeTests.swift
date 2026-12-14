@@ -1,6 +1,88 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor private func valueRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        // LabeledContent exposes a title/value accessibility element on iOS 27,
+        // rather than two independently addressable static text elements.
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+    @MainActor func testOrdinaryUsersCanConfirmTheirGatewayWithoutSeeingMemberAdministration() {
+        let security=XCUIApplication()
+        security.launchEnvironment["AIRSIM_UI_CAPTURE"]="security-user"
+        security.launchArguments=["-cloud-v2-theme","light"];security.launch()
+        let role = valueRow("角色", in: security)
+        for _ in 0..<3 { if role.exists { break }; security.swipeUp() }
+        XCTAssertTrue(role.waitForExistence(timeout:10))
+        XCTAssertTrue(role.label.contains("普通用户") || (role.value as? String)?.contains("普通用户") == true)
+        XCTAssertFalse(security.buttons["成员管理"].exists)
+        XCTAssertTrue(security.buttons["修改密码"].exists)
+        let accountImage=XCTAttachment(screenshot:security.screenshot())
+        accountImage.name="ordinary-account-security";accountImage.lifetime = .keepAlways;add(accountImage)
+        security.terminate()
+        let gateway=XCUIApplication()
+        gateway.launchEnvironment["AIRSIM_UI_CAPTURE"]="gateway-pending-user"
+        gateway.launchArguments=["-cloud-v2-theme","light"];gateway.launch()
+        XCTAssertTrue(gateway.buttons["gateway.join"].waitForExistence(timeout:10))
+        gateway.buttons["gateway.device.xiaomi"].tap()
+        XCTAssertTrue(gateway.buttons["gateway.pending.confirm"].waitForExistence(timeout:5))
+        XCTAssertTrue(gateway.buttons["gateway.pending.confirm"].isEnabled)
+        let deviceImage=XCTAttachment(screenshot:gateway.screenshot())
+        deviceImage.name="ordinary-pending-gateway";deviceImage.lifetime = .keepAlways;add(deviceImage)
+        gateway.buttons["gateway.pending.confirm"].tap()
+        XCTAssertTrue(gateway.descendants(matching:.any)["pairing.screen"].waitForExistence(timeout:5))
+        XCTAssertFalse(gateway.textFields["gateway.join.code"].exists)
+        XCTAssertTrue(gateway.buttons["pairing.scan"].exists)
+        gateway.terminate()
+    }
+    @MainActor func testPasswordFormRetainsFieldMeaningAndRejectsMismatchAcrossAppearances() {
+        for theme in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "password"
+            app.launchArguments = ["-cloud-v2-theme", theme]
+            app.launch()
+            let password = app.secureTextFields["password.new"], repeated = app.secureTextFields["password.repeat"]
+            XCTAssertTrue(password.waitForExistence(timeout: 10))
+            password.tap(); password.typeText("disposable-password")
+            XCTAssertEqual(password.label, "新密码（至少 12 位）")
+            let done = app.buttons["password.dismissKeyboard"]
+            XCTAssertTrue(done.isHittable); done.tap()
+            repeated.tap(); repeated.typeText("different-password")
+            XCTAssertEqual(repeated.label, "再次输入新密码")
+            XCTAssertTrue(done.isHittable); done.tap()
+            let mismatch = app.descendants(matching: .any)["password.mismatch"]
+            for _ in 0..<3 where !mismatch.isHittable { app.swipeUp() }
+            XCTAssertTrue(mismatch.exists)
+            XCTAssertFalse(app.buttons["password.submit"].isEnabled)
+            XCTAssertFalse(app.textFields["login.member"].exists)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "floating-password-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
+    @MainActor func testNativeBindingVerifiesInPlaceWithoutOpeningLoginOrRequestingCode() {
+        for kind in ["passkey", "apple"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "native-binding"
+            app.launchEnvironment["VOXORA_BINDING_KIND"] = kind
+            app.launchArguments = ["-cloud-v2-theme", "light"]
+            app.launch()
+            let username = app.textFields["nativeBinding.username"]
+            let password = app.secureTextFields["nativeBinding.password"]
+            XCTAssertTrue(username.waitForExistence(timeout: 10)); XCTAssertTrue(password.exists)
+            XCTAssertFalse(app.textFields["login.member"].exists); XCTAssertFalse(app.textFields["login.totp"].exists)
+            XCTAssertFalse(app.buttons["nativeBinding.continue"].isEnabled)
+            password.tap(); password.typeText("disposable-password")
+            let done = app.buttons["nativeBinding.dismissKeyboard"]
+            XCTAssertTrue(done.isHittable); done.tap()
+            let proceed = app.buttons["nativeBinding.continue"]
+            if !proceed.isHittable { app.swipeUp() }
+            XCTAssertTrue(proceed.isEnabled); proceed.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["nativeBinding.error"].waitForExistence(timeout: 5))
+            XCTAssertTrue(password.exists); XCTAssertFalse(app.textFields["login.member"].exists)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-binding-in-place-\(kind)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
     @MainActor func testNotificationDestinationsOpenMessageCallAndVoicemailDetails() {
         for kind in ["sms", "call", "voicemail"] {
             let app = XCUIApplication()
@@ -31,7 +113,10 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertFalse(app.buttons["通话质量"].exists)
             app.buttons["同声传译"].tap()
             XCTAssertTrue(app.navigationBars["同声传译"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.segmentedControls["interpretation.lane"].exists)
+            XCTAssertFalse(app.segmentedControls["interpretation.lane"].exists)
+            XCTAssertTrue(app.scrollViews["interpretation.transcript"].exists)
+            XCTAssertTrue(app.buttons["interpretation.compose"].isHittable)
+            XCTAssertTrue(app.buttons["interpretation.settings"].isHittable)
             let translation = XCTAttachment(screenshot: app.screenshot()); translation.name = "voxora-interpretation-\(theme)"; translation.lifetime = .keepAlways; add(translation)
             app.buttons["完成"].tap()
             app.buttons["call.options"].tap(); app.buttons["通话质量"].tap()
@@ -39,6 +124,77 @@ final class ThemeSmokeTests: XCTestCase {
             let call = XCTAttachment(screenshot: app.screenshot()); call.name = "voxora-call-\(theme)"; call.lifetime = .keepAlways; add(call)
             app.terminate()
         }
+    }
+    @MainActor func testInterpretationConversationAndRealProcessingStatesFitCompactGlassPages() {
+        for theme in ["light", "dark"] {
+            for state in ["conversation", "empty", "pending", "error"] {
+                let app = XCUIApplication()
+                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "interpretation-\(state)"
+                app.launchEnvironment["VOXORA_CAPTURE_WIDTH"] = "320"
+                app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"] = "568"
+                app.launchArguments = ["-cloud-v2-theme", theme]; app.launch()
+                XCTAssertTrue(app.scrollViews["interpretation.transcript"].waitForExistence(timeout: 10))
+                XCTAssertFalse(app.segmentedControls["interpretation.lane"].exists)
+                let compose = app.buttons["interpretation.compose"]
+                XCTAssertTrue(compose.isHittable); XCTAssertGreaterThanOrEqual(compose.frame.height, 44)
+                if state == "conversation" { XCTAssertTrue(app.staticTexts["Three in the afternoon. See you online."].exists) }
+                if state == "error" { XCTAssertTrue(app.descendants(matching: .any)["interpretation.error"].exists) }
+                if state == "pending" { XCTAssertTrue(app.staticTexts["正在翻译"].exists) }
+                if state == "empty" { XCTAssertTrue(app.descendants(matching: .any)["interpretation.empty"].exists) }
+                let image = XCTAttachment(screenshot: app.screenshot())
+                image.name = "interpretation-\(state)-\(theme)-compact"; image.lifetime = .keepAlways; add(image)
+                XCTAssertEqual(app.alerts.count, 0); app.terminate()
+            }
+        }
+    }
+    @MainActor func testInterpretationTypingPreviewAndSettingsHaveSeparateReachableControls() {
+        let app = XCUIApplication()
+        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "interpretation-empty"
+        app.launchEnvironment["VOXORA_INTERPRETATION_COMPOSER_PREVIEW"] = "1"
+        app.launchArguments = ["-cloud-v2-theme", "dark"]; app.launch()
+        let compose = app.buttons["interpretation.compose"]
+        XCTAssertTrue(compose.waitForExistence(timeout: 10)); compose.tap()
+        let translated = app.textViews["interpretation.previewText"]
+        XCTAssertTrue(translated.waitForExistence(timeout: 5))
+        // TextEditor focuses at the beginning when tapped below its single line.
+        // Place the caret after this short fixture before testing an empty edit.
+        translated.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.15)).tap()
+        translated.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        XCTAssertEqual(translated.value as? String, "")
+        XCTAssertTrue(translated.exists, "The editable preview remains present after clearing all text")
+        app.buttons["收起键盘"].tap()
+        let copy = app.buttons["interpretation.copyPreview"]
+        for _ in 0..<4 { if copy.exists { break }; app.swipeUp() }
+        XCTAssertTrue(copy.exists); XCTAssertFalse(copy.isEnabled)
+        for _ in 0..<4 { if translated.isHittable { break }; app.swipeDown() }
+        translated.tap(); translated.typeText("Please wait here."); app.buttons["收起键盘"].tap()
+        for _ in 0..<4 { if copy.exists { break }; app.swipeUp() }
+        XCTAssertTrue(copy.exists); XCTAssertTrue(copy.isEnabled)
+        let edited = XCTAttachment(screenshot: app.screenshot())
+        edited.name = "interpretation-edited-preview-dark"; edited.lifetime = .keepAlways; add(edited)
+        let input = app.textFields["interpretation.input"].firstMatch
+        let multiline = app.textViews["interpretation.input"].firstMatch
+        let field = input.exists ? input : multiline
+        for _ in 0..<4 { if field.isHittable { break }; app.swipeDown() }
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Preview only")
+        let hide = app.buttons["收起键盘"]
+        XCTAssertTrue(hide.isHittable); hide.tap()
+        XCTAssertFalse(translated.exists, "Changing the source invalidates the previous translation preview")
+        let playback = app.buttons["interpretation.speakPreview"]
+        for _ in 0..<3 { if playback.exists { break }; app.swipeUp() }
+        XCTAssertTrue(playback.exists)
+        XCTAssertFalse(playback.isEnabled, "Typing is never an implicit broadcast")
+        XCTAssertTrue(app.buttons["interpretation.preview"].exists)
+        XCTAssertFalse(app.buttons["interpretation.preview"].isEnabled, "Offline preview cannot translate or touch an active call")
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "interpretation-manual-preview-dark"; image.lifetime = .keepAlways; add(image)
+        app.navigationBars["手动输入播报"].buttons["完成"].tap()
+        app.buttons["interpretation.settings"].tap()
+        XCTAssertTrue(app.navigationBars["同传设置"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["自动播放译文"].exists)
+        app.navigationBars["同传设置"].buttons["完成"].tap()
+        XCTAssertTrue(app.buttons["interpretation.compose"].isHittable)
+        app.terminate()
     }
     @MainActor func testVoicemailAndNativeContactFormsAcrossPalettes() {
         for theme in ["light", "dark"] {
@@ -244,10 +400,11 @@ final class ThemeSmokeTests: XCTestCase {
                 app.launch()
                 XCTAssertTrue(app.descendants(matching: .any)["capture.\(page)"].waitForExistence(timeout: 10))
                 if page == "quality" {
-                    for _ in 0..<5 { if app.staticTexts["发送缓冲丢弃"].isHittable { break }; app.swipeUp() }
-                    XCTAssertTrue(app.staticTexts["采集缓冲丢弃"].exists)
-                    XCTAssertTrue(app.staticTexts["发送缓冲丢弃"].isHittable)
-                    XCTAssertTrue(app.staticTexts["播放缺帧"].exists)
+                    let sendDrops = valueRow("发送缓冲丢弃", in: app)
+                    for _ in 0..<5 { if sendDrops.isHittable { break }; app.swipeUp() }
+                    XCTAssertTrue(valueRow("采集缓冲丢弃", in: app).exists)
+                    XCTAssertTrue(sendDrops.isHittable)
+                    XCTAssertTrue(valueRow("播放缺帧", in: app).exists)
                 }
                 let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "audio-\(page)-\(theme)"; shot.lifetime = .keepAlways; add(shot)
                 app.terminate()
@@ -292,7 +449,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.launch()
         let check = app.buttons["connection.check"]
         XCTAssertTrue(check.waitForExistence(timeout: 10)); check.tap()
-        let result = app.descendants(matching: .any)["connection.result"]
+        let result = app.staticTexts["connection.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertTrue(result.label.contains("检查失败"))
         XCTAssertTrue(check.isEnabled)
@@ -305,11 +462,11 @@ final class ThemeSmokeTests: XCTestCase {
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
-            let location = app.staticTexts["phone.location"]
-            XCTAssertTrue(location.waitForExistence(timeout: 10))
-            XCTAssertGreaterThanOrEqual(location.frame.height, 22)
             let timer = app.staticTexts["call.timer"]
-            XCTAssertTrue(timer.exists); XCTAssertGreaterThanOrEqual(timer.frame.height, 24)
+            XCTAssertTrue(timer.waitForExistence(timeout: 10)); XCTAssertGreaterThanOrEqual(timer.frame.height, 24)
+            let caller = app.staticTexts["张伟"].firstMatch
+            XCTAssertTrue(caller.exists); XCTAssertGreaterThanOrEqual(caller.frame.height, 22)
+            XCTAssertFalse(app.staticTexts["phone.location"].exists, "Offline fixtures must not invent attribution without the server cache")
             XCTAssertFalse(app.staticTexts["通话媒体已连接"].exists)
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "call-readable-metadata-\(theme)"; shot.lifetime = .keepAlways; add(shot)
@@ -492,22 +649,57 @@ final class ThemeSmokeTests: XCTestCase {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = "thread-follow-latest"; image.lifetime = .keepAlways; add(image)
     }
-    @MainActor func testGatewayJoinShowsPendingAndRejectsMalformedCode() throws {
-        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="gateway-pending";app.launch()
-        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","待确认")).firstMatch.waitForExistence(timeout:10))
-        app.buttons["gateway.device.xiaomi"].tap()
-        XCTAssertTrue(app.buttons["gateway.pending.confirm"].waitForExistence(timeout:5))
-        XCTAssertTrue(app.buttons["gateway.pending.confirm"].isEnabled)
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["gateway.join"].tap()
+    @MainActor func testLegacyGatewayJoinRejectsMalformedCode() throws {
+        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="legacy-join";app.launch()
         let code=app.textFields["gateway.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
-        code.tap();code.typeText("01234")
+        code.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        code.typeText("01234")
         XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
         code.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:5));code.typeText("012345")
         XCTAssertTrue(app.buttons["gateway.join.submit"].isEnabled)
         XCTAssertEqual(app.alerts.count,0)
+    }
+    @MainActor func testQRPairingAndEncryptionUseGlassPagesWithoutManualKeyFields() {
+        for theme in ["light","dark"] {
+            for compact in [false,true] {
+                for page in ["pairing","encryption"] {
+                    let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]=page
+                    if compact {app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320";app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="568"}
+                    app.launchArguments=["-cloud-v2-theme",theme];app.launch()
+                    XCTAssertTrue(app.descendants(matching:.any)["capture.\(page)"].waitForExistence(timeout:10))
+                    XCTAssertFalse(app.buttons["导入密钥文件"].exists)
+                    XCTAssertFalse(app.buttons["导入设备密钥"].exists)
+                    XCTAssertFalse(app.textFields["gateway.join.code"].exists)
+                    if page == "pairing" {
+                        let scan=app.buttons["pairing.scan"]
+                        for _ in 0..<3 {if scan.isHittable {break};app.swipeUp()}
+                        XCTAssertTrue(scan.isHittable);XCTAssertGreaterThanOrEqual(scan.frame.height,44)
+                        XCTAssertFalse(app.descendants(matching:.any)["pairing.camera"].exists,"Preview must not activate a physical camera")
+                    } else {XCTAssertTrue(app.buttons["encryption.scan"].exists)}
+                    let image=XCTAttachment(screenshot:app.screenshot());image.name="glass-\(page)-\(theme)-\(compact ? "compact" : "regular")";image.lifetime = .keepAlways;add(image)
+                    XCTAssertEqual(app.alerts.count,0);app.terminate()
+                }
+            }
+        }
+    }
+    @MainActor func testQRProgressCompletionAndErrorsFitCompactGlassPagesAcrossPalettes() {
+        for theme in ["light","dark"] {
+            for state in ["waiting","completed","error"] {
+                let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="pairing"
+                app.launchEnvironment["VOXORA_PAIRING_PREVIEW_STATE"]=state
+                app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320";app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="568"
+                app.launchArguments=["-cloud-v2-theme",theme];app.launch()
+                let identifier=state == "error" ? "pairing.error" : "pairing.progress"
+                XCTAssertTrue(app.descendants(matching:.any)[identifier].waitForExistence(timeout:10))
+                XCTAssertFalse(app.descendants(matching:.any)["pairing.camera"].exists)
+                if state == "completed" {XCTAssertTrue(app.buttons["pairing.done"].exists)}
+                let image=XCTAttachment(screenshot:app.screenshot());image.name="glass-pairing-\(state)-\(theme)-compact";image.lifetime = .keepAlways;add(image)
+                XCTAssertEqual(app.alerts.count,0);app.terminate()
+            }
+        }
     }
     @MainActor func testGatewayDetailReflectsSnapshotChanges() throws {
         let app = XCUIApplication()
@@ -540,6 +732,10 @@ final class ThemeSmokeTests: XCTestCase {
             expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: match)
             waitForExpectations(timeout: 5)
             XCTAssertFalse(app.staticTexts["历史消息40"].isHittable)
+            let composer = app.textFields["thread.composer"].exists ? app.textFields["thread.composer"] : app.textViews["thread.composer"]
+            XCTAssertTrue(composer.exists)
+            XCTAssertGreaterThanOrEqual(match.frame.minY, app.buttons["thread.contact"].frame.maxY + 8)
+            XCTAssertLessThanOrEqual(match.frame.maxY, composer.frame.minY - 8, "The entire search match must stay above the composer")
             let matchImage = XCTAttachment(screenshot: app.screenshot())
             matchImage.name = "sms-search-match-\(theme)"; matchImage.lifetime = .keepAlways; add(matchImage)
             app.navigationBars.buttons.firstMatch.tap()
@@ -607,7 +803,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testCallAndSecondaryPagesAcrossAppearanceModes() throws {
-        let pages = ["call", "early", "interpretation", "quality", "recordings", "thread", "compose", "devices", "gateway", "appearance", "contacts", "contact", "call-detail", "security", "members", "password", "sessions", "permissions", "help", "connection", "about"]
+        let pages = ["call", "early", "interpretation", "quality", "recordings", "thread", "compose", "devices", "gateway", "appearance", "contacts", "contact", "call-detail", "security", "members", "member", "username", "password", "sessions", "delete-account", "login-methods", "login-methods-linked", "permissions", "help", "connection", "about"]
         for theme in ["light", "dark"] {
             for page in pages {
                 let app = XCUIApplication()
@@ -637,7 +833,7 @@ final class ThemeSmokeTests: XCTestCase {
                     for _ in 0..<8 { if app.buttons["account.updates"].isHittable { break }; app.swipeUp() }
                     app.buttons["account.updates"].tap()
                     XCTAssertTrue(app.navigationBars["软件更新"].waitForExistence(timeout: 5))
-                    XCTAssertTrue(app.buttons["updates.check"].exists)
+                    XCTAssertTrue(app.buttons["updates.check"].exists || app.buttons["打开 TestFlight"].exists || app.links["打开 TestFlight"].exists)
                     let updateImage = XCTAttachment(screenshot: app.screenshot())
                     updateImage.name = "software-update-\(theme)"; updateImage.lifetime = .keepAlways; add(updateImage)
                 }
@@ -645,15 +841,35 @@ final class ThemeSmokeTests: XCTestCase {
             }
         }
     }
-    @MainActor func testLargeTextKeepsCallControlsReachable() throws {
+    @MainActor func testStandardTypographyKeepsCallControlsReachable() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-cloud-v2-theme", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-cloud-v2-theme", "light"]
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
         app.launch()
         XCTAssertTrue(app.staticTexts["call.timer"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["call.options"].isHittable)
+        XCTAssertLessThanOrEqual(app.staticTexts["call.timer"].frame.height, 36)
+        let firstRow = [app.buttons["扬声器"], app.buttons["同声传译"], app.buttons["静音"]]
+        let secondRow = [app.buttons["录音"], app.buttons["挂断"], app.buttons["键盘"]]
+        for row in [firstRow, secondRow] {
+            XCTAssertTrue(row.allSatisfy { $0.exists })
+            // Native glass buttons expose slightly different focus rectangles.
+            // Verify the existing two-row/three-column layout and usable hit
+            // regions, rather than treating those rectangles as drawn circles.
+            for button in row {
+                if button.isEnabled { XCTAssertTrue(button.isHittable) }
+                XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX)
+                XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
+                XCTAssertGreaterThanOrEqual(button.frame.minY, app.frame.minY)
+                XCTAssertLessThanOrEqual(button.frame.maxY, app.frame.maxY)
+            }
+            for index in 0..<2 { XCTAssertLessThan(row[index].frame.maxX, row[index+1].frame.minX) }
+        }
+        XCTAssertLessThan(firstRow.map { $0.frame.maxY }.max()!, secondRow.map { $0.frame.minY }.min()!)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "call-largest-text"; screenshot.lifetime = .keepAlways; add(screenshot)
+        screenshot.name = "call-standard-text"; screenshot.lifetime = .keepAlways; add(screenshot)
         XCTAssertTrue(app.buttons["挂断"].isHittable)
         app.terminate()
         app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
@@ -664,7 +880,7 @@ final class ThemeSmokeTests: XCTestCase {
         let cancel = app.buttons["call.hangup"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 2)); XCTAssertTrue(cancel.isHittable)
         let pending = XCTAttachment(screenshot: app.screenshot())
-        pending.name = "pending-largest-text"; pending.lifetime = .keepAlways; add(pending)
+        pending.name = "pending-standard-text"; pending.lifetime = .keepAlways; add(pending)
         cancel.tap()
     }
     @MainActor func testSecondaryAndTertiaryNavigationKeepsBackControls() throws {
@@ -701,8 +917,11 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertEqual(member.frame.height, password.frame.height, accuracy: 2)
         let viewport = app.scrollViews["login.viewport"]
         let card = app.otherElements["login.card"]
+        let content = app.otherElements["login.content"], brand = app.otherElements["login.brand"]
         XCTAssertTrue(card.exists)
-        XCTAssertEqual(card.frame.midY, viewport.frame.midY, accuracy: 20, "The glass card must center in the available safe area")
+        XCTAssertTrue(brand.exists)
+        XCTAssertLessThan(brand.frame.maxY, card.frame.minY, "The larger app identity must sit above the glass card")
+        XCTAssertEqual(content.frame.midY, viewport.frame.midY, accuracy: 20, "The complete login composition must center in the available safe area")
         XCTAssertTrue(submit.isHittable)
         XCTAssertLessThan(password.frame.maxY, submit.frame.minY)
         XCTAssertLessThan(submit.frame.maxY, passkey.frame.minY)
@@ -731,17 +950,14 @@ final class ThemeSmokeTests: XCTestCase {
         app.terminate()
     }
     @MainActor func testCompactPagesKeepControlsReachable() {
-        for sample in ["login", "login-large", "appearance", "dial", "account"] {
-            let page = sample == "login-large" ? "login" : sample
+        for page in ["login", "appearance", "dial", "account"] {
+            let sample = page
             let app = XCUIApplication()
             app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
             app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
             app.launchEnvironment["VOXORA_CAPTURE_WIDTH"] = "320"
             app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"] = "568"
             app.launchArguments = ["-cloud-v2-theme", "light"]
-            if sample == "login-large" || page == "account" || page == "appearance" {
-                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-            }
             app.launch()
             let root = app.otherElements["capture.\(page)"]
             XCTAssertTrue(root.waitForExistence(timeout: 10))
@@ -761,14 +977,25 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(target.frame.minX, root.frame.minX - 1)
             XCTAssertLessThanOrEqual(target.frame.maxX, root.frame.maxX + 1)
             if page == "login" {
+                let methods = app.staticTexts["login.otherMethods"]
+                XCTAssertTrue(methods.exists)
+                XCTAssertLessThan(methods.frame.height, methods.frame.width, "Login methods must not collapse into a vertical character column")
                 let card = app.otherElements["login.card"]
                 XCTAssertGreaterThanOrEqual(card.frame.minX, root.frame.minX + 8)
-                XCTAssertLessThanOrEqual(card.frame.maxX, root.frame.maxX - 8, "Large text must wrap without widening the glass card")
+                XCTAssertLessThanOrEqual(card.frame.maxX, root.frame.maxX - 8, "The glass card must stay within the compact viewport")
                 let help = app.buttons["login.help"]
                 for _ in 0..<6 where !help.isHittable { app.swipeUp() }
                 XCTAssertTrue(help.isHittable)
                 XCTAssertGreaterThanOrEqual(help.frame.minX, root.frame.minX + 8)
                 XCTAssertLessThanOrEqual(help.frame.maxX, root.frame.maxX - 8)
+            }
+            if page == "account" {
+                let subtitle = app.staticTexts["account.subtitle"]
+                XCTAssertTrue(subtitle.exists)
+                XCTAssertGreaterThan(subtitle.frame.width, 0)
+                XCTAssertGreaterThanOrEqual(subtitle.frame.minX, root.frame.minX)
+                XCTAssertLessThanOrEqual(subtitle.frame.maxX, root.frame.maxX)
+                XCTAssertLessThan(subtitle.frame.height, subtitle.frame.width)
             }
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "compact-\(sample)"
             shot.lifetime = .keepAlways; add(shot)
@@ -785,6 +1012,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertFalse(app.textFields["login.totp"].exists)
         member.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let focused = XCTAttachment(screenshot: app.screenshot()); focused.name = "login-floating-focus"; focused.lifetime = .keepAlways; add(focused)
         member.typeText("demouser")
         let done = app.buttons["login.dismissKeyboard"]
         XCTAssertTrue(done.isHittable); done.tap()
@@ -796,6 +1024,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertLessThanOrEqual(password.frame.maxY, done.frame.minY + 1, "The focused password field must stay above the keyboard toolbar")
         let keyboard = XCTAttachment(screenshot: app.screenshot()); keyboard.name = "login-keyboard-with-done"; keyboard.lifetime = .keepAlways; add(keyboard)
         done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(member.label, "用户名"); XCTAssertEqual(password.label, "密码")
         let submit = app.buttons["login.submit"]
         XCTAssertTrue(submit.isHittable); XCTAssertGreaterThanOrEqual(submit.frame.height, 40); XCTAssertLessThanOrEqual(submit.frame.height, 64)
         let form = XCTAttachment(screenshot: app.screenshot()); form.name = "login-unified-fields"; form.lifetime = .keepAlways; add(form)

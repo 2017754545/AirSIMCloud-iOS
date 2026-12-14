@@ -26,7 +26,7 @@ struct SoftwareUpdateView: View {
             NativeSettingsPage(title: "软件更新") {
                 Section {
                     NativeValueRow(title: "当前版本", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") (\(build))")
-                    Link("打开 TestFlight", destination: URL(string: "https://testflight.apple.com")!)
+                    Link("打开 TestFlight", destination: URL(string: "https://testflight.apple.com/join/wBwkRbpm")!)
                 } footer: { Text("测试版通过 TestFlight 接收更新。") }
             }
         } else { privateUpdateBody }

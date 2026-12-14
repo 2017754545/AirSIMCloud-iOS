@@ -17,6 +17,7 @@ struct EmailLoginChallenge: Decodable, Sendable {
     private(set) var sending = false
     var errorMessage: String?
     private var generation = 0
+    private var policyGeneration = 0
     var codePrompt: String { mode == .email ? "邮箱验证码" : mode == .totp ? "六位验证器代码" : "验证码" }
     var canSubmit: Bool { mode == .password || mode == .totp || (mode == .email && challenge != nil && expiresAt > Date()) }
     #if DEBUG
@@ -27,8 +28,16 @@ struct EmailLoginChallenge: Decodable, Sendable {
     #endif
     func invalidate() { generation += 1; challenge = nil; expiresAt = .distantPast }
     func load(_ api: CloudAPI) async {
-        do { let policy = try await api.get(LoginVerificationPolicy.self, path: "session/policy"); mode = policy.verification; nativeLogin = policy.nativeLogin ?? NativeLoginPolicy() }
-        catch { errorMessage = "暂时无法读取验证方式，请检查连接后重试。" }
+        policyGeneration += 1; let request = policyGeneration
+        mode = nil; nativeLogin = NativeLoginPolicy(); errorMessage = nil; invalidate()
+        do {
+            let policy = try await api.get(LoginVerificationPolicy.self, path: "session/policy")
+            guard !Task.isCancelled, policyGeneration == request else { return }
+            mode = policy.verification; nativeLogin = policy.nativeLogin ?? NativeLoginPolicy()
+        } catch {
+            guard !Task.isCancelled, policyGeneration == request else { return }
+            errorMessage = "暂时无法读取验证方式，请检查连接后重试。"
+        }
     }
     func send(_ api: CloudAPI, account: String? = nil, member: String, device: String? = nil, password: String) async {
         guard mode == .email, !sending, resendAt <= Date() else { return }

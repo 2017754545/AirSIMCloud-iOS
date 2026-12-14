@@ -11,7 +11,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe, gateway, security, security-login, compile]
+        options: [history, history-swipe, gateway, security, security-login, call-feedback, compile]
 permissions:
   contents: read
 concurrency:
@@ -20,13 +20,13 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
       AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
       AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
-      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login') && '0' || '1' }}
+      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login' || inputs.validation_scope == 'call-feedback') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
       PROJECT_SPEC: ${{ inputs.project_spec || 'project.yml' }}
       APP_PRODUCT: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora' || 'AirSIMCloudV2' }}
@@ -41,9 +41,6 @@ jobs:
           command -v rsvg-convert >/dev/null || brew install librsvg
           xcodebuild -version | tee toolchain.log
           swift --version | tee -a toolchain.log
-      - name: Prepare simulator
-        if: inputs.validation_scope != 'compile'
-        run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Test domain and package policy
         if: inputs.validation_scope != 'history-swipe' && inputs.validation_scope != 'compile' && inputs.validation_scope != 'security' && inputs.validation_scope != 'security-login'
         run: |
@@ -57,11 +54,18 @@ jobs:
           python3 v2/ios/tools/test-package-policy.py 2>&1 | tee package-policy.log
           python3 v2/ios/tools/test-testflight-package.py
           python3 v2/ios/tools/test-ci-build-approval.py
+          python3 v2/ios/tools/test-build-approval.py
+          python3 v2/ios/tools/test-catalog-approval.py
+          python3 v2/ios/tools/test-prepare-install.py
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
+      - name: Prepare simulator
+        if: inputs.validation_scope != 'compile'
+        run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Generate project
         run: |
           set -euo pipefail
           cp v2/ios/Brand/AppIcon.png v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          sips -z 1024 1024 v2/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
           case "$PROJECT_SPEC" in project.yml|project-testflight.yml) ;; *) exit 1;; esac
           cd v2/ios && xcodegen generate --spec "$PROJECT_SPEC"
       - name: Build iPhone Release
@@ -111,9 +115,8 @@ jobs:
           name: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora-iOS-27-audit' || 'AirSIM-iOS-27-audit' }}
           path: |
             build/*.ipa
-            build/ThemeSmoke.xcresult
-            build/Unit.xcresult
-            build/screenshots
+            build/screenshots/*.png
+            build/screenshots/manifest.json
             build/swipe-prewarm.png
             build/simulator-identity.json
             build/build-info.json
@@ -121,8 +124,6 @@ jobs:
             build/unit-tests-summary.json
             build/ui-tests-summary.json
             build/audit-baseline*
-            build/hang-samples
-            build/test-diagnostics
             build/*preference.txt
             toolchain.log
             swift-domain.log
@@ -132,3 +133,16 @@ jobs:
             ios-unit.log
           retention-days: 7
           if-no-files-found: error
+      - name: Retain original native test diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Voxora-iOS-27-diagnostics
+          path: |
+            build/ThemeSmoke.xcresult
+            build/Unit.xcresult
+            build/screenshots
+            build/hang-samples
+            build/test-diagnostics
+          retention-days: 7
+          if-no-files-found: warn

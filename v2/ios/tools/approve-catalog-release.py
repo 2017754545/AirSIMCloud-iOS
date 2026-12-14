@@ -13,7 +13,7 @@ spec=importlib.util.spec_from_file_location('ci_approval',Path(__file__).with_na
 ci=importlib.util.module_from_spec(spec);spec.loader.exec_module(ci)
 
 def api(repo,path,token):
-    ci.require(repo in ('AirSIM-cloud','AirSIMCloud-iOS') and path.startswith('/'),'invalid evidence repository')
+    ci.require(repo in ('Voxora-cloud','Voxora-iOS') and path.startswith('/') and not path.startswith('//'),'invalid evidence repository')
     url='https://api.github.com/repos/2017754545/'+repo+path
     request=urllib.request.Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'VOXORA-offline-release-approval'})
     with urllib.request.urlopen(request,timeout=45) as response:
@@ -21,14 +21,16 @@ def api(repo,path,token):
         raw=response.read(4*1024*1024+1);ci.require(len(raw)<=4*1024*1024,'evidence exceeds limit');return json.loads(raw)
 
 def verify_ios(config,item,raw,token,public):
-    evidence=config['evidence'];run=api('AirSIMCloud-iOS','/actions/runs/'+str(evidence['run_id']),token)
+    evidence=config['evidence'];run=api('Voxora-iOS','/actions/runs/'+str(evidence['run_id']),token)
     ci.require(run['status']=='completed' and run['conclusion']=='success' and run['event']=='workflow_dispatch'
-        and run['path']=='.github/workflows/ios-verify-private.yml' and run['head_sha']==evidence['commit'],'signature verification did not pass')
-    artifact=api('AirSIMCloud-iOS','/actions/artifacts/'+str(evidence['artifact_id']),token)
+        and run['path']=='.github/workflows/ios-verify-private.yml' and run['head_sha']==evidence['commit']
+        and run.get('repository',{}).get('id')==ci.REPOSITORY_ID
+        and run.get('repository',{}).get('full_name')==ci.REPOSITORY,'signature verification did not pass')
+    artifact=api('Voxora-iOS','/actions/artifacts/'+str(evidence['artifact_id']),token)
     archive=ci.read_file(evidence['archive'],1000000)
     ci.require(artifact['name']=='AirSIM-signed-verification' and not artifact['expired'] and artifact['workflow_run']['id']==run['id']
         and artifact['digest']=='sha256:'+hashlib.sha256(archive).hexdigest(),'signature evidence digest differs')
-    checker=api('AirSIMCloud-iOS','/contents/v2/ios/tools/verify-signed-package.py?ref='+evidence['commit'],token)
+    checker=api('Voxora-iOS','/contents/v2/ios/tools/verify-signed-package.py?ref='+evidence['commit'],token)
     ci.require(hashlib.sha256(base64.b64decode(checker['content'])).hexdigest()==evidence['checker_sha256'],'signature checker is not trusted')
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         ci.require(z.namelist()==['signed-verification.json'] and z.getinfo('signed-verification.json').file_size<65536,'invalid signature report')
@@ -75,7 +77,7 @@ def issue(config_path,output):
     raw=ci.read_file(config['artifact'],1073741824)
     ci.require(len(raw)==item['bytes'] and hashlib.sha256(raw).hexdigest()==item['sha256'],'artifact differs from the pinned reviewed output')
     token=ci.read_file(ci.external(config['github_token_file']),4096,private=True).decode('utf-8-sig').strip()
-    source=api('AirSIM-cloud','/contents/SOURCE.json?ref='+config['source_manifest_commit'],token)
+    source=api('Voxora-cloud','/contents/SOURCE.json?ref='+config['source_manifest_commit'],token)
     manifest=json.loads(base64.b64decode(source['content']))
     ci.require(manifest['source_revision']==item['revision'],'reviewed source revision differs')
     prefix=config['source_prefix']

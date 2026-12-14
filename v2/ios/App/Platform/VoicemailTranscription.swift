@@ -101,8 +101,15 @@ enum VoicemailSpeechAudio {
         self.recognize = recognize ?? { try await VoicemailSpeechRequest.transcribe($0, locale: $1) }
     }
     func load(_ memo: LocalVoicemail, files: VoicemailFiles, owner: SessionOwner) async {
-        do { transcript = try await files.transcript(memo, owner: owner); if let transcript { locale = transcript.locale } }
-        catch { self.error = "已保存的听写文本暂不可用，可以重新听写。" }
+        let generation = epoch
+        do {
+            let value = try await files.transcript(memo, owner: owner)
+            guard !Task.isCancelled, epoch == generation else { return }
+            transcript = value; if let value { locale = value.locale }
+        } catch {
+            guard !Task.isCancelled, epoch == generation else { return }
+            self.error = "已保存的听写文本暂不可用，可以重新听写。"
+        }
     }
     func start(_ memo: LocalVoicemail, files: VoicemailFiles, owner: SessionOwner) {
         guard !working else { return }
@@ -125,6 +132,6 @@ enum VoicemailSpeechAudio {
             if self.epoch == epoch { working = false; operation = nil }
         }
     }
-    func cancel() { operation?.cancel(); working = false }
+    func cancel() { epoch = UUID(); operation?.cancel(); working = false; transcript = nil; error = nil }
     func wait() async { await operation?.value }
 }

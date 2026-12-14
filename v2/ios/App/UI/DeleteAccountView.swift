@@ -6,6 +6,7 @@ struct DeleteAccountView: View {
     @State private var password = ""
     @State private var confirm = false
     @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .body) private var inputSize: CGFloat = 16
     var body: some View {
         NativeSettingsPage(title: "注销本人账号") {
             Section {
@@ -14,8 +15,11 @@ struct DeleteAccountView: View {
                 Text("此 iPhone 当前账号的应用内录音、留言及端点密钥也将清理。已导出、已分享、系统通讯录、运营商及备份副本不因注销自动删除；安全审计及不可重用的租户标记按隐私声明保留。")
             }
             Section("核验本人身份") {
-                SecureField("当前密码", text: $password).textContentType(.password).focused($focused)
-                    .submitLabel(.done).onSubmit { focused = false }.accessibilityIdentifier("account.delete.password")
+                FloatingLabelField(title: "当前密码", hasText: !password.isEmpty, focused: focused) {
+                    SecureField("", text: $password).textContentType(.password).focused($focused)
+                        .font(.system(size: inputSize)).frame(minHeight: 44).accessibilityLabel("当前密码")
+                        .submitLabel(.done).onSubmit { focused = false }.accessibilityIdentifier("account.delete.password")
+                }.listRowSeparator(.hidden)
                 Text("服务端要求最近五分钟内完成登录验证；若提示重新验证，请先重新登录。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -24,6 +28,10 @@ struct DeleteAccountView: View {
                     .disabled(model.busy || password.isEmpty).accessibilityIdentifier("account.delete.submit")
             }
         }.navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if focused { HStack { Spacer(); Button("完成") { focused = false } }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar) }
+            }
+            .onDisappear { password = ""; focused = false }
             .modifier(AccountFeedback(model:model,store:store))
             .confirmationDialog("永久注销本人账号？",isPresented:$confirm,titleVisibility:.visible) {
                 Button("确认永久注销",role:.destructive) {

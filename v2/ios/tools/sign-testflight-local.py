@@ -5,13 +5,15 @@ All credentials and signing outputs must remain outside a Git checkout.
 """
 from pathlib import Path
 from datetime import datetime,timezone
-import hashlib,json,plistlib,subprocess,sys,tempfile,zipfile
+import hashlib,json,os,plistlib,subprocess,sys,tempfile,zipfile
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ObjectIdentifier
 from build_approval import verify_approval
 from testflight_package import *
+
+os.umask(0o077)
 
 def external(path):
  path=Path(path).resolve();require(not any((parent/'.git').exists() for parent in [path,*path.parents]),'Signing inputs must stay outside Git');return path

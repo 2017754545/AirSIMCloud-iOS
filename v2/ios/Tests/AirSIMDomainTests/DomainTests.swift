@@ -2,6 +2,14 @@ import XCTest
 @testable import AirSIMDomain
 
 final class DomainTests: XCTestCase {
+    func testRoutingIdentifiersPreserveExactUTF8AcrossEqualityHashingAndOrdering() throws {
+        let composed = try CloudID(rawValue: "tenant-\u{00e9}")
+        let decomposed = try CloudID(rawValue: "tenant-e\u{0301}")
+        XCTAssertNotEqual(composed, decomposed)
+        XCTAssertEqual(Set([composed, decomposed]).count, 2)
+        XCTAssertTrue(composed < decomposed || decomposed < composed)
+        XCTAssertEqual(try JSONDecoder().decode(CloudID.self, from: JSONEncoder().encode(composed)), composed)
+    }
     func testIdentifierRejectsControlsAndOversizedUTF8() throws {
         XCTAssertThrowsError(try CloudID(rawValue: "bad\nvalue"))
         XCTAssertThrowsError(try CloudID(rawValue: String(repeating: "中", count: 43)))

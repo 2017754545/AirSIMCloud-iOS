@@ -13,7 +13,7 @@ struct MessagesView: View {
             if filtered.isEmpty {
                 EmptyCloudView(title: searchTerm.isEmpty ? "还没有短信" : "没有匹配的短信",
                     message: searchTerm.isEmpty ? "收到的新短信会通过云端推送提醒" : "试试其他姓名、号码或关键词", symbol: "message")
-                    .listRowSeparator(.hidden)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(filtered) { message in
                 NavigationLink { MessageThreadView(store: store, message: message, initialMessageID: searchTerm.isEmpty ? nil : message.id) } label: {
@@ -31,7 +31,7 @@ struct MessagesView: View {
                                 .font(.subheadline).lineLimit(2).accessibilityLabel(message.body)
                         }
                     }.padding(.vertical, 6)
-                }.listRowBackground(p.card).listRowSeparator(.hidden, edges: .top)
+                }.listRowBackground(p.card.opacity(0.82)).listRowSeparator(.hidden, edges: .top)
                     .accessibilityValue(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
                     .contextMenu {
                         Button("删除会话", systemImage:"trash", role:.destructive) { deletingThreads=[message];confirmDelete=true }
@@ -40,8 +40,8 @@ struct MessagesView: View {
             }.onDelete { indices in
                 deletingThreads=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil };confirmDelete=true
             }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(p.card)
-            .navigationTitle("信息").accessibilityIdentifier("messages.title")
+        }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .navigationTitle("信息").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("messages.title")
             .modifier(MessageSearchToolbar(store: store, query: $query))
             .refreshable { await store.refresh() }
             .confirmationDialog("删除所选短信会话？",isPresented:$confirmDelete,titleVisibility:.visible) {
@@ -85,14 +85,16 @@ struct MessageThreadView: View {
     @State private var deletingMessage: SMSDTO?
     let message: SMSDTO
     let initialMessageID: String?
-    @State private var positionedInitialMessage = false
+    @State private var positionedMessageID: String?
     init(store: CloudStore, message: SMSDTO, initialMessageID: String? = nil) {
         self.store = store; self.message = message; self.initialMessageID = initialMessageID
+        _positionedMessageID = State(initialValue: initialMessageID)
+        _atLatest = State(initialValue: initialMessageID == nil)
     }
     @State private var text = ""
     @State private var expandedMessage: SMSDTO?
     @State private var showingContact = false
-    @State private var atLatest = true
+    @State private var atLatest: Bool
     @State private var hasNewMessages = false
     private var navigationOverlap: CGFloat { if #available(iOS 26.0, *) { 54 } else { 44 } }
     @FocusState private var composerFocused: Bool
@@ -112,9 +114,11 @@ struct MessageThreadView: View {
                         messageBubble(item).id(item.id)
                     }
                     Color.clear.frame(height: 1).id("thread.bottom")
-                }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 640).frame(maxWidth: .infinity)
+                }.scrollTargetLayout()
+                    .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollPosition(id: $positionedMessageID, anchor: .center)
             .defaultScrollAnchor(initialMessageID == nil ? .bottom : .top, for: .initialOffset)
             .defaultScrollAnchor(atLatest ? .bottom : nil, for: .sizeChanges)
             .onScrollGeometryChange(for: ConversationScrollMetrics.self) { geometry in
@@ -125,13 +129,6 @@ struct MessageThreadView: View {
                     atLatest = current.visibleBottom >= current.contentHeight - 60
                     if atLatest { hasNewMessages = false }
                 }
-            }
-            .onAppear {
-                guard !positionedInitialMessage, let initialMessageID,
-                      threadMessages.contains(where: { $0.id == initialMessageID }) else { return }
-                positionedInitialMessage = true
-                atLatest = false
-                proxy.scrollTo(initialMessageID, anchor: .center)
             }
             .onChange(of: threadMessages.last?.id) { _, latest in
                 guard latest != nil else { return }
@@ -152,7 +149,7 @@ struct MessageThreadView: View {
                         .accessibilityIdentifier("thread.newMessages")
                 }
             }
-            .background(p.card).foregroundStyle(p.text)
+            .background { ClearGlassBackdrop() }.foregroundStyle(p.text)
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 6) {
@@ -167,7 +164,7 @@ struct MessageThreadView: View {
                     }.buttonStyle(.plain).frame(maxWidth: 260)
                         .accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
                     PhoneLocationLabel(number: message.peer)
-                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity).background(p.card)
+                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity).background(p.card.opacity(0.82))
             }
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -203,10 +200,10 @@ struct MessageThreadView: View {
         let outgoing = item.direction == "outgoing"
         return HStack {
             if outgoing { Spacer(minLength: 56) }
-            SMSContentText(text: item.body).font(.body).foregroundStyle(outgoing ? .white : p.text)
-                .tint(outgoing ? .white : .blue)
+            SMSContentText(text: item.body).font(.body).foregroundStyle(outgoing ? p.onTint : p.text)
+                .tint(outgoing ? p.onTint : p.tint)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(outgoing ? Color(uiColor: .systemGreen) : p.input, in: SMSBubbleShape(outgoing: outgoing))
+                .background(outgoing ? p.tint : p.input, in: SMSBubbleShape(outgoing: outgoing))
                 .contextMenu {
                     ForEach(SMSContent(text: item.body).codes, id: \.self) { code in
                         Button("拷贝验证码 \(code)", systemImage: "doc.on.doc") { UIPasteboard.general.string = code }
@@ -284,6 +281,8 @@ struct ComposeSMSView: View {
     @State private var text = ""
     @State private var confirm = false
     @State private var pendingDraft: SMSDraft?
+    private enum Field: Hashable { case peer, body }
+    @FocusState private var editing: Field?
     @Environment(\.dismiss) private var dismiss
     init(store: CloudStore, initialPeer: String = "") {
         self.store = store; _peer = State(initialValue: initialPeer)
@@ -294,6 +293,7 @@ struct ComposeSMSView: View {
                 HStack {
                     Text("收件人").foregroundStyle(p.subtle)
                     TextField("收件人号码", text: $peer).accessibilityIdentifier("sms.recipient").keyboardType(.phonePad)
+                        .focused($editing, equals: .peer)
                 }
                 NavigationLink { LinePickerView(choices: store.smsLines, selection: $store.selectedSMSLine, purpose: .sms) } label: {
                     LabeledContent("发送号码", value: store.selectedSMSLine?.line.caption ?? "选择号码")
@@ -301,9 +301,13 @@ struct ComposeSMSView: View {
             }
             Section {
                 TextEditor(text: $text).scrollContentBackground(.hidden).frame(minHeight: 200)
+                    .focused($editing, equals: .body)
                     .accessibilityLabel("短信内容").accessibilityIdentifier("sms.body")
             } footer: { Text("\(text.count) 字 · 系统接受发送后，不代表对方已经收到") }
         }.navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if editing != nil { HStack { Spacer(); Button("完成") { editing = nil } }.padding(.horizontal, 20).frame(minHeight: 44).background(.bar) }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("发送") {

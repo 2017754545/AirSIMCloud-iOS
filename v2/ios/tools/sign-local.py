@@ -14,7 +14,6 @@ import plistlib
 import subprocess
 import sys
 import tempfile
-import secrets
 import zipfile
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import pkcs12
@@ -103,7 +102,8 @@ def sign_verified(source, destination, config_path, config, approval, envelope, 
     require(certificate.public_bytes(serialization.Encoding.DER) in profile["DeveloperCertificates"], "certificate/profile mismatch")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ios-sign-", dir=config_path.parent) as directory:
-        modern_p12 = Path(directory) / "identity.p12"
+        private_pem = Path(directory) / "identity.pem"
+        certificate_pem = Path(directory) / "certificate.pem"
         entitlements_file = Path(directory) / "entitlements.plist"
         requested = plistlib.loads((Path(__file__).resolve().parents[1] / "Config" / "AirSIMCloud.entitlements").read_bytes())
         allowed = profile["Entitlements"]
@@ -115,10 +115,12 @@ def sign_verified(source, destination, config_path, config, approval, envelope, 
         requested.update({"application-identifier": expected_id, "com.apple.developer.team-identifier": "77NNLP7P42",
             "get-task-allow": allowed.get("get-task-allow", False), "keychain-access-groups": [expected_id]})
         entitlements_file.write_bytes(plistlib.dumps(requested))
-        password = secrets.token_urlsafe(32)
-        modern_p12.write_bytes(pkcs12.serialize_key_and_certificates(b"AirSIM local signing", key, certificate, chain,
-            serialization.BestAvailableEncryption(password.encode())))
-        result = subprocess.run([config["zsign"], "-q", "-f", "-k", str(modern_p12), "-p", password,
+        # The owner-only temporary directory and umask protect the short-lived
+        # PEM. No PKCS#12 password is exposed in the process argument list.
+        private_pem.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
+        certificate_pem.write_bytes(certificate.public_bytes(serialization.Encoding.PEM)
+            + b"".join(item.public_bytes(serialization.Encoding.PEM) for item in chain or []))
+        result = subprocess.run([config["zsign"], "-q", "-f", "-k", str(private_pem), "-c", str(certificate_pem),
             "-m", config["profile"], "-e", str(entitlements_file), "-z", "9", "-o", str(destination), str(source)],
             capture_output=True, timeout=120, check=False)
         require(result.returncode == 0 and destination.is_file(), "local signing failed")

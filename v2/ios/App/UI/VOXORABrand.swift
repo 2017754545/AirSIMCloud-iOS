@@ -5,7 +5,7 @@ struct VOXORABrandHeader: View {
         VStack(spacing: 14) {
             Image("VOXORAMark").resizable().scaledToFit().frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20)).accessibilityHidden(true)
-            Text("Voxora").font(.largeTitle.weight(.semibold))
+            Text("Voxora").font(.title2.weight(.semibold))
             Text("让声音连接世界").font(.subheadline).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity).padding(.vertical, 24)
     }

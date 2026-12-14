@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>zh-Hans</string>
@@ -67,7 +69,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>仅在你编辑联系人头像时选择照片，不用于登录、短信或普通通话。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>仅在你编辑联系人头像并选择拍摄时使用摄像头，不用于普通语音通话。</string>
+	<string>用于扫描安卓网关的配对二维码，以及你选择拍摄联系人头像时使用摄像头。画面仅在本机处理，不用于普通语音通话。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

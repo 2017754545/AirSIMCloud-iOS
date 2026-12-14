@@ -63,6 +63,10 @@ import Synchronization
             XCTAssertTrue(paths.values.isEmpty); XCTAssertNil(store.openedMessage); XCTAssertNotNil(store.errorMessage)
         }
     }
+    func testNotificationOwnerDoesNotFoldUnicodeTenantSpellings() {
+        let hint = target(account:"scope-\u{00e9}")
+        XCTAssertFalse(hint.permits(SessionOwner(accountId:"scope-e\u{0301}",principalId:"p",deviceId:"d")))
+    }
     func testWrongEventEchoGatewaySequenceAndExpiredEventNeverOpenUnrelatedContent() async throws {
         for (value, status) in [(event(id:"wrong"),200),(event(gateway:"other"),200),(event(sequence:12),200),(event(),404)] {
             let run = UUID().uuidString, paths = NotificationPaths()

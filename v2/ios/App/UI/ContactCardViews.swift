@@ -13,7 +13,7 @@ struct NativeContactHeader: View {
                 Label(lineLabel, systemImage: "simcard").font(.subheadline).foregroundStyle(p.secondary)
                     .multilineTextAlignment(.center)
             }
-            Text(name).font(.system(.largeTitle, design: .default, weight: .semibold))
+            Text(name).font(.system(.title2, design: .default, weight: .semibold))
                 .multilineTextAlignment(.center).textSelection(.enabled)
             if !number.isEmpty && number != name {
                 Text(number).font(.subheadline).foregroundStyle(p.subtle)
