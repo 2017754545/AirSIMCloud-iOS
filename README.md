@@ -1,6 +1,6 @@
 # Voxora Linux 网关交付包（2026-12-15）
 
-源码提交：`Voxora-cloud` main `b6671d83b646d844536cf487cfd4ce5c46af903b`
+源码提交：`Voxora-cloud` main `fd39fc07f43b37caba2331265a455b9f8aac883c`
 工具链：`go1.27.5`，`CGO_ENABLED=0` 静态链接，`-trimpath -ldflags "-s -w"`
 构建机：`192.168.77.10`（Ubuntu 22.04 x86_64）
 
@@ -17,10 +17,10 @@
 SHA-256：
 
 ```
-b01ec9be90a4e33e3b0980e1a7661a1517a35469a9183f8c8315c303ab387342  AirSIM-U30-Air-arm64.tar.gz
-a58ae8a24e198bf9d2c27656383f217ac3d24af1af4202f5f3f318f482ff0dfe  AirSIM-U30-Air-amd64.tar.gz
-26965b51501790956bfa8e2ff14843fc4e7ccc330db9b950fb3d92db52f49bf5  Voxora-Testflight-Gateway-arm64.tar.gz
-51da31943a94e8e9e8a71b2d4443eb83c238756076615e3c3c633fb2934bb9e9  Voxora-Testflight-Gateway-amd64.tar.gz
+642436f7f3eb66df77d433222799d474e7d0d35698cf9dc0b0a8b00d86036eff  AirSIM-U30-Air-arm64.tar.gz
+ea081bb13ab40468008575767d0ea9cd986235255a124fd875892e5dcb7e6c62  AirSIM-U30-Air-amd64.tar.gz
+de1caaea393a0f322d8aeb2c27ed54c26d9207d5912eb537be956f6859aa909d  Voxora-Testflight-Gateway-arm64.tar.gz
+36842fe5f52c7b42e0ba1afc633f158dd27e92054a81b6d9bcb681bfe751c61b  Voxora-Testflight-Gateway-amd64.tar.gz
 2db21eb8e7286fe8bbf6352e8187257c1c6c94d25b4a0580b02426ce9fe05747  airsim-cloud-u30air-v2-linux-arm
 ```
 
@@ -62,11 +62,8 @@ LuCI 入口：登录后「服务 → Voxora 云端网关」（原「服务 → V
 
 ## 测试网关 LuCI 面板（「服务 → Voxora 测试网关」）
 
-- **网关状态**：连接状态、设备名称、版本、本机号码、运营商、信号强度（dBm）与网络注册、SIM、通话状态、音频、端到端加密指纹、事件队列、本机短信条数，5 秒自动刷新。
-- **安全配对**：账号密码 + 邮箱验证码登录并加入网关；6 位加入码（3+3 显示）与倒计时、重新获取；粘贴 `gateway.voxora-key.json` 导入设备密钥并显示本机/对端指纹；启动/停止网关；退出登录。凭据与密钥只经 LuCI 会话传给本机 rpcd，写入 0600 临时文件后立即删除。
-- **本机短信**：读取本机基带短信存储，按发件人聚合为会话，可展开查看全文（只读，不删除、不标记已读）。
-- **通话记录**：本机基带代理的最近通话。
-- **权限**：电话控制、短信、通话音频、本机信息、面板权限与网络范围说明。
+- **扫码配对**（与 TestFlight 版 iPhone 的「扫码添加网关」一致）：页面显示配对二维码与倒计时，iPhone 扫码后自动完成账号加入与端到端加密配置；可刷新二维码（轮换一次性密钥）、查看配对进度，完成后自动启动网关。二维码只含一次性引导密钥与网关公钥，私钥不出本机。
+- **配对后的完整界面**：网关状态（连接状态、设备名称、版本、网关服务、本机号码、运营商、信号强度 dBm 与网络注册、SIM、通话状态、通话音频、端到端加密、事件队列、本机短信数、最近在线）；已配对网关（网关 ID、本机/对端公钥指纹、启动/停止、重新扫码配对、退出登录）；本机短信（按发件人聚合的会话，可展开全文，只读）；通话记录（本机基带代理最近通话）；权限说明。
 
 ## 测试网关（TestFlight 通道）
 
