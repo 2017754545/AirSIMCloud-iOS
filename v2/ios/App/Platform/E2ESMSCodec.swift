@@ -5,6 +5,10 @@ import CryptoKit
 @MainActor enum E2ESMSCodec {
     private static var login:String?
     private static var intents:[String:(digest:Data,wire:String,expires:Int64)]=[:]
+    // The relay accepts an SMS intent envelope for at most 5 minutes measured on its own
+    // clock. Keep a full minute of headroom so ordinary client/server clock skew can never
+    // turn a normal send into HTTP 400 invalid_e2ee_envelope.
+    private static let intentLifetime:Int64=240_000
     static var required:Bool {Bundle.main.object(forInfoDictionaryKey:"VoxoraDistribution") as? String == "testflight"}
     static func decode(_ value:SMSDTO,owner:SessionOwner) -> SMSDTO {
         var result=value
@@ -34,8 +38,8 @@ import CryptoKit
             guard existing.digest==digest else {throw E2EError.invalidContext};return existing.wire
         }
         let plain=try JSONEncoder().encode(["peer":peer,"text":text])
-        let wire=try E2EMessage.seal(plain,record:record,purpose:.sms,line:line,operation:command,instance:command,generation:1,expires:now+300000,now:now).encoded()
+        let wire=try E2EMessage.seal(plain,record:record,purpose:.sms,line:line,operation:command,instance:command,generation:1,expires:now+intentLifetime,now:now).encoded()
         if intents.count>=256 {throw E2EError.invalidContext}
-        intents[command]=(digest,wire,now+300000);return wire
+        intents[command]=(digest,wire,now+intentLifetime);return wire
     }
 }

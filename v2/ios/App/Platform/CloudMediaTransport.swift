@@ -65,7 +65,7 @@ actor CloudMediaTransport {
         if pendingStop != nil, !(await closePendingLease()) { throw CloudMediaError.unconfirmed }
         guard lease == nil, pendingStop == nil else { throw CloudMediaError.unavailable }
         let id = UUID().uuidString.lowercased()
-        let expiresAt = Int64(Date().timeIntervalSince1970 * 1000) + 3_590_000
+        let expiresAt = Int64(Date().timeIntervalSince1970 * 1000) + 3_540_000
         let key = SymmetricKey(size: .bits256)
         var root = key.withUnsafeBytes { Data($0) }
         defer { root.resetBytes(in: root.startIndex..<root.endIndex) }

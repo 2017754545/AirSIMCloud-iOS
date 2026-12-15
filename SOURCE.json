@@ -24,7 +24,7 @@
     "v2/ios/App/CloudStore.swift": "63238f3d1521df5538056c01aa61b4b0132d469b6010b1189ece4aca89d36a18",
     "v2/ios/App/LoginVerification.swift": "e1f5013b74f2818fa2c72d5fefc40c016b4bcb74085d1590e1f5950452e87c4e",
     "v2/ios/App/Network/AccountModels.swift": "7a4ea05904a9a2ce15a4795580de16d37f407635cec0d03ece1144c78e059d8b",
-    "v2/ios/App/Network/CloudAPI.swift": "010dbd840e0ce4212dd8da624d36a6e5be4d7d8b4e03c5278ff2e74703e963fa",
+    "v2/ios/App/Network/CloudAPI.swift": "4e69c0f946190d085368c0812c03d4629927dfc0da839c1374c752e8555b514e",
     "v2/ios/App/Platform/CallHardwareIO.c": "9024b4d373c9e26789aabc3d1d52c47efbdb1588a25fe8c401a1abccc775dfe3",
     "v2/ios/App/Platform/CallHardwareIO.h": "55f29751b609db908fb706f55123b915debfa698bbab0385a02c199f4466174f",
     "v2/ios/App/Platform/CallMuteRegistry.swift": "2800ba6b6638ce3c05f811e17707cd345dabcc6420fa509fe5235a1de91500ac",
@@ -35,13 +35,13 @@
     "v2/ios/App/Platform/CloudEventChannel.swift": "42dfba4a16ebf4684084a846ada32d001c2e6728dd94b572765d04753c7cc807",
     "v2/ios/App/Platform/CloudInterpreter.swift": "d584afe8b9b2e8ae08084b9ae2992ed76b5ff86acb3017b5a48e45bbb82ac9ca",
     "v2/ios/App/Platform/CloudLaunchPermissions.swift": "7a806dea2d4d6de4edbc3f32c51687f97707868c9c1b248518690704c14f76d9",
-    "v2/ios/App/Platform/CloudMediaTransport.swift": "30ab97647de1b1b94973075116fbb607b4b5f31324cd1800fe99e0bcc987b845",
+    "v2/ios/App/Platform/CloudMediaTransport.swift": "9f5e98f4d93f2a323bd42b0e30e26d7879d8a7931f8f5aba811b9ed84db16973",
     "v2/ios/App/Platform/CloudRuntime.swift": "dc32a0bd629ee2d45e9177d916516e0fcbd75d2183830dd3acad4aba95e5d659",
     "v2/ios/App/Platform/CloudSessionCoordinator.swift": "79c54d54699f458c778b574b404a2aebd30b03c73a0215fed98b0a5e6f84322e",
-    "v2/ios/App/Platform/CloudVoicemail.swift": "d64213680e661a5049e463fa27ef31b1925f6b5d1ba94d9418c88221a9663cb2",
+    "v2/ios/App/Platform/CloudVoicemail.swift": "a2406278a5805713bbe6405dd90b6dee66513765a42cbc6286a9b0e94423c62a",
     "v2/ios/App/Platform/DiagnosticCallPlayback.swift": "755b8af7e4008f8e99f04306ee5a81b2f71827af57d07bf12670fe5cc82f33ed",
     "v2/ios/App/Platform/E2EKeyVault.swift": "c28a9f36fc3304357dadf38642246271f9fade5fbfc16c4905e126cfda4db75b",
-    "v2/ios/App/Platform/E2ESMSCodec.swift": "888df304c8de41f53cf4256c86f7f5581f3aab01619b9630b932a313c655c5d4",
+    "v2/ios/App/Platform/E2ESMSCodec.swift": "bc330f78ec00de30b357ac40e999098e10b9b7a41e60ff15b0529a9246189373",
     "v2/ios/App/Platform/HistoryDeletion.swift": "c9579e046bce8a15788697b3f4407825794162a3742b9396adb15d8a9e975951",
     "v2/ios/App/Platform/LinePreferences.swift": "697e9f204e27cc2380007fda58d9a59cbc7ccda408203a43ddb343f42d4ff9d3",
     "v2/ios/App/Platform/NativeLogin.swift": "7871f4ef2d9333af1aad462b0efa9737842e7ea9b48e2c5952bdc0bdf054ce86",
@@ -181,5 +181,5 @@
     "v2/ios/tools/verify-signed-package.py": "303f453f246cdd9df86a14d428f0df97f2a9622ce776940fcda78d009a9abab5",
     "v2/ios/tools/verify-testflight-package.py": "26f209a818a04c4199ede0fcefff02842d7a3b577ab4e577001faa9b1757aac6"
   },
-  "revision_note": "Unsigned TestFlight compilation. Authenticated endpoint encryption covers SMS bodies, media roots and voicemail transfers; no signing private keys or server configuration included."
+  "revision_note": "Unsigned TestFlight compilation. Authenticated endpoint encryption covers SMS bodies, media roots and voicemail transfers; no signing private keys or server configuration included. E2EE intent/transfer-key lifetimes now keep 60s headroom under relay ceilings so client/server clock skew cannot fail SMS sending with HTTP 400 invalid_e2ee_envelope; relay error codes are mapped to user-facing messages."
 }

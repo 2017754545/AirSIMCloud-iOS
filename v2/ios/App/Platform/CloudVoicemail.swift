@@ -189,7 +189,7 @@ actor VoicemailFiles {
                 guard let record=try E2EKeyVault.load(owner:owner,gateway:gateway) else {throw E2EError.untrustedPeer}
                 let now=Int64(Date().timeIntervalSince1970*1000)
                 wireKey=try E2EMessage.seal(keyData,record:record,purpose:.voicemailKey,line:item.actualLineId,operation:item.id,
-                    instance:memo.receiptId,generation:Int64(item.generation),expires:now+3600000,now:now).encoded()
+                    instance:memo.receiptId,generation:Int64(item.generation),expires:now+3_540_000,now:now).encoded()
             } else {wireKey=keyData.base64URL}
         }catch {try? handle.close();try? FileManager.default.removeItem(at:temporary);throw error}
         download = Download(token: token, directory: directory, temporary: temporary, memo: memo,
