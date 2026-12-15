@@ -1,13 +1,19 @@
 {
   "project": "Voxora Linux gateway",
+  "projects": {
+    "firmware": "mu300-openwrt (dikeckaan/mu300-linux)",
+    "device-plugin": "airsim-mu300 (kai-wu-cortex/airsim-mu300, 0.1.0-r25)",
+    "gateway": "Voxora Linux gateway (2017754545/Voxora-cloud, 2.0.11)"
+  },
   "version": "2.0.11",
   "source_commit": "8f2826a1fd91045bf8c6662601122e480efadbd1",
   "toolchain": "go1.27.5",
-  "built_at": "2026-12-15T05:44:00Z",
-  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel. QR-paired configs report the cloud-registered gateway kind so heartbeats are accepted. Media fix: the MU300 PCM host only answers AIRSIMPCM1 after starting its DSP streams, so the gateway now allows a 15s handshake on the MU300 backend (3s elsewhere), a 5s dial window, an 8s first-frame startup window, and re-checks that the same call is still active after the handshake.",
+  "built_at": "2026-12-15T12:44:00Z",
+  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel. QR-paired configs report the cloud-registered gateway kind so heartbeats are accepted. Media fix: the MU300 PCM host only answers AIRSIMPCM1 after starting its DSP streams, so the gateway now allows a 15s handshake on the MU300 backend (3s elsewhere), a 5s dial window, an 8s first-frame startup window, and re-checks that the same call is still active after the handshake. Device-side audio + media plane added (mu300-openwrt-airsim-mu300-r25-arm64.tar.gz): airsim-mu300d 0.1.0-r25, airsim-agent 7.3.0, audio extra (mu300-audio-dsp/mu300-voice/pcmhost/ctlset/mu300-hfp, agdsp.bin+cvs+audio_structure+dsp_vbc, 25 modules for 7.3.0), ALSA userland 1.2.11, r25 init/config/rpcd/LuCI views, plus mu300-openwrt-kernel-7.3.0-arm64.tar.gz (59 modules) and mu300-update-7.3-capable. NOTE: the stock 7.2.8 kernel has CONFIG_SOUND unset and no audio modules; upstream has no 7.2.8 audio kit (7.2 assets are 7.2.13 without vendor audio modules, kits cover 7.2.11/7.2.12 only), so calls require the 7.3.0 kernel bundle.",
   "packages": [
     {
       "name": "AirSIM-U30-Air-arm64.tar.gz",
+      "project": "Voxora Linux gateway",
       "variant": "v2",
       "arch": "arm64",
       "format": "openwrt-rootfs",
@@ -17,6 +23,7 @@
     },
     {
       "name": "AirSIM-U30-Air-amd64.tar.gz",
+      "project": "Voxora Linux gateway",
       "variant": "v2",
       "arch": "amd64",
       "format": "openwrt-rootfs",
@@ -26,6 +33,7 @@
     },
     {
       "name": "Voxora-Testflight-Gateway-arm64.tar.gz",
+      "project": "Voxora Linux gateway",
       "variant": "testflight",
       "arch": "arm64",
       "format": "openwrt-rootfs",
@@ -35,12 +43,56 @@
     },
     {
       "name": "Voxora-Testflight-Gateway-amd64.tar.gz",
+      "project": "Voxora Linux gateway",
       "variant": "testflight",
       "arch": "amd64",
       "format": "openwrt-rootfs",
       "bytes": 3674236,
       "sha256": "de4b0d4938b4068b05672b002be8540addf9b79b03e9ce5183e4bcd459f5bced",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-amd64.tar.gz"
+    },
+    {
+      "name": "airsim-cloud-u30air-v2-linux-arm",
+      "project": "Voxora Linux gateway",
+      "variant": "v2-bare",
+      "arch": "armv7",
+      "format": "binary",
+      "bytes": 8323232,
+      "sha256": "05f959e210ff5aecc1837ccf4ce5883ce23b6e5eddab47a3f40e8e628da52a19",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/airsim-cloud-u30air-v2-linux-arm"
+    },
+    {
+      "name": "mu300-openwrt-airsim-mu300-r25-arm64.tar.gz",
+      "project": "airsim-mu300 (device plugin for mu300-openwrt)",
+      "variant": "device-runtime",
+      "arch": "arm64",
+      "format": "openwrt-rootfs",
+      "kernel": "7.3.0",
+      "bytes": 11973308,
+      "sha256": "73162529e24a84b860343fbd4cb90d5922b6237267a04832bc9c301cc3c23497",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-airsim-mu300-r25-arm64.tar.gz"
+    },
+    {
+      "name": "mu300-openwrt-kernel-7.3.0-arm64.tar.gz",
+      "project": "mu300-openwrt",
+      "variant": "kernel",
+      "arch": "arm64",
+      "format": "mu300-kernel-bundle",
+      "kernel": "7.3.0",
+      "modules": 59,
+      "bytes": 9892742,
+      "sha256": "b6f5b9c3266c767812581b2e1a15676e94fdbec5ab2014471f37248893693c48",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-kernel-7.3.0-arm64.tar.gz"
+    },
+    {
+      "name": "mu300-update-7.3-capable",
+      "project": "mu300-openwrt",
+      "variant": "updater",
+      "arch": "arm64",
+      "format": "script",
+      "bytes": 302019,
+      "sha256": "cda543e8c077e92fffbea947a4662f571a5718ae9b82fba6491801674a6df12e",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-update-7.3-capable"
     }
   ]
 }
