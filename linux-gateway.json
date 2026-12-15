@@ -1,7 +1,7 @@
 {
   "project": "Voxora Linux gateway",
   "version": "2.0.11",
-  "source_commit": "d1b21a15c954d858927760b4d38242664b7977d3",
+  "source_commit": "28eebcb3d35a3253f06189b1ab01f46bae2741a8",
   "toolchain": "go1.27.5",
   "built_at": "2026-12-15T04:21:00Z",
   "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel: status/signal/phone number, fingerprints, start/stop, local SMS threads, call history, permissions and logout.",
@@ -11,8 +11,8 @@
       "variant": "v2",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "bytes": 3253988,
-      "sha256": "818a8668b15b4bfac18cdf98f312036a241fb148e6f317f887fabfa8230ec153",
+      "bytes": 3253986,
+      "sha256": "12459a126c626e38e21d17a3b3a1034e89927d031c97baa8f9558264851739f5",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-arm64.tar.gz"
     },
     {
@@ -20,8 +20,8 @@
       "variant": "v2",
       "arch": "amd64",
       "format": "openwrt-rootfs",
-      "bytes": 3612502,
-      "sha256": "19b3893e9aaf72495f344e9fd8a18105074071ac863e25aaa9750204d7684bda",
+      "bytes": 3612495,
+      "sha256": "f6d2c445c6a489e48cab906928be4bd4aeb289909f685a75b7e652d9787321ec",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-amd64.tar.gz"
     },
     {
@@ -29,8 +29,8 @@
       "variant": "testflight",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "bytes": 3314803,
-      "sha256": "a45400a3346f6e7039c26f69acd0bd204ec4e0d65c0f4a1389e16d3467d7222e",
+      "bytes": 3314829,
+      "sha256": "9be49e4cf2779a6ab7679356e05031e6e0afba288d6e3a5c1453d0b205a631ad",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-arm64.tar.gz"
     },
     {
@@ -38,8 +38,8 @@
       "variant": "testflight",
       "arch": "amd64",
       "format": "openwrt-rootfs",
-      "bytes": 3673551,
-      "sha256": "38b220f3746d1187b80f54c4d4eb44b99a7ebe7afe641406d56a800a3ea9888b",
+      "bytes": 3673580,
+      "sha256": "58fe25c7230e56cd284793e6b1e328df40bcaf980b2cd3c64d0c9d078798f493",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-amd64.tar.gz"
     }
   ]

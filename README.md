@@ -1,6 +1,6 @@
 # Voxora Linux 网关交付包（2026-12-15）
 
-源码提交：`Voxora-cloud` main `d1b21a15c954d858927760b4d38242664b7977d3`
+源码提交：`Voxora-cloud` main `28eebcb3d35a3253f06189b1ab01f46bae2741a8`
 工具链：`go1.27.5`，`CGO_ENABLED=0` 静态链接，`-trimpath -ldflags "-s -w"`
 构建机：`192.168.77.10`（Ubuntu 22.04 x86_64）
 
@@ -17,10 +17,10 @@
 SHA-256：
 
 ```
-818a8668b15b4bfac18cdf98f312036a241fb148e6f317f887fabfa8230ec153  AirSIM-U30-Air-arm64.tar.gz
-19b3893e9aaf72495f344e9fd8a18105074071ac863e25aaa9750204d7684bda  AirSIM-U30-Air-amd64.tar.gz
-a45400a3346f6e7039c26f69acd0bd204ec4e0d65c0f4a1389e16d3467d7222e  Voxora-Testflight-Gateway-arm64.tar.gz
-38b220f3746d1187b80f54c4d4eb44b99a7ebe7afe641406d56a800a3ea9888b  Voxora-Testflight-Gateway-amd64.tar.gz
+12459a126c626e38e21d17a3b3a1034e89927d031c97baa8f9558264851739f5  AirSIM-U30-Air-arm64.tar.gz
+f6d2c445c6a489e48cab906928be4bd4aeb289909f685a75b7e652d9787321ec  AirSIM-U30-Air-amd64.tar.gz
+9be49e4cf2779a6ab7679356e05031e6e0afba288d6e3a5c1453d0b205a631ad  Voxora-Testflight-Gateway-arm64.tar.gz
+58fe25c7230e56cd284793e6b1e328df40bcaf980b2cd3c64d0c9d078798f493  Voxora-Testflight-Gateway-amd64.tar.gz
 2db21eb8e7286fe8bbf6352e8187257c1c6c94d25b4a0580b02426ce9fe05747  airsim-cloud-u30air-v2-linux-arm
 ```
 
