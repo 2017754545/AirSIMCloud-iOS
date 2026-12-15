@@ -1,0 +1,46 @@
+{
+  "project": "Voxora Linux gateway",
+  "version": "2.0.11",
+  "source_commit": "3a387087432870f53ea411ee30ca10ffd9afdc7e",
+  "toolchain": "go1.27.5",
+  "built_at": "2026-12-15T04:21:00Z",
+  "release_notes": "E2EE envelope lifetimes keep 60s headroom under relay ceilings; relay error codes mapped to user-facing messages. Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked.",
+  "packages": [
+    {
+      "name": "AirSIM-U30-Air-arm64.tar.gz",
+      "variant": "v2",
+      "arch": "arm64",
+      "format": "openwrt-rootfs",
+      "bytes": 3226054,
+      "sha256": "7b8ed4c72103d13d3de9e29c23b46517cd2bf55bb097f1ce2d920095578b8568",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-arm64.tar.gz"
+    },
+    {
+      "name": "AirSIM-U30-Air-amd64.tar.gz",
+      "variant": "v2",
+      "arch": "amd64",
+      "format": "openwrt-rootfs",
+      "bytes": 3579926,
+      "sha256": "33f85ef3238b6398ad179cf086af5d4c31fd58879adce2bced17312c67aff093",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-amd64.tar.gz"
+    },
+    {
+      "name": "Voxora-Testflight-Gateway-arm64.tar.gz",
+      "variant": "testflight",
+      "arch": "arm64",
+      "format": "openwrt-rootfs",
+      "bytes": 3275487,
+      "sha256": "7b815cbe1c344de1492ac93c163d6914fbbc5d1f3ad33019b4ce042020540242",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-arm64.tar.gz"
+    },
+    {
+      "name": "Voxora-Testflight-Gateway-amd64.tar.gz",
+      "variant": "testflight",
+      "arch": "amd64",
+      "format": "openwrt-rootfs",
+      "bytes": 3629013,
+      "sha256": "96fc81352815593758f30e1b3d3b18732afa21a5678f933122672d278c830cf4",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-amd64.tar.gz"
+    }
+  ]
+}
