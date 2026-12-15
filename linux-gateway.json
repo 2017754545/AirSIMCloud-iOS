@@ -9,7 +9,7 @@
   "source_commit": "8f2826a1fd91045bf8c6662601122e480efadbd1",
   "toolchain": "go1.27.5",
   "built_at": "2026-12-15T12:44:00Z",
-  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel. QR-paired configs report the cloud-registered gateway kind so heartbeats are accepted. Media fix: the MU300 PCM host only answers AIRSIMPCM1 after starting its DSP streams, so the gateway now allows a 15s handshake on the MU300 backend (3s elsewhere), a 5s dial window, an 8s first-frame startup window, and re-checks that the same call is still active after the handshake. Device-side audio + media plane added (mu300-openwrt-airsim-mu300-r25-arm64.tar.gz): airsim-mu300d 0.1.0-r25, airsim-agent 7.3.0, audio extra (mu300-audio-dsp/mu300-voice/pcmhost/ctlset/mu300-hfp, agdsp.bin+cvs+audio_structure+dsp_vbc, 25 modules for 7.3.0), ALSA userland 1.2.11, r25 init/config/rpcd/LuCI views, plus mu300-openwrt-kernel-7.3.0-arm64.tar.gz (59 modules) and mu300-update-7.3-capable. NOTE: the stock 7.2.8 kernel has CONFIG_SOUND unset and no audio modules; upstream has no 7.2.8 audio kit (7.2 assets are 7.2.13 without vendor audio modules, kits cover 7.2.11/7.2.12 only), so calls require the 7.3.0 kernel bundle.",
+  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel. QR-paired configs report the cloud-registered gateway kind so heartbeats are accepted. Media fix: the MU300 PCM host only answers AIRSIMPCM1 after starting its DSP streams, so the gateway now allows a 15s handshake on the MU300 backend (3s elsewhere), a 5s dial window, an 8s first-frame startup window, and re-checks that the same call is still active after the handshake. Device-side audio + media plane added (mu300-openwrt-airsim-mu300-r25-arm64.tar.gz): airsim-mu300d 0.1.0-r25, airsim-agent 7.3.0, audio extra (mu300-audio-dsp/mu300-voice/pcmhost/ctlset/mu300-hfp, agdsp.bin+cvs+audio_structure+dsp_vbc, 25 modules for 7.3.0), ALSA userland 1.2.11, r25 init/config/rpcd/LuCI views, plus mu300-openwrt-kernel-7.3.0-arm64.tar.gz (59 modules) and mu300-update-7.3-capable. NOTE: the stock 7.2.8 kernel has CONFIG_SOUND unset and no audio modules; upstream has no 7.2.8 audio kit (7.2 assets are 7.2.13 without vendor audio modules, kits cover 7.2.11/7.2.12 only), so calls require the 7.3.0 kernel bundle. The same device runtime is also shipped as an OpenWrt apk (mu300-openwrt-airsim-mu300-r25-arm64.apk, package luci-app-airsim 0.1.0-r25, arch aarch64_generic, ADBd container built with apk-tools 3.0.12 mkpkg --compat 3.0.0_pre3) carrying pre-install/post-install/pre-deinstall/post-deinstall/pre-upgrade/post-upgrade scripts that run dashboard-setup and airsim-bootstrap automatically.",
   "packages": [
     {
       "name": "AirSIM-U30-Air-arm64.tar.gz",
@@ -71,6 +71,19 @@
       "bytes": 11973308,
       "sha256": "73162529e24a84b860343fbd4cb90d5922b6237267a04832bc9c301cc3c23497",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-airsim-mu300-r25-arm64.tar.gz"
+    },
+    {
+      "name": "mu300-openwrt-airsim-mu300-r25-arm64.apk",
+      "project": "airsim-mu300 (device plugin for mu300-openwrt)",
+      "variant": "device-runtime-apk",
+      "arch": "aarch64_generic",
+      "format": "openwrt-apk",
+      "package": "luci-app-airsim",
+      "package_version": "0.1.0-r25",
+      "kernel": "7.3.0",
+      "bytes": 11920936,
+      "sha256": "56e88039c229a18e94082162afde115d5ff463c269d9e2683a8d877d49e94add",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-airsim-mu300-r25-arm64.apk"
     },
     {
       "name": "mu300-openwrt-kernel-7.3.0-arm64.tar.gz",

@@ -25,7 +25,8 @@
 | `Voxora-Testflight-Gateway-arm64.tar.gz` | U30 Air（arm64） | 测试网关（`distribution=testflight`，独立路径 `/etc/voxora-testflight/`、独立服务名与 LuCI，含法务文档与第三方声明） |
 | `Voxora-Testflight-Gateway-amd64.tar.gz` | x86_64 Linux | 测试网关 amd64 版 |
 | `airsim-cloud-u30air-v2-linux-arm` | ARMv7（32 位） | 仅裸二进制，无 OpenWrt 打包 |
-| `mu300-openwrt-airsim-mu300-r25-arm64.tar.gz` | U30 Air（aarch64 OpenWrt 7.3.0 内核） | **设备侧音频 + 媒体面运行包**：`airsim-mu300d`、`airsim-agent`、音频 extra（DSP/voice/pcmhost/固件/7.3.0 模块 25 个）、alsa 用户态、r25 init/配置/LuCI 面板 |
+| `mu300-openwrt-airsim-mu300-r25-arm64.tar.gz` | U30 Air（aarch64 OpenWrt 7.3.0 内核） | **设备侧音频 + 媒体面运行包**（tar 根目录布局）：`airsim-mu300d`、`airsim-agent`、音频 extra（DSP/voice/pcmhost/固件/7.3.0 模块 25 个）、alsa 用户态、r25 init/配置/LuCI 面板 |
+| `mu300-openwrt-airsim-mu300-r25-arm64.apk` | U30 Air（aarch64 OpenWrt 25.12 `apk`） | 同上内容的 **OpenWrt apk 包**（包名 `luci-app-airsim` 版本 `0.1.0-r25`，arch `aarch64_generic`，依赖 `ca-bundle luci-base rpcd uclient-fetch`，带 pre/post-install、pre/post-deinstall、pre/post-upgrade 脚本），用 `apk add --allow-untrusted` 安装 |
 | `mu300-openwrt-kernel-7.3.0-arm64.tar.gz` | U30 Air（aarch64） | 7.3.0 内核包（`Image` + `ramdisk-generic.lz4` + 59 个模块，含全部 `snd-*`/`audio_*` 音频栈） |
 | `mu300-update-7.3-capable` | U30 Air（aarch64） | 替换 `/opt/mu300/bin/mu300-update`，`KERNELS="5.4 6.18 7.2 7.3"`，用于安装/切换 7.3.0 内核 |
 
@@ -38,6 +39,7 @@ de2fd71aaf5709ee3f07c2830198a0f66efb11472eb3b04cdd9785e058124431  Voxora-Testfli
 de4b0d4938b4068b05672b002be8540addf9b79b03e9ce5183e4bcd459f5bced  Voxora-Testflight-Gateway-amd64.tar.gz
 05f959e210ff5aecc1837ccf4ce5883ce23b6e5eddab47a3f40e8e628da52a19  airsim-cloud-u30air-v2-linux-arm
 73162529e24a84b860343fbd4cb90d5922b6237267a04832bc9c301cc3c23497  mu300-openwrt-airsim-mu300-r25-arm64.tar.gz
+56e88039c229a18e94082162afde115d5ff463c269d9e2683a8d877d49e94add  mu300-openwrt-airsim-mu300-r25-arm64.apk
 b6f5b9c3266c767812581b2e1a15676e94fdbec5ab2014471f37248893693c48  mu300-openwrt-kernel-7.3.0-arm64.tar.gz
 cda543e8c077e92fffbea947a4662f571a5718ae9b82fba6491801674a6df12e  mu300-update-7.3-capable
 ```
@@ -50,6 +52,7 @@ cda543e8c077e92fffbea947a4662f571a5718ae9b82fba6491801674a6df12e  mu300-update-7
 - `check-media` 只读冒烟在无硬件构建机上正常返回 JSON（`audio_capture_started:false`），不拨号、不打开采集。
 - 设备运行包：`airsim-mu300d` 用 r25 源码 `go build -mod=vendor`（`CGO_ENABLED=0 GOARCH=arm64 -trimpath -ldflags "-s -w -X main.version=0.1.0-r25"`）编译，8585376 字节；`airsim-agent` 为 7.3.0 配套版（8192160 字节）；音频 extra 的 25 个 7.3.0 `.ko` 取自与 `mu300-openwrt-kernel-7.3.0-arm64.tar.gz` 同一套 7.3.0 模块树；alsa-lib/alsa-utils 1.2.11-r1 为 aarch64 musl apk 解包（`libasound.so.2.0.0`、`libatopology.so.2.0.0`、`amixer/aplay/arecord/alsamixer/alsactl`）。
 - 包内路径以 OpenWrt 根目录为基准；二进制 `0755`、init `0755`、rpcd 插件 `0755`、LuCI 静态资源 `0644`、`usr/lib/airsim/VERSION` `0600`。
+- apk 包：由 `apk-tools 3.0.12`（`apk mkpkg --compat 3.0.0_pre3`）生成，11920936 字节；用 `adb_extract.py` 解包与 tar.gz 逐项 `diff -r` 一致（181 文件 + 2 符号链接）；在 x86_64 上用 `apk.static 3.0.12 add --allow-untrusted` 装入临时根目录通过（`OK: 31.9 MiB in 5 packages`，6 个脚本均写入 `scripts.tar.gz`）。
 - 未包含任何网关密钥、配对文件、号码、短信或音频；真实电话/短信/声音仍需在装有 U30 Air 硬件的设备上验收。
 
 ## 原始固件对照：还缺什么（音频 + 媒体面）
@@ -109,6 +112,33 @@ wget -qO- http://127.0.0.1:8575/api/health # version/platform/voice_backend
 cat /mnt/mu300-disk/extra/audio.path
 lsmod | grep -E 'snd|audio|agdsp'          # 应看到 7.3.0 音频模块
 ```
+
+### 方式 B：OpenWrt apk 安装（推荐，OpenWrt 25.12 `apk`）
+
+`mu300-openwrt-airsim-mu300-r25-arm64.apk` 与 tar.gz 内容完全一致（181 文件 + 2 符号链接），由 `apk mkpkg --compat 3.0.0_pre3` 生成，`ADBd` 容器；内部包名 `luci-app-airsim`、版本 `0.1.0-r25`、架构 `aarch64_generic`，依赖 `ca-bundle luci-base rpcd uclient-fetch`。安装脚本已内置 tar 方式的手工步骤：
+
+| 脚本 | 行为 |
+| --- | --- |
+| `pre-install` | 校验 root、OpenWrt、aarch64、`/mnt/mu300-disk` 已挂载、无进行中的 AirSIM 通话；内核非 7.3.0 时仅告警 |
+| `post-install` | 清 LuCI 缓存 → `dashboard-setup --install` → `airsim-bootstrap enable && start`（同步模块/固件/链接、写 `audio.path`、置 `status=ready`）→ 启用 `airsim-device-settings`/`airsim-update` → `rpcd restart` → `airsim.main.enabled=1` 时启动 `airsim` |
+| `pre-deinstall` | 通话中拒绝卸载；停用并禁用全部 airsim 服务、撤销 dashboard 适配 |
+| `pre-upgrade` | 通话中拒绝升级；停止 `airsim` |
+| `post-upgrade` | 同 `post-install` |
+
+```sh
+# 先按上面步骤 0~2 装好 7.3.0 内核并重启（uname -r → 7.3.0）
+sha256sum mu300-openwrt-airsim-mu300-r25-arm64.apk
+apk add --allow-untrusted /tmp/mu300-openwrt-airsim-mu300-r25-arm64.apk
+# 验证
+apk info luci-app-airsim
+wget -qO- http://127.0.0.1:7581/status
+wget -qO- http://127.0.0.1:8575/api/health
+```
+
+注意：
+
+- 若设备上已装上游 `luci-app-airsim` 0.1.0-r30（其 apk 仅适配 5.4 内核，且版本号 r30 > r25 会被判定为降级），请先 `apk del luci-app-airsim` 再安装本包；若此前用 tar 方式装过同名文件（未被 apk 记录），apk 会直接覆盖，无需先删。
+- apk 安装后同样可用 `tar -xzf` 方式覆盖升级；两种方式安装的文件路径一致。
 
 ### 未包含的组件
 
