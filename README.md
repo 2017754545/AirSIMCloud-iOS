@@ -1,6 +1,6 @@
 # Voxora Linux 网关交付包（2026-12-15）
 
-源码提交：`Voxora-cloud` main `3a387087432870f53ea411ee30ca10ffd9afdc7e`
+源码提交：`Voxora-cloud` main `b6671d83b646d844536cf487cfd4ce5c46af903b`
 工具链：`go1.27.5`，`CGO_ENABLED=0` 静态链接，`-trimpath -ldflags "-s -w"`
 构建机：`192.168.77.10`（Ubuntu 22.04 x86_64）
 
@@ -17,10 +17,10 @@
 SHA-256：
 
 ```
-7b8ed4c72103d13d3de9e29c23b46517cd2bf55bb097f1ce2d920095578b8568  AirSIM-U30-Air-arm64.tar.gz
-33f85ef3238b6398ad179cf086af5d4c31fd58879adce2bced17312c67aff093  AirSIM-U30-Air-amd64.tar.gz
-7b815cbe1c344de1492ac93c163d6914fbbc5d1f3ad33019b4ce042020540242  Voxora-Testflight-Gateway-arm64.tar.gz
-96fc81352815593758f30e1b3d3b18732afa21a5678f933122672d278c830cf4  Voxora-Testflight-Gateway-amd64.tar.gz
+b01ec9be90a4e33e3b0980e1a7661a1517a35469a9183f8c8315c303ab387342  AirSIM-U30-Air-arm64.tar.gz
+a58ae8a24e198bf9d2c27656383f217ac3d24af1af4202f5f3f318f482ff0dfe  AirSIM-U30-Air-amd64.tar.gz
+26965b51501790956bfa8e2ff14843fc4e7ccc330db9b950fb3d92db52f49bf5  Voxora-Testflight-Gateway-arm64.tar.gz
+51da31943a94e8e9e8a71b2d4443eb83c238756076615e3c3c633fb2934bb9e9  Voxora-Testflight-Gateway-amd64.tar.gz
 2db21eb8e7286fe8bbf6352e8187257c1c6c94d25b4a0580b02426ce9fe05747  airsim-cloud-u30air-v2-linux-arm
 ```
 
@@ -59,6 +59,14 @@ tar -xzf AirSIM-U30-Air-arm64.tar.gz -C /
 ```
 
 LuCI 入口：登录后「服务 → Voxora 云端网关」（原「服务 → Voxora」与旧书签自动进入新版页面）。
+
+## 测试网关 LuCI 面板（「服务 → Voxora 测试网关」）
+
+- **网关状态**：连接状态、设备名称、版本、本机号码、运营商、信号强度（dBm）与网络注册、SIM、通话状态、音频、端到端加密指纹、事件队列、本机短信条数，5 秒自动刷新。
+- **安全配对**：账号密码 + 邮箱验证码登录并加入网关；6 位加入码（3+3 显示）与倒计时、重新获取；粘贴 `gateway.voxora-key.json` 导入设备密钥并显示本机/对端指纹；启动/停止网关；退出登录。凭据与密钥只经 LuCI 会话传给本机 rpcd，写入 0600 临时文件后立即删除。
+- **本机短信**：读取本机基带短信存储，按发件人聚合为会话，可展开查看全文（只读，不删除、不标记已读）。
+- **通话记录**：本机基带代理的最近通话。
+- **权限**：电话控制、短信、通话音频、本机信息、面板权限与网络范围说明。
 
 ## 测试网关（TestFlight 通道）
 
