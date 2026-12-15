@@ -1,18 +1,18 @@
 {
   "project": "Voxora Linux gateway",
   "version": "2.0.11",
-  "source_commit": "cd3c0af4eaea5afca06222c6f0e5210a834e12d5",
+  "source_commit": "8f2826a1fd91045bf8c6662601122e480efadbd1",
   "toolchain": "go1.27.5",
-  "built_at": "2026-12-15T05:12:00Z",
-  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel: status/signal/phone number, fingerprints, start/stop, local SMS threads, call history, permissions and logout. QR-paired configs now report the cloud-registered gateway kind so heartbeats are accepted and the gateway comes online.",
+  "built_at": "2026-12-15T05:44:00Z",
+  "release_notes": "Linux gateway built and -race tested natively on Ubuntu x86_64 (go1.27.5), statically linked. Test gateway pairs with the TestFlight iPhone app via physical QR (offer + encrypted capsule + staged MAC confirmations) and exposes a full post-pairing LuCI panel. QR-paired configs report the cloud-registered gateway kind so heartbeats are accepted. Media fix: the MU300 PCM host only answers AIRSIMPCM1 after starting its DSP streams, so the gateway now allows a 15s handshake on the MU300 backend (3s elsewhere), a 5s dial window, an 8s first-frame startup window, and re-checks that the same call is still active after the handshake.",
   "packages": [
     {
       "name": "AirSIM-U30-Air-arm64.tar.gz",
       "variant": "v2",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "bytes": 3253143,
-      "sha256": "8d44abe95a2bdb43f4ea8a28fea815eb9fc812d483b27072ae38924e315de673",
+      "bytes": 3253577,
+      "sha256": "78698e88b7cd6f2e9e15930dc9e3c7c33a7b1e24798537b41ab80b47d2c4ec60",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-arm64.tar.gz"
     },
     {
@@ -20,8 +20,8 @@
       "variant": "v2",
       "arch": "amd64",
       "format": "openwrt-rootfs",
-      "bytes": 3612970,
-      "sha256": "5816f0a4022e456f082e06a7d760593c6e8e3abef5570a53c6881a78abdc4d00",
+      "bytes": 3613167,
+      "sha256": "84534b0c5817af9e0180ebf7d446a9a0c734217407c738000b850ad78015e334",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/AirSIM-U30-Air-amd64.tar.gz"
     },
     {
@@ -29,8 +29,8 @@
       "variant": "testflight",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "bytes": 3313990,
-      "sha256": "de529016e4eb775ad56b2cf77eb69188be0c08148355149fa5a696a12fb6653c",
+      "bytes": 3314341,
+      "sha256": "de2fd71aaf5709ee3f07c2830198a0f66efb11472eb3b04cdd9785e058124431",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-arm64.tar.gz"
     },
     {
@@ -38,8 +38,8 @@
       "variant": "testflight",
       "arch": "amd64",
       "format": "openwrt-rootfs",
-      "bytes": 3674060,
-      "sha256": "755fd63cd0c9e349a0f7c631fd87c9c970d5e03eb3557bf2b4bee88090d6f4d3",
+      "bytes": 3674236,
+      "sha256": "de4b0d4938b4068b05672b002be8540addf9b79b03e9ce5183e4bcd459f5bced",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-amd64.tar.gz"
     }
   ]

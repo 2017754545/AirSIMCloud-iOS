@@ -1,6 +1,6 @@
 # Voxora Linux 网关交付包（2026-12-15）
 
-源码提交：`Voxora-cloud` main `cd3c0af4eaea5afca06222c6f0e5210a834e12d5`
+源码提交：`Voxora-cloud` main `8f2826a1fd91045bf8c6662601122e480efadbd1`
 工具链：`go1.27.5`，`CGO_ENABLED=0` 静态链接，`-trimpath -ldflags "-s -w"`
 构建机：`192.168.77.10`（Ubuntu 22.04 x86_64）
 
@@ -17,17 +17,17 @@
 SHA-256：
 
 ```
-8d44abe95a2bdb43f4ea8a28fea815eb9fc812d483b27072ae38924e315de673  AirSIM-U30-Air-arm64.tar.gz
-5816f0a4022e456f082e06a7d760593c6e8e3abef5570a53c6881a78abdc4d00  AirSIM-U30-Air-amd64.tar.gz
-de529016e4eb775ad56b2cf77eb69188be0c08148355149fa5a696a12fb6653c  Voxora-Testflight-Gateway-arm64.tar.gz
-755fd63cd0c9e349a0f7c631fd87c9c970d5e03eb3557bf2b4bee88090d6f4d3  Voxora-Testflight-Gateway-amd64.tar.gz
-222ab9b5caed835bbe1e53d155a020f19f06a1e5f85528971284eb1228dbbb61  airsim-cloud-u30air-v2-linux-arm
+78698e88b7cd6f2e9e15930dc9e3c7c33a7b1e24798537b41ab80b47d2c4ec60  AirSIM-U30-Air-arm64.tar.gz
+84534b0c5817af9e0180ebf7d446a9a0c734217407c738000b850ad78015e334  AirSIM-U30-Air-amd64.tar.gz
+de2fd71aaf5709ee3f07c2830198a0f66efb11472eb3b04cdd9785e058124431  Voxora-Testflight-Gateway-arm64.tar.gz
+de4b0d4938b4068b05672b002be8540addf9b79b03e9ce5183e4bcd459f5bced  Voxora-Testflight-Gateway-amd64.tar.gz
+05f959e210ff5aecc1837ccf4ce5883ce23b6e5eddab47a3f40e8e628da52a19  airsim-cloud-u30air-v2-linux-arm
 ```
 
 ## 校验记录
 
-- 构建机原生 Linux：`go vet -mod=vendor ./...` 通过；`go test -mod=vendor -race -count=1 ./...` 全部通过（15.4s）。
-- 二进制 `version` 输出：`Voxora cd3c0af4eaea5afca06222c6f0e5210a834e12d5 (dev)`。
+- 构建机原生 Linux：`gofmt -l` 无输出；`go vet -mod=vendor ./...` 通过；`go test -mod=vendor -race -count=1 ./...` 全部通过（15.1s）。
+- 二进制 `version` 输出：`Voxora 8f2826a1fd91045bf8c6662601122e480efadbd1 (dev)`。
 - 扫码配对写入的 `gateway.json` 会记录 `kind: "android"`（云端二维码入网统一以该 kind 登记），网关心跳按此上报；未设置时保持历史默认 `u30air`，旧直连配对不受影响。已在 192.168.77.1 实测：配对后 `online:true`、`connected:true`、`approved:true`，与云端 443 连接保持。
 - `check-media` 只读冒烟在无硬件构建机上正常返回 JSON（`audio_capture_started:false`），不拨号、不打开采集。
 - 包内路径以 OpenWrt 根目录为基准；二进制 `0755`、init `0755`、rpcd 插件 `0755`、LuCI 静态资源 `0644`。
