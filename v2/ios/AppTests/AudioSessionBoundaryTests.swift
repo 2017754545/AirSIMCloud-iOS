@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class AudioSessionBoundaryTests: XCTestCase {
     private func credential(_ token: String, login: String = "same-login", account: String = "a") -> SessionCredentials {

@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import Observation
 import Darwin
-import AirSIMMedia
+import VoxoraMedia
 
 struct VoicemailPolicy: Codable, Sendable, Equatable {
     var enabled = false

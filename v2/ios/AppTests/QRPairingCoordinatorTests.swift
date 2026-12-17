@@ -1,8 +1,8 @@
 import XCTest
 import CryptoKit
 import Synchronization
-import AirSIMMedia
-@testable import AirSIMCloudV2
+import VoxoraMedia
+@testable import VoxoraCloudV2
 
 private final class QRTestRelay: @unchecked Sendable {
     struct State { var capsule: QRPairingCapsule?; var digest: String?; var clientMAC: String?; var calls = 0 }
@@ -70,7 +70,7 @@ private final class QRTestRelay: @unchecked Sendable {
         let run=UUID().uuidString,owner=SessionOwner(accountId:"qr-test-"+run,principalId:"member",deviceId:"iphone")
         let relay=QRTestRelay(owner:owner)
         SessionStubProtocol.install(run){relay.respond($0)}
-        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[SessionStubProtocol.self];config.httpAdditionalHeaders=["x-airsim-unit-test":run]
+        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[SessionStubProtocol.self];config.httpAdditionalHeaders=["x-voxora-unit-test":run]
         let session=CloudSessionCoordinator(persist:{_ in},erase:{})
         let store=CloudStore(loadSession:false,sessionCoordinator:session,configuration:config)
         try session.acceptLogin(.init(accessToken:"fixture-token",session:.init(sessionId:"s",accountId:owner.accountId,principalId:owner.principalId,deviceId:owner.deviceId,absoluteExpiresAt:Date().timeIntervalSince1970*1000+3600000),localSessionId:"fixture-login"))

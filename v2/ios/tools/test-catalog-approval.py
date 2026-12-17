@@ -24,7 +24,7 @@ class CatalogApprovalTests(unittest.TestCase):
   self.config=dict(signer_sha256='b'*64,evidence=dict(run_id=7,commit='c'*40,artifact_id=8,archive=str(self.archive),checker_sha256=hashlib.sha256(self.checker).hexdigest(),unsigned_ipa=str(self.unsigned),signing_approval=str(self.approval)))
  def check(self):
   with zipfile.ZipFile(self.archive,'w') as z:z.writestr('signed-verification.json',json.dumps(self.report))
-  artifact=dict(name='AirSIM-signed-verification',expired=False,workflow_run=dict(id=7),digest='sha256:'+hashlib.sha256(self.archive.read_bytes()).hexdigest())
+  artifact=dict(name='Voxora-signed-verification',expired=False,workflow_run=dict(id=7),digest='sha256:'+hashlib.sha256(self.archive.read_bytes()).hexdigest())
   def api(repo,path,token):
    if path.startswith('/actions/runs/'):return self.run
    if path.startswith('/actions/artifacts/'):return artifact

@@ -6,7 +6,7 @@ final class LaunchPermissionsTests: XCTestCase {
         let app = XCUIApplication()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let alert = springboard.alerts.firstMatch
-        app.launchEnvironment["AIRSIM_TEST_LAUNCH_PERMISSIONS"] = "1"
+        app.launchEnvironment["VOXORA_TEST_LAUNCH_PERMISSIONS"] = "1"
         app.resetAuthorizationStatus(for: .microphone)
         app.launch()
         XCTAssertTrue(alert.waitForExistence(timeout: 15))

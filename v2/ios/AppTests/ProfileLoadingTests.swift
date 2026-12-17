@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 private final class HeldProfileProtocol: URLProtocol, @unchecked Sendable {
     typealias Handler = @Sendable (HeldProfileProtocol) -> Void

@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "AirSIMCloudV2",
+    name: "VoxoraCloudV2",
     platforms: [.iOS(.v18), .macOS(.v13)],
     products: [
-        .library(name: "AirSIMDomain", targets: ["AirSIMDomain"]),
-        .library(name: "AirSIMMedia", targets: ["AirSIMMedia"])
+        .library(name: "VoxoraDomain", targets: ["VoxoraDomain"]),
+        .library(name: "VoxoraMedia", targets: ["VoxoraMedia"])
     ],
     targets: [
-        .target(name: "AirSIMDomain"),
-        .testTarget(name: "AirSIMDomainTests", dependencies: ["AirSIMDomain"]),
-        .target(name: "AirSIMMedia"),
-        .testTarget(name: "AirSIMMediaTests", dependencies: ["AirSIMMedia"], resources: [.process("Fixtures")])
+        .target(name: "VoxoraDomain"),
+        .testTarget(name: "VoxoraDomainTests", dependencies: ["VoxoraDomain"]),
+        .target(name: "VoxoraMedia"),
+        .testTarget(name: "VoxoraMediaTests", dependencies: ["VoxoraMedia"], resources: [.process("Fixtures")])
     ]
 )

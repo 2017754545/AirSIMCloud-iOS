@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 final class WidgetNavigationTests: XCTestCase {
     func testSessionOwnersNeverMergeCanonicallyEquivalentTenantIdentifiers() {

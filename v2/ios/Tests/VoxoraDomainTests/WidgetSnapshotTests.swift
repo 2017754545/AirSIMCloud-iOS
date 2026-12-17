@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import AirSIMDomain
+@testable import VoxoraDomain
 
 final class WidgetSnapshotTests: XCTestCase {
     func testExpiredFutureAndInvalidCountsAreHidden() throws {

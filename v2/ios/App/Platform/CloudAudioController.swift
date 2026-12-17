@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import AirSIMMedia
+import VoxoraMedia
 import UIKit
 @preconcurrency import AVFAudio
 
@@ -388,10 +388,11 @@ struct CallIOProgress {
             mediaFailed("音频发送中断", version: version); return false
         }
     }
-    private func mediaFailed(_ reason: String, version: UUID) {
+    private func mediaFailed(_ reason: String, version: UUID, retryable: Bool = true) {
         guard revision == version, !current.isEmpty else { return }
         revision = UUID()
         let epoch = revision
+        recovery?.cancel(); recovery = nil
         sender?.cancel(); capturePump?.cancel(); capturePump = nil; monitoring?.cancel(); probing?.cancel(); cancelSpeech()
         device.stop(); running = false
         let previous = transition
@@ -401,6 +402,7 @@ struct CallIOProgress {
             guard let self, self.revision == epoch else { return }
             await self.transport.stop()
         }
+        guard retryable else { status = reason; return }
         guard reconnectAttempts < 6 else {
             status = "\(reason)，自动重连未成功，可手动重试"
             return
@@ -513,7 +515,7 @@ struct CallIOProgress {
                     self.status = early ? "接通前仅收听" : (capture ? "通话媒体已连接" : "麦克风未授权，可收听或输入文字发声")
                 }, failed: { [weak self] message in
                     guard let self, self.revision == version else { return }
-                    self.mediaFailed(message, version: version)
+                    self.mediaFailed(message.localizedDescription, version: version, retryable: message.retryable)
                 })
                 guard !Task.isCancelled, self.revision == version else { self.device.stop(); await self.transport.stop(); return }
                 if !early && !capture { self.status = "麦克风未授权，可收听或输入文字发声" }
@@ -560,7 +562,10 @@ struct CallIOProgress {
             } catch {
                 guard self.revision == version else { return }
                 self.device.stop(); self.running = false
-                if !Task.isCancelled { self.mediaFailed(error.userFacingDescription, version: version) }
+                if !Task.isCancelled {
+                    self.mediaFailed(error.userFacingDescription, version: version,
+                        retryable: (error as? CloudMediaError)?.retryable ?? true)
+                }
             }
         }
     }

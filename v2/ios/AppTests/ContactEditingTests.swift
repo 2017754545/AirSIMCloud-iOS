@@ -1,6 +1,6 @@
 import XCTest
 @preconcurrency import Contacts
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class ContactEditingTests: XCTestCase {
     func testEditingPreservesUnchangedContactFieldsAndLabeledValueIdentity() {

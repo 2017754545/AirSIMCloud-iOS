@@ -1,6 +1,6 @@
 import XCTest
 import AVFAudio
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 final class CallToolsTests: XCTestCase {
     func testPCMConversionClipsBeforeIntegerConversionAndRejectsNonFiniteSamples() {

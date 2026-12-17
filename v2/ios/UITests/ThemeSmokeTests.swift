@@ -8,7 +8,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testOrdinaryUsersCanConfirmTheirGatewayWithoutSeeingMemberAdministration() {
         let security=XCUIApplication()
-        security.launchEnvironment["AIRSIM_UI_CAPTURE"]="security-user"
+        security.launchEnvironment["VOXORA_UI_CAPTURE"]="security-user"
         security.launchArguments=["-cloud-v2-theme","light"];security.launch()
         let role = valueRow("角色", in: security)
         for _ in 0..<3 { if role.exists { break }; security.swipeUp() }
@@ -20,7 +20,7 @@ final class ThemeSmokeTests: XCTestCase {
         accountImage.name="ordinary-account-security";accountImage.lifetime = .keepAlways;add(accountImage)
         security.terminate()
         let gateway=XCUIApplication()
-        gateway.launchEnvironment["AIRSIM_UI_CAPTURE"]="gateway-pending-user"
+        gateway.launchEnvironment["VOXORA_UI_CAPTURE"]="gateway-pending-user"
         gateway.launchArguments=["-cloud-v2-theme","light"];gateway.launch()
         XCTAssertTrue(gateway.buttons["gateway.join"].waitForExistence(timeout:10))
         gateway.buttons["gateway.device.xiaomi"].tap()
@@ -37,7 +37,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testPasswordFormRetainsFieldMeaningAndRejectsMismatchAcrossAppearances() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "password"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "password"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
             let password = app.secureTextFields["password.new"], repeated = app.secureTextFields["password.repeat"]
@@ -62,7 +62,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testNativeBindingVerifiesInPlaceWithoutOpeningLoginOrRequestingCode() {
         for kind in ["passkey", "apple"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "native-binding"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "native-binding"
             app.launchEnvironment["VOXORA_BINDING_KIND"] = kind
             app.launchArguments = ["-cloud-v2-theme", "light"]
             app.launch()
@@ -86,7 +86,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testNotificationDestinationsOpenMessageCallAndVoicemailDetails() {
         for kind in ["sms", "call", "voicemail"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "notification-routing"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "notification-routing"
             app.launchArguments = ["-cloud-v2-theme", kind == "call" ? "dark" : "light"]
             app.launch()
             let notification = app.buttons["notification.\(kind)"]
@@ -105,7 +105,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testVOXORACallControlsAndNativeInterpretation() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"; app.launch()
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "call"; app.launch()
             XCTAssertTrue(app.buttons["call.options"].waitForExistence(timeout: 10))
             XCTAssertFalse(app.buttons["更多"].exists)
             XCTAssertTrue(app.buttons["录音"].exists)
@@ -129,7 +129,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             for state in ["conversation", "empty", "pending", "error"] {
                 let app = XCUIApplication()
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "interpretation-\(state)"
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = "interpretation-\(state)"
                 app.launchEnvironment["VOXORA_CAPTURE_WIDTH"] = "320"
                 app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"] = "568"
                 app.launchArguments = ["-cloud-v2-theme", theme]; app.launch()
@@ -149,7 +149,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testInterpretationTypingPreviewAndSettingsHaveSeparateReachableControls() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "interpretation-empty"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "interpretation-empty"
         app.launchEnvironment["VOXORA_INTERPRETATION_COMPOSER_PREVIEW"] = "1"
         app.launchArguments = ["-cloud-v2-theme", "dark"]; app.launch()
         let compose = app.buttons["interpretation.compose"]
@@ -199,7 +199,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testVoicemailAndNativeContactFormsAcrossPalettes() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication(); app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"; app.launch()
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "account"; app.launch()
             let inbox = app.buttons["account.voicemail"]
             for _ in 0..<6 { if inbox.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(inbox.isHittable); inbox.tap()
@@ -208,7 +208,7 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["语音信箱设置"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.staticTexts["网关尚未提供语音信箱"].exists)
             let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "voicemail-settings-\(theme)"; settings.lifetime = .keepAlways; add(settings)
-            app.terminate(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "unknown-call-detail"; app.launch()
+            app.terminate(); app.launchEnvironment["VOXORA_UI_CAPTURE"] = "unknown-call-detail"; app.launch()
             let create = app.buttons["contact.create"]
             for _ in 0..<6 { if create.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(create.isHittable); create.tap()
@@ -230,7 +230,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "messages"
             app.launch()
             XCTAssertTrue(app.navigationBars["信息"].waitForExistence(timeout: 10))
             let listShot = XCTAttachment(screenshot: app.screenshot())
@@ -243,7 +243,7 @@ final class ThemeSmokeTests: XCTestCase {
             threadShot.name = "native-messages-thread-\(theme)"; threadShot.lifetime = .keepAlways; add(threadShot)
             let composer = app.textFields["thread.composer"].exists ? app.textFields["thread.composer"] : app.textViews["thread.composer"]
             XCTAssertTrue(composer.isHittable); composer.tap(); composer.typeText("draft retained")
-            // Opening a contact must preserve the in-progress SMS and remain inside AirSIM.
+            // Opening a contact must preserve the in-progress SMS and remain inside Voxora.
             contact.tap()
             XCTAssertTrue(app.buttons["信息"].waitForExistence(timeout: 5))
             app.buttons["完成"].tap()
@@ -257,7 +257,7 @@ final class ThemeSmokeTests: XCTestCase {
             for page in ["dial", "call", "thread", "contact", "call-detail"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
                 app.launch()
                 if page == "dial" {
                     XCTAssertTrue(app.descendants(matching:.any)["dial.number"].waitForExistence(timeout:10))
@@ -274,7 +274,7 @@ final class ThemeSmokeTests: XCTestCase {
             for page in ["contact", "call-detail"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = "home"
                 app.launch()
                 if page == "contact" {
                     XCTAssertTrue(app.tabBars.buttons["联系人"].waitForExistence(timeout: 10))
@@ -307,7 +307,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testAppearancePickerOffersOnlyTwoPalettesAndSystem() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "account"
         app.launch()
         let entry = app.buttons["account.appearance"]
         for _ in 0..<6 { if entry.isHittable { break }; app.swipeUp() }
@@ -331,7 +331,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testDialWithoutDefaultChoosesBeforePreparingCall() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "dial-no-default"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "dial-no-default"
         app.launch()
         let dial = app.buttons["dial.call"]
         XCTAssertTrue(dial.waitForExistence(timeout: 10)); XCTAssertTrue(dial.isEnabled)
@@ -348,9 +348,9 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testDTMFShowsEnteredDigitsAndRetainsThemWhenReopened() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "call"
         app.launch()
-        XCTAssertFalse(app.staticTexts["AirSIM 通话"].exists)
+        XCTAssertFalse(app.staticTexts["Voxora 通话"].exists)
         XCTAssertTrue(app.buttons["键盘"].waitForExistence(timeout: 10)); app.buttons["键盘"].tap()
         for digit in ["1", "0", "#", "*"] { app.buttons["key.\(digit)"].tap() }
         XCTAssertEqual(app.staticTexts["call.dtmfInput"].label, "10#*")
@@ -360,7 +360,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testNativeContactsNavigateToDialConfirmation() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "home"
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["联系人"].waitForExistence(timeout: 10)); app.tabBars.buttons["联系人"].tap()
         app.buttons["contact.contact"].tap()
@@ -371,7 +371,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testMyTabKeepsPreviousSecondaryAndTertiaryMenus() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "home"
         app.launch()
         let my = app.tabBars.buttons["我的"]
         XCTAssertTrue(my.waitForExistence(timeout: 10)); my.tap()
@@ -396,7 +396,7 @@ final class ThemeSmokeTests: XCTestCase {
             for page in ["quality", "recordings", "call"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
                 app.launch()
                 XCTAssertTrue(app.descendants(matching: .any)["capture.\(page)"].waitForExistence(timeout: 10))
                 if page == "quality" {
@@ -411,9 +411,9 @@ final class ThemeSmokeTests: XCTestCase {
             }
         }
     }
-    @MainActor func testNativeLineMenuAndContactMessageKeepAirSIMRouting() {
+    @MainActor func testNativeLineMenuAndContactMessageKeepVoxoraRouting() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "delayed-dial"
         app.launch()
         let line = app.buttons["dial.line"]
         XCTAssertTrue(line.waitForExistence(timeout: 10))
@@ -445,7 +445,7 @@ final class ThemeSmokeTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
     @MainActor func testConnectionCheckAlwaysShowsItsResult() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "connection"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "connection"
         app.launch()
         let check = app.buttons["connection.check"]
         XCTAssertTrue(check.waitForExistence(timeout: 10)); check.tap()
@@ -459,7 +459,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testCallMetadataRemainsReadableAcrossPalettes() {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "call"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()
             let timer = app.staticTexts["call.timer"]
@@ -474,7 +474,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testDialShowsPreparationWithoutWaitingForGateway() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "delayed-dial"
         app.launch()
         let button = app.buttons["dial.call"]
         XCTAssertTrue(button.waitForExistence(timeout: 10)); XCTAssertTrue(button.isHittable)
@@ -491,7 +491,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testProMaxLayoutsKeepControlsInsideSafeArea() throws {
         for page in ["dial", "account", "thread", "call", "early"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
             app.launch()
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
@@ -524,7 +524,7 @@ final class ThemeSmokeTests: XCTestCase {
             for (page, title) in states {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
                 app.launch()
                 XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
                 XCTAssertEqual(app.alerts.count, page == "error" ? 1 : 0)
@@ -538,7 +538,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "compose"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "compose"
             app.launch()
             let peer = app.textFields["sms.recipient"]
             XCTAssertTrue(peer.waitForExistence(timeout: 10))
@@ -564,7 +564,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "thread"
             app.launch()
             let bubble = app.staticTexts["在忙吗，晚点联系你"]
             XCTAssertTrue(bubble.waitForExistence(timeout: 10))
@@ -581,7 +581,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testEmptySMSAndContactSearchShowOneMatchingState() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "empty-messages"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "empty-messages"
         app.launch()
         XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["capture.empty-messages"].exists)
@@ -591,7 +591,7 @@ final class ThemeSmokeTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["还没有短信"].exists)
         search.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["还没有短信"].waitForExistence(timeout: 5))
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "contacts"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "contacts"
         app.launch()
         let contacts = app.searchFields["搜索姓名或号码"]
         XCTAssertTrue(contacts.waitForExistence(timeout: 10))
@@ -604,7 +604,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "account"
             app.launch()
             XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 10))
             XCTAssertFalse(app.descendants(matching: .any)["account.encryption"].exists)
@@ -628,7 +628,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testConversationKeepsHistoryPositionAndFollowsLatest() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "thread-history"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "thread-history"
         app.launch()
         let latest = app.staticTexts["历史消息40"]
         XCTAssertTrue(latest.waitForExistence(timeout: 10))
@@ -653,7 +653,7 @@ final class ThemeSmokeTests: XCTestCase {
         image.name = "thread-follow-latest"; image.lifetime = .keepAlways; add(image)
     }
     @MainActor func testLegacyGatewayJoinRejectsMalformedCode() throws {
-        let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="legacy-join";app.launch()
+        let app=XCUIApplication();app.launchEnvironment["VOXORA_UI_CAPTURE"]="legacy-join";app.launch()
         let code=app.textFields["gateway.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["gateway.join.submit"].isEnabled)
@@ -669,7 +669,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light","dark"] {
             for compact in [false,true] {
                 for page in ["pairing","devices"] {
-                    let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]=page
+                    let app=XCUIApplication();app.launchEnvironment["VOXORA_UI_CAPTURE"]=page
                     if compact {app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320";app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="568"}
                     app.launchArguments=["-cloud-v2-theme",theme];app.launch()
                     XCTAssertTrue(app.descendants(matching:.any)["capture.\(page)"].waitForExistence(timeout:10))
@@ -697,7 +697,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testQRProgressCompletionAndErrorsFitCompactGlassPagesAcrossPalettes() {
         for theme in ["light","dark"] {
             for state in ["waiting","saving","completed","error"] {
-                let app=XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"]="pairing"
+                let app=XCUIApplication();app.launchEnvironment["VOXORA_UI_CAPTURE"]="pairing"
                 app.launchEnvironment["VOXORA_PAIRING_PREVIEW_STATE"]=state
                 app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320";app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="568"
                 app.launchArguments=["-cloud-v2-theme",theme];app.launch()
@@ -718,7 +718,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testGatewayDetailReflectsSnapshotChanges() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "gateway-changing"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "gateway-changing"
         app.launch()
         let online = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@ AND (value == %@ OR label CONTAINS %@)","云端状态","在线","在线")).firstMatch
         let offline = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@ AND (value == %@ OR label CONTAINS %@)","云端状态","离线","离线")).firstMatch
@@ -733,7 +733,7 @@ final class ThemeSmokeTests: XCTestCase {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme", theme]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "messages-history"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "messages-history"
             app.launch()
             let search = app.searchFields["搜索姓名、号码或内容"]
             XCTAssertTrue(search.waitForExistence(timeout: 10))
@@ -762,7 +762,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testPhoneAttributionSettingsExplainPrefixPrivacy() {
-        let app = XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account";app.launch()
+        let app = XCUIApplication();app.launchEnvironment["VOXORA_UI_CAPTURE"] = "account";app.launch()
         let entry = app.buttons["account.phoneLookup"]
         for _ in 0..<6 { if entry.isHittable { break };app.swipeUp() }
         XCTAssertTrue(entry.isHittable);entry.tap()
@@ -776,7 +776,7 @@ final class ThemeSmokeTests: XCTestCase {
         for page in ["home","messages","dial","devices"] {
             let app = XCUIApplication()
             app.launchArguments = ["-cloud-v2-theme","light"]
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
             app.launchEnvironment["VOXORA_STORE_PREVIEW"] = "1"
             app.launch()
             if page == "devices" { XCTAssertTrue(app.navigationBars["设备状态"].waitForExistence(timeout:10)) }
@@ -795,7 +795,7 @@ final class ThemeSmokeTests: XCTestCase {
             for page in ["home", "dial", "messages", "account", "lines", "contacts", "contact"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
                 app.launch()
                 if page == "contacts" {
                     XCTAssertTrue(app.buttons["contact.contact"].waitForExistence(timeout: 10))
@@ -823,7 +823,7 @@ final class ThemeSmokeTests: XCTestCase {
             for page in pages {
                 let app = XCUIApplication()
                 app.launchArguments = ["-cloud-v2-theme", theme]
-                app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+                app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
                 app.launch()
                 XCTAssertTrue(app.descendants(matching: .any)["capture.\(page)"].waitForExistence(timeout: 10))
                 XCTAssertEqual(app.alerts.count, 0)
@@ -859,7 +859,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testStandardTypographyKeepsCallControlsReachable() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-cloud-v2-theme", "light"]
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "call"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "call"
         app.launch()
         XCTAssertTrue(app.staticTexts["call.timer"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["call.options"].isHittable)
@@ -887,7 +887,7 @@ final class ThemeSmokeTests: XCTestCase {
         screenshot.name = "call-standard-text"; screenshot.lifetime = .keepAlways; add(screenshot)
         XCTAssertTrue(app.buttons["挂断"].isHittable)
         app.terminate()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "delayed-dial"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "delayed-dial"
         app.launch()
         let dial = app.buttons["dial.call"]
         for _ in 0..<4 { if dial.isHittable { break }; app.swipeUp() }
@@ -901,7 +901,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testSecondaryAndTertiaryNavigationKeepsBackControls() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-cloud-v2-theme", "light"]
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "account"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "account"
         app.launch()
         XCTAssertTrue(app.buttons["account.security"].waitForExistence(timeout: 10))
         app.buttons["account.security"].tap()
@@ -918,7 +918,7 @@ final class ThemeSmokeTests: XCTestCase {
     }
     @MainActor func testPasswordLoginOmitsCodeAndOffersBothBoundNativeMethods() {
         let app = XCUIApplication()
-        app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+        app.launchEnvironment["VOXORA_UI_CAPTURE"] = "login"
         app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
         app.launchArguments = ["-cloud-v2-theme", "light"]
         app.launch()
@@ -953,7 +953,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.terminate()
     }
     @MainActor func testAllFiveTabsRemainInOneBarAndDialLayoutIsPreserved() {
-        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "home"
+        let app = XCUIApplication(); app.launchEnvironment["VOXORA_UI_CAPTURE"] = "home"
         app.launchEnvironment["VOXORA_STORE_PREVIEW"] = "1"; app.launch()
         let bar = app.tabBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
@@ -968,7 +968,7 @@ final class ThemeSmokeTests: XCTestCase {
         for page in ["login", "appearance", "dial", "account"] {
             let sample = page
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = page
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = page
             app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
             app.launchEnvironment["VOXORA_CAPTURE_WIDTH"] = "320"
             app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"] = "568"
@@ -1018,7 +1018,7 @@ final class ThemeSmokeTests: XCTestCase {
         }
     }
     @MainActor func testLoginFieldsKeepEqualHeightsAndKeyboardDismisses() {
-        let app = XCUIApplication(); app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+        let app = XCUIApplication(); app.launchEnvironment["VOXORA_UI_CAPTURE"] = "login"
         app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
         app.launchArguments = ["-cloud-v2-theme", "light"]; app.launch()
         let member = app.textFields["login.member"], password = app.secureTextFields["login.password"]
@@ -1046,7 +1046,7 @@ final class ThemeSmokeTests: XCTestCase {
         app.terminate()
     }
     @MainActor func testLegalStatementsAreAvailableBeforeLogin() {
-        let app = XCUIApplication();app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login";app.launch()
+        let app = XCUIApplication();app.launchEnvironment["VOXORA_UI_CAPTURE"] = "login";app.launch()
         XCTAssertTrue(app.textFields["login.member"].waitForExistence(timeout:10))
         let legal = app.buttons["login.legal"]
         for _ in 0..<6 where !legal.isHittable { app.swipeUp() }
@@ -1062,7 +1062,7 @@ final class ThemeSmokeTests: XCTestCase {
     @MainActor func testLoginAcrossAppearanceModes() throws {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchEnvironment["AIRSIM_UI_CAPTURE"] = "login"
+            app.launchEnvironment["VOXORA_UI_CAPTURE"] = "login"
             app.launchEnvironment["VOXORA_PASSWORD_LOGIN_PREVIEW"] = "1"
             app.launchArguments = ["-cloud-v2-theme", theme]
             app.launch()

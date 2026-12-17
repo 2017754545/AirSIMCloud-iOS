@@ -117,7 +117,7 @@ def _publish(package, report, digest, revision, key_path, output):
     if not re.fullmatch(rb"[0-9a-f]{64}", key):
         raise ValueError("invalid distribution key")
     expires = int(time.time()) + 72 * 3600
-    base = "https://airsim.bg5ipl.top"
+    base = "https://voxora.bg5ipl.top"
     def signed(name):
         path = f"/install-v2/{revision}/{name}"
         signature = hmac.new(key, f"airsim-v2-install-v1\n{expires}\n{path}".encode(), hashlib.sha256).hexdigest()
@@ -125,7 +125,7 @@ def _publish(package, report, digest, revision, key_path, output):
     destination = output / revision
     private_directory(output)
     destination.mkdir(mode=0o700, exist_ok=False)
-    ipa_name = f"AirSIMCloudV2-{revision}-signed.ipa"
+    ipa_name = f"VoxoraCloudV2-{revision}-signed.ipa"
     verified_copy(package, destination / ipa_name, digest)
     ipa_url, manifest_url, page_url = signed(ipa_name), signed("manifest.plist"), signed("index.html")
     manifest = {"items": [{"assets": [{"kind": "software-package", "url": ipa_url}], "metadata": {
@@ -145,7 +145,7 @@ def _publish(package, report, digest, revision, key_path, output):
     <p>如系统提示，请按要求信任开发者或启用开发者模式。电话、短信、推送与双向声音仍需真机测试。</p></div>
     <footer>安装链接有效至 {expiry_text}<br>SHA-256<br><code>{digest}</code></footer></main></body></html>'''
     (destination / "index.html").write_text(document, encoding="utf-8")
-    qr_path = output / f"AirSIMCloudV2-{revision}-install-qr.png"
+    qr_path = output / f"VoxoraCloudV2-{revision}-install-qr.png"
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=4)
     qr.add_data(page_url); qr.make(fit=True); qr.make_image(fill_color="black", back_color="white").save(qr_path)
     access = {"revision": revision, "sha256": digest, "expires_at": expires, "expires_at_local": expiry_text,

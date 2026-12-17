@@ -28,7 +28,7 @@ def verify_ios(config,item,raw,token,public):
         and run.get('repository',{}).get('full_name')==ci.REPOSITORY,'signature verification did not pass')
     artifact=api('Voxora-iOS','/actions/artifacts/'+str(evidence['artifact_id']),token)
     archive=ci.read_file(evidence['archive'],1000000)
-    ci.require(artifact['name']=='AirSIM-signed-verification' and not artifact['expired'] and artifact['workflow_run']['id']==run['id']
+    ci.require(artifact['name']=='Voxora-signed-verification' and not artifact['expired'] and artifact['workflow_run']['id']==run['id']
         and artifact['digest']=='sha256:'+hashlib.sha256(archive).hexdigest(),'signature evidence digest differs')
     checker=api('Voxora-iOS','/contents/v2/ios/tools/verify-signed-package.py?ref='+evidence['commit'],token)
     ci.require(hashlib.sha256(base64.b64decode(checker['content'])).hexdigest()==evidence['checker_sha256'],'signature checker is not trusted')
@@ -66,7 +66,7 @@ def verify_builder(config,item,raw):
             with tarfile.open(fileobj=io.BytesIO(raw),mode='r:gz') as z:
                 files=z.getmembers();ci.require(len(files)<1000 and all(m.isfile() and not PurePosixPath(m.name).is_absolute()
                     and '..' not in PurePosixPath(m.name).parts and m.size<32*1024*1024 for m in files),'unsafe Linux package')
-                binary=z.extractfile('usr/bin/airsim-cloud-u30air-v2').read()
+                binary=z.extractfile('usr/bin/voxora-cloud-u30air-v2').read()
             ci.require(hashlib.sha256(binary).hexdigest()==evidence['binary_sha256'] and binary[:6]==b'\x7fELF\x02\x01'
                 and int.from_bytes(binary[18:20],'little')==183 and item['revision'].encode() in binary,'Linux binary or architecture differs')
     finally:client.close()

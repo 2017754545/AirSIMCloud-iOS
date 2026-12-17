@@ -54,10 +54,10 @@ try:
     assert b'-collect-test-diagnostics' in help_text
     # These failures are intentional. Do not spend ten minutes collecting
     # a simulator sysdiagnose before the restored candidate can be tested.
-    command = ['xcodebuild', '-collect-test-diagnostics', 'never', '-project', 'v2/ios/AirSIMCloudV2.xcodeproj', '-scheme', 'AirSIMCloudV2',
+    command = ['xcodebuild', '-collect-test-diagnostics', 'never', '-project', 'v2/ios/VoxoraCloudV2.xcodeproj', '-scheme', 'VoxoraCloudV2',
         '-destination', 'platform=iOS Simulator,id=' + sys.argv[1],
         '-derivedDataPath', 'build/ios-simulator', '-resultBundlePath', 'build/audit-baseline.xcresult']
-    command += ['-only-testing:AirSIMCloudV2Tests/' + x.removesuffix('()') for x in sorted(expected)]
+    command += ['-only-testing:VoxoraCloudV2Tests/' + x.removesuffix('()') for x in sorted(expected)]
     command += ['CODE_SIGN_IDENTITY=-', 'test']
     with Path('build/audit-baseline.log').open('w') as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=600)

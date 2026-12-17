@@ -1,7 +1,7 @@
 import ActivityKit
 import WidgetKit
 import SwiftUI
-import AirSIMDomain
+import VoxoraDomain
 
 struct VoxoraTaskActivityWidget: Widget {
     var body: some WidgetConfiguration {

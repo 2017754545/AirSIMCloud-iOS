@@ -1,5 +1,5 @@
 import ActivityKit
-import AirSIMDomain
+import VoxoraDomain
 import UIKit
 
 @MainActor enum TaskLiveActivity {

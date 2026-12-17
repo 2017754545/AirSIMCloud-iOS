@@ -11,8 +11,8 @@ output.mkdir(parents=True, exist_ok=True)
 first_seen = {}
 captured = set()
 device=str(uuid.UUID(sys.argv[1])).upper()
-product=os.environ.get('APP_PRODUCT','AirSIMCloudV2')
-if product not in {'AirSIMCloudV2','Voxora'}:raise ValueError('Unexpected app product')
+product=os.environ.get('APP_PRODUCT','Voxora')
+if product not in {'VoxoraCloudV2','Voxora'}:raise ValueError('Unexpected app product')
 while True:
     result = subprocess.run(['pgrep', '-x', product], capture_output=True, text=True,timeout=10)
     active=set()

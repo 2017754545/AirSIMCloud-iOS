@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class PhoneLocationLookupTests: XCTestCase {
     private func auth(_ account:String) -> SessionCredentials {

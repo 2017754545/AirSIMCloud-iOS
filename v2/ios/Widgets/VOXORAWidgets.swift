@@ -1,6 +1,6 @@
 import SwiftUI
 import WidgetKit
-import AirSIMDomain
+import VoxoraDomain
 
 private struct GatewayEntry: TimelineEntry {
     let date: Date

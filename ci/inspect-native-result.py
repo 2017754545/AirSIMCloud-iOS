@@ -6,8 +6,8 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-url=os.environ['AIRSIM_DIAGNOSTIC_ASSET_URL']
-expected=os.environ['AIRSIM_DIAGNOSTIC_SHA256']
+url=os.environ['VOXORA_DIAGNOSTIC_ASSET_URL']
+expected=os.environ['VOXORA_DIAGNOSTIC_SHA256']
 assert urllib.parse.urlsplit(url).scheme=='https'
 assert urllib.parse.urlsplit(url).hostname=='release-assets.githubusercontent.com'
 assert re.fullmatch('[0-9a-f]{64}',expected)

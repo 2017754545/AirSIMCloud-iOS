@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMDomain
+@testable import VoxoraDomain
 
 final class DomainTests: XCTestCase {
     func testRoutingIdentifiersPreserveExactUTF8AcrossEqualityHashingAndOrdering() throws {

@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import AirSIMMedia
+@testable import VoxoraMedia
 
 final class E2EEnvelopeTests: XCTestCase {
     func testAndroidAuthenticatedEnvelopeInteroperability() throws {

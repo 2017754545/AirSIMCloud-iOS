@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class HistoryDeletionTests: XCTestCase {
     private func login(_ token:String="a") -> SessionCredentials {
@@ -14,7 +14,7 @@ import Synchronization
     }
     private func store(_ run:String,handler:@escaping SessionStubProtocol.Handler) throws -> CloudStore {
         SessionStubProtocol.install(run,handler:handler)
-        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[SessionStubProtocol.self];config.httpAdditionalHeaders=["x-airsim-unit-test":run]
+        let config=URLSessionConfiguration.ephemeral;config.protocolClasses=[SessionStubProtocol.self];config.httpAdditionalHeaders=["x-voxora-unit-test":run]
         let session=CloudSessionCoordinator(persist:{_ in},erase:{})
         let store=CloudStore(loadSession:false,sessionCoordinator:session,configuration:config)
         try session.acceptLogin(login());return store

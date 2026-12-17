@@ -19,8 +19,8 @@ struct ClientEventEnvelope: Decodable, Sendable {
             var request = URLRequest(url: endpoint)
             request.timeoutInterval = 15
             request.setValue("Bearer \(auth.accessToken)", forHTTPHeaderField: "Authorization")
-            request.setValue(auth.session.accountId, forHTTPHeaderField: "x-airsim-account-id")
-            request.setValue(auth.session.principalId, forHTTPHeaderField: "x-airsim-principal-id")
+            request.setValue(auth.session.accountId, forHTTPHeaderField: "x-voxora-account-id")
+            request.setValue(auth.session.principalId, forHTTPHeaderField: "x-voxora-principal-id")
             let config = URLSessionConfiguration.ephemeral
             config.urlCache = nil; config.httpShouldSetCookies = false
             let session = URLSession(configuration: config, delegate: CloudRedirectPolicy(), delegateQueue: nil)
