@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class DiagnosticCallTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 private final class IncomingRequests: Sendable {
     private let storage = Mutex<[String]>([])
@@ -46,7 +46,7 @@ private final class IncomingRequests: Sendable {
             principalId: "p", deviceId: "d", absoluteExpiresAt: now + 3_600_000), localSessionId: "login", verifiedAt: now))
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
-        configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        configuration.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         return CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: configuration)
     }
     func testPreviouslyAcknowledgedIncomingEventResolvesWithoutDrainingBacklog() async throws {

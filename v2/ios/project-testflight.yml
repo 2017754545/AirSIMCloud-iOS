@@ -2,12 +2,12 @@ include: [project.yml]
 settings:
   base:
     DEVELOPMENT_TEAM: HWUA93HFW5
-    MARKETING_VERSION: '2.0.11'
-    CURRENT_PROJECT_VERSION: '200168'
+    MARKETING_VERSION: '2.0.12'
+    CURRENT_PROJECT_VERSION: '200169'
     VOXORA_PUSH_ENVIRONMENT: production
     VOXORA_DISTRIBUTION: testflight
 targets:
-  AirSIMCloudV2:
+  VoxoraCloudV2:
     dependencies:
       - target: VOXORAWidgets
         embed: true
@@ -17,15 +17,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios
         PRODUCT_NAME: Voxora
-        PRODUCT_MODULE_NAME: AirSIMCloudV2
+        PRODUCT_MODULE_NAME: VoxoraCloudV2
         CODE_SIGN_ENTITLEMENTS: Config/VOXORA.entitlements
-  AirSIMCloudV2Tests:
+  VoxoraCloudV2Tests:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Voxora.app/Voxora
         BUNDLE_LOADER: $(TEST_HOST)
-  AirSIMCloudV2UITests:
+  VoxoraCloudV2UITests:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.uitests
@@ -34,8 +34,8 @@ targets:
     platform: iOS
     sources: [Widgets]
     dependencies:
-      - package: AirSIMDomain
-        product: AirSIMDomain
+      - package: VoxoraDomain
+        product: VoxoraDomain
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.widgets
@@ -49,8 +49,8 @@ targets:
     platform: iOS
     sources: [Notifications]
     dependencies:
-      - package: AirSIMDomain
-        product: AirSIMMedia
+      - package: VoxoraDomain
+        product: VoxoraMedia
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.voxora.ios.notifications

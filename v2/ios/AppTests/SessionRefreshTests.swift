@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class SessionRefreshTests: XCTestCase {
     private let now = 1_800_000_000_000.0
@@ -204,7 +204,7 @@ import Synchronization
         let recorded = Mutex<[String]>([])
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
-        configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        configuration.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
         let old = credential("old", verified: now - 31 * 60_000, expiring: true)
         try coordinator.restore(old)
@@ -264,7 +264,7 @@ final class SessionStubProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        let id = request.value(forHTTPHeaderField: "x-airsim-unit-test") ?? ""
+        let id = request.value(forHTTPHeaderField: "x-voxora-unit-test") ?? ""
         guard let handler = Self.handlers.withLock({ $0[id] }), let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotLoadFromNetwork)); return
         }

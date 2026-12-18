@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import AirSIMMedia
+@testable import VoxoraMedia
 
 final class MediaCipherTests: XCTestCase {
     private var pcm: Data { Data((0..<320).map { UInt8($0 % 256) }) }

@@ -47,19 +47,19 @@ enum SoftwareUpdateVerifier {
         return data
     }
     private static func valid(_ item: SoftwareRelease) -> Bool {
-        let identity: (String, String, String)
+        let identity: ([String], String, String)
         switch item.platform {
-        case "ios": identity = ("com.starryxhs.airsim", "arm64", ".ipa")
-        case "android": identity = ("com.starryxhs.airsim", "universal", ".apk")
-        case "u30air": identity = ("airsim-cloud-u30air-v2", "linux-arm64", ".tar.gz")
+        case "ios": identity = (["com.starryxhs.airsim"], "arm64", ".ipa")
+        case "android": identity = (["com.starryxhs.airsim", "com.voxora.gateway"], "universal", ".apk")
+        case "u30air": identity = (["airsim-cloud-u30air-v2", "voxora-cloud-u30air-v2"], "linux-arm64", ".tar.gz")
         default: return false
         }
-        return item.appId == identity.0 && item.architecture == identity.1 &&
+        return identity.0.contains(item.appId) && item.architecture == identity.1 &&
             item.build > 0 && item.build <= 2_147_483_647 && item.minimumBuild >= 0 && item.minimumBuild <= item.build &&
             item.bytes > 0 && item.bytes <= 1_073_741_824 &&
             matches(item.version, "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$") &&
             matches(item.revision, "^[a-f0-9]{40}$") && matches(item.sha256, "^[a-f0-9]{64}$") &&
-            item.filename.count <= 128 && matches(item.filename, "^AirSIM-[A-Za-z0-9][A-Za-z0-9._-]+$") &&
+            item.filename.count <= 128 && matches(item.filename, "^(?:AirSIM|Voxora)-[A-Za-z0-9][A-Za-z0-9._-]+$") &&
             !item.filename.contains("..") && item.filename.hasSuffix(identity.2) && item.notes.count <= 24 &&
             item.notes.allSatisfy { !$0.isEmpty && $0.count <= 500 &&
                 $0.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) || $0 == "\n" || $0 == "\t" } }

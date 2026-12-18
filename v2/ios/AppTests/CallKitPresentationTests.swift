@@ -1,6 +1,6 @@
 import XCTest
 import CallKit
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class CallKitPresentationTests: XCTestCase {
     private func login(_ account: String) -> SessionCredentials {

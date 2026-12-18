@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import CryptoKit
-import AirSIMMedia
+import VoxoraMedia
 
 struct QRGatewayAuthority: Codable, Sendable {
     let baseUrl, accountId, principalId, deviceId, gatewayId, keyId, signingKey: String

@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class LegalDisclosureTests: XCTestCase {
     func testStatementsAreBundledAndReadableWithoutAnAccount() throws {

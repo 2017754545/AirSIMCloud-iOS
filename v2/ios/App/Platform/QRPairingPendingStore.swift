@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 import Security
-import AirSIMMedia
+import VoxoraMedia
 
 struct QRPairingPending: Codable, Sendable {
     enum Phase: String, Codable, Hashable, Sendable { case prepared, capsuleUploaded, clientPersisted }

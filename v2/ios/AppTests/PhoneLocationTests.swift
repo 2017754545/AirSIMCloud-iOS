@@ -1,5 +1,5 @@
 import XCTest
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class PhoneLocationTests: XCTestCase {
     private func fixture() throws -> Data {

@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 import WidgetKit
-import AirSIMDomain
+import VoxoraDomain
 
 @MainActor enum SharedWidgetStore {
     private static let group = "group.com.voxora.ios"

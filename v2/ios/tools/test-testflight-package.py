@@ -38,7 +38,7 @@ class TestFlightPolicyTests(unittest.TestCase):
   for value in [None,{},dict(self.release,bundle_id='other'),dict(self.release,build='*'),dict(self.release,version='2.0.*'),dict(self.release,extra=True)]:
    with self.assertRaises(ValueError):release_identity(value)
  def test_profile_wildcards_do_not_authorize_other_values(self):
-  self.assertTrue(allowed_value(['webcredentials:airsim.bg5ipl.top'],'*'))
+  self.assertTrue(allowed_value(['webcredentials:voxora.bg5ipl.top'],'*'))
   self.assertTrue(allowed_value('HWUA93HFW5.com.voxora.ios.shared',['HWUA93HFW5.*']))
   self.assertFalse(allowed_value('OTHER.com.voxora.ios.shared',['HWUA93HFW5.*']))
   self.assertFalse(allowed_value(True,'*'))

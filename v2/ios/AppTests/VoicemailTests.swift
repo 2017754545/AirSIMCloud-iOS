@@ -1,7 +1,7 @@
 import XCTest
 import CryptoKit
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class VoicemailTests: XCTestCase {
     private let owner = SessionOwner(accountId: "account-test", principalId: "person-test", deviceId: "iphone-test")
@@ -192,7 +192,7 @@ import Synchronization
         }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
-        configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        configuration.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         var clock = Date(timeIntervalSince1970: 1_800_000_000)
         let inbox = CloudVoicemail(api: CloudAPI(configuration: configuration), files: VoicemailFiles(root: root), now: { clock })
         let auth = SessionCredentials(accessToken: "fixture", session: LoginSession(sessionId: "session", accountId: owner.accountId,
@@ -227,7 +227,7 @@ import Synchronization
             return .init(status: 200, body: Data(reply.utf8))
         }
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [SessionStubProtocol.self]; configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        configuration.protocolClasses = [SessionStubProtocol.self]; configuration.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         let inbox = CloudVoicemail(api: CloudAPI(configuration: configuration), files: VoicemailFiles(root: root))
         let auth = SessionCredentials(accessToken: "fixture", session: LoginSession(sessionId: "session", accountId: owner.accountId,
             principalId: owner.principalId, deviceId: owner.deviceId, absoluteExpiresAt: 4_000_000_000_000))

@@ -59,11 +59,11 @@ class PackagePolicyTests(unittest.TestCase):
             info = {"CFBundleIdentifier": MAIN, "CFBundleVersion": build,
                     "CFBundleShortVersionString": "2.0.0", "MinimumOSVersion": "18.0"}
             with zipfile.ZipFile(source, "w") as archive:
-                archive.writestr("Payload/AirSIM.app/Info.plist", plistlib.dumps(info))
+                archive.writestr("Payload/Voxora.app/Info.plist", plistlib.dumps(info))
                 if widget:
                     info = {**info, "CFBundleIdentifier": identifier, "CFBundleVersion": widget_build or build,
                         "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
-                    archive.writestr("Payload/AirSIM.app/PlugIns/Widgets.appex/Info.plist", plistlib.dumps(info))
+                    archive.writestr("Payload/Voxora.app/PlugIns/Widgets.appex/Info.plist", plistlib.dumps(info))
             with patch.object(verifier, "command", side_effect=command):
                 return verifier.verify(source, hashlib.sha256(source.read_bytes()).hexdigest())
 

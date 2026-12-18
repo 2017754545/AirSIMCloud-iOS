@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class GatewayManagementTests: XCTestCase {
     private func gateway(_ id: String = "g") -> GatewayDTO {
@@ -9,7 +9,7 @@ import Synchronization
     private func store(_ run: String, handler: @escaping SessionStubProtocol.Handler) throws -> CloudStore {
         SessionStubProtocol.install(run,handler:handler)
         let config=URLSessionConfiguration.ephemeral
-        config.protocolClasses=[SessionStubProtocol.self]; config.httpAdditionalHeaders=["x-airsim-unit-test":run]
+        config.protocolClasses=[SessionStubProtocol.self]; config.httpAdditionalHeaders=["x-voxora-unit-test":run]
         let coordinator=CloudSessionCoordinator(persist:{_ in},erase:{})
         let store=CloudStore(loadSession:false,sessionCoordinator:coordinator,configuration:config)
         try coordinator.acceptLogin(.init(accessToken:"a",session:.init(sessionId:"s",accountId:"a",principalId:"p",deviceId:"d",absoluteExpiresAt:Date().timeIntervalSince1970*1000+3_600_000),localSessionId:"login"))

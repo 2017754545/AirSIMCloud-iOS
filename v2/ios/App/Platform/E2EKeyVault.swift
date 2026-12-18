@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 import Security
-import AirSIMMedia
+import VoxoraMedia
 
 enum E2EKeyVault {
     private static let service="com.voxora.ios.e2ee-pins.v1"

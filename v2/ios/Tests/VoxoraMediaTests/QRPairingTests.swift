@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import AirSIMMedia
+@testable import VoxoraMedia
 
 final class QRPairingTests: XCTestCase {
     private let now: Int64 = 1_800_000_000_000

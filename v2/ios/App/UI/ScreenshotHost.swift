@@ -23,7 +23,7 @@ struct ScreenshotHost: View {
     @MainActor static func fillAccount(_ model: AccountManager, store: CloudStore) {
         guard let auth = store.credentials else { model.profile = nil; model.members = []; model.sessions = []; return }
         let now = Date().timeIntervalSince1970 * 1000
-        let ordinary = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"]?.hasSuffix("-user") == true
+        let ordinary = ProcessInfo.processInfo.environment["VOXORA_UI_CAPTURE"]?.hasSuffix("-user") == true
         model.profile = .init(accountId: auth.session.accountId, principalId: auth.session.principalId,
             role: ordinary ? .operator : .owner, displayName: ordinary ? "演示用户" : "演示管理员", sessionId: auth.session.sessionId,
             username: ordinary ? "demouser" : "demoadmin", loginVerification: .password, platformAdministrator: !ordinary)

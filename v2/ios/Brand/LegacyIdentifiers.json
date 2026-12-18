@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "purpose": "Reviewed compatibility identifiers, not display branding",
+  "review_basis": "Manual compatibility-line and changed-context review; immutable historical evidence retained separately",
+  "allowed_lines": [
+    {
+      "path": "ci/check-branding.py",
+      "line_sha256": "7686946c08b28b24775c53846d2f2df47f4b0b262ff26cacb1b6a068e1a998ef",
+      "reason": "Legacy-brand detector literal"
+    },
+    {
+      "path": "v2/ios/App/Network/CloudAPI.swift",
+      "line_sha256": "dbb0f17e9a7ef8b7d8d8dad228e5b103dc281afe4bbe36cb9438f38d2c415163",
+      "reason": "Legacy certificate/domain rejection or redaction compatibility"
+    },
+    {
+      "path": "v2/ios/App/Platform/PushApplication.swift",
+      "line_sha256": "d0f31ec623942389867aae74172e2305e7bb5111afb9f436919f81378b554765",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Platform/SessionVault.swift",
+      "line_sha256": "6bfe68b2836a268a030f33c55e16b0aec691e38850afd00fdd80edf36d53c122",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Platform/SoftwareUpdate.swift",
+      "line_sha256": "7ac845b267fc0c7f60b817b2b5b59293eb3b7e9fd89ffc8f4ed9fcc07f90155e",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Platform/SoftwareUpdate.swift",
+      "line_sha256": "7a66388648e75ea1bb449781a6fa40abd7f45b35be1be76c5a2cc0ff8e48ce93",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Platform/SoftwareUpdate.swift",
+      "line_sha256": "cad9f86d4227e32aecf1cf89e803bb1200450db999f3a102906a88355559e4db",
+      "reason": "Existing authenticated protocol, persistent storage or database identifier"
+    },
+    {
+      "path": "v2/ios/App/Platform/SoftwareUpdate.swift",
+      "line_sha256": "bd2b10ba8cc8d4e9c71612ad0e833cdaae9abee77cea96891a5ff2d8643c51a4",
+      "reason": "Explicit legacy signed artifact filename and regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Platform/SoftwareUpdate.swift",
+      "line_sha256": "e3e0205733609705fabdd405480c9c4988e97ae704dc75a2c259118cc3b42684",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/App/Resources/LegalContent.json",
+      "line_sha256": "ffe3acdf2e1412db96dc33ad55324616b47b2ce0de60308d0ad53fbe086096e8",
+      "reason": "Required original upstream copyright attribution"
+    },
+    {
+      "path": "v2/ios/App/Resources/LegalContent.json",
+      "line_sha256": "ffe3acdf2e1412db96dc33ad55324616b47b2ce0de60308d0ad53fbe086096e8",
+      "reason": "Required original upstream copyright attribution"
+    },
+    {
+      "path": "v2/ios/AppTests/ConnectionPrivacyTests.swift",
+      "line_sha256": "06f83b83e04ec8ed7f7a01b75c2149d4e3ca513f4cda577f90de9f6c4d78e9a2",
+      "reason": "Legacy certificate/domain rejection or redaction compatibility"
+    },
+    {
+      "path": "v2/ios/AppTests/SoftwareUpdateTests.swift",
+      "line_sha256": "8a3313f87ce4f8d6f90727d696335568accca36ba2aa1e414512fb25d641168d",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/AppTests/SoftwareUpdateTests.swift",
+      "line_sha256": "f5dc148e9911dbae83d32c1b7506b609308c76b22211184c533198158a184cd3",
+      "reason": "Explicit legacy signed artifact filename and regression fixture"
+    },
+    {
+      "path": "v2/ios/Config/VoxoraCloud.entitlements",
+      "line_sha256": "0a07f33d5a0439c9752552feab90550a996ee54e403894ca2089a55b694412c1",
+      "reason": "Legacy certificate/domain rejection or redaction compatibility"
+    },
+    {
+      "path": "v2/ios/Config/apple-app-site-association",
+      "line_sha256": "ef14c462b0d17d0043a3b9c990070264b0425bbec62da15a539301b3ddf3244b",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/README.md",
+      "line_sha256": "780d033244041f0369e1a16fca317717ab1ce8653e5d976913b985d968b4051b",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/Sources/VoxoraMedia/MediaFrameCipher.swift",
+      "line_sha256": "c5d69f88541493726615873cf3a811ec5f25508a0a4c75faabb607c16b9006e4",
+      "reason": "Existing authenticated protocol, persistent storage or database identifier"
+    },
+    {
+      "path": "v2/ios/Sources/VoxoraMedia/MediaFrameCipher.swift",
+      "line_sha256": "c06fbd7183f5e6715aea986d374d7c70eca436d4a1576c1b7120346ad77f48b2",
+      "reason": "Existing authenticated protocol, persistent storage or database identifier"
+    },
+    {
+      "path": "v2/ios/distribution/server.mjs",
+      "line_sha256": "11a15639218fda8aedb4ce8a5735cb114887ce1966d557a78fc428d940efb3f0",
+      "reason": "Existing authenticated protocol, persistent storage or database identifier"
+    },
+    {
+      "path": "v2/ios/tools/approve-ci-build.py",
+      "line_sha256": "71bf364dd93be1da14b5e1c8adca6a8831c8f0bf23dcc45230c0d27efd3d7d06",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/approve-ci-build.py",
+      "line_sha256": "6e3da762cad47a4666a19ec91767f66d1cf275562d9246a3426bcd5cb32a519e",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/prepare-install.py",
+      "line_sha256": "bcf4e01798d2f165a901bbc3a668a6e0e1e3d92afebd53d9479cfb7b9fce343c",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/prepare-install.py",
+      "line_sha256": "1f8492c68b760984f4947562999687d46e7b04d8b01325ee162fd15f3373ae31",
+      "reason": "Existing authenticated protocol, persistent storage or database identifier"
+    },
+    {
+      "path": "v2/ios/tools/sign-local.py",
+      "line_sha256": "de716ab17b3d6ef4e185e0c84caca2d2802f7d708839b86024758e617c469a86",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/sign-local.py",
+      "line_sha256": "6c6785a49ab13b7ed1e6b28360deaa3ea5502abddd7b82c6d59d9085fcdf4b29",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-build-approval.py",
+      "line_sha256": "3167d825a066a0722738246203229bb1590f2dbc26582141823ec71bdb3ba584",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-catalog-approval.py",
+      "line_sha256": "9c2630391b5446db79735e3cec7659cb9ad9981205eb46c478f8e5ccacbc2145",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-ci-build-approval.py",
+      "line_sha256": "13f204fda403b916bd3fd92c2a4a810471b8fe1b5931961ef6a2d29e467e7a6c",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-ci-build-approval.py",
+      "line_sha256": "4841daf3c9640978cd8ad07440740837ad5cb1c3c311dd7e83d5239571bf7e62",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-ci-build-approval.py",
+      "line_sha256": "69fa931faaa8ddadac67bbc6844b17b6010f306ed5d95dfbd0de91a7670addfe",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-package-policy.py",
+      "line_sha256": "ec34ae354f035e49d0a1ea97350048fa2994b0a909cb780c35e473fd32f975a3",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/test-package-policy.py",
+      "line_sha256": "b760c28a6ac809af548a46cd4d94f1d5c7b91a5acc871b3197e68dbe09b80211",
+      "reason": "Legacy certificate/domain rejection or redaction compatibility"
+    },
+    {
+      "path": "v2/ios/tools/test-prepare-install.py",
+      "line_sha256": "0045eae1da7af65e2964fde10022cf4eb4099b69076746c9e0ead4c097d1aeda",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/verify-signed-package.py",
+      "line_sha256": "448b533a2040f0ee1fe5db52997dcc7bef49ec93ecc268e35051685312f88418",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/verify-signed-package.py",
+      "line_sha256": "2892b2a61b0ca3f45dd53010b7a3d91fa89f3765a878d8305d89e9e622a0a759",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": "v2/ios/tools/verify-signed-package.py",
+      "line_sha256": "6f7b7b2b3b7cfcc58fe94f77c853ece6589d36343c4a7db75652f8f559639abc",
+      "reason": "Legacy certificate/domain rejection or redaction compatibility"
+    },
+    {
+      "path": "v2/ios/tools/verify-signed-package.py",
+      "line_sha256": "c17251a2985db4380f3f9f7eec261019ff405e4490ba3aba63bd38bda769a42d",
+      "reason": "Installed component ABI, legacy certificate identity, persistent keychain service, or exact identity regression fixture"
+    },
+    {
+      "path": ".github/workflows/ios-verify-testflight.yml",
+      "line_sha256": "c442538907abf01ce3e701a7245500f86543f49ca2604fdbbda501e28f075e82"
+    }
+  ],
+  "historical_files": {}
+}

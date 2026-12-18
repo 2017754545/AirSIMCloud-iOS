@@ -5,7 +5,7 @@ on:
       project_spec:
         description: Native application identity to compile
         type: choice
-        default: project.yml
+        default: project-testflight.yml
         options: [project.yml, project-testflight.yml]
       validation_scope:
         description: Native regression scope
@@ -23,13 +23,13 @@ jobs:
     timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
-      AIRSIM_SIMULATOR_MODEL: iPhone 16 Pro Max
-      AIRSIM_MINIMUM_SIMULATOR_OS: '27.0'
-      AIRSIM_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
-      AIRSIM_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login' || inputs.validation_scope == 'call-feedback') && '0' || '1' }}
+      VOXORA_SIMULATOR_MODEL: iPhone 16 Pro Max
+      VOXORA_MINIMUM_SIMULATOR_OS: '27.0'
+      VOXORA_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
+      VOXORA_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login' || inputs.validation_scope == 'call-feedback') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
-      PROJECT_SPEC: ${{ inputs.project_spec || 'project.yml' }}
-      APP_PRODUCT: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora' || 'AirSIMCloudV2' }}
+      PROJECT_SPEC: ${{ inputs.project_spec || 'project-testflight.yml' }}
+      APP_PRODUCT: Voxora
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -37,6 +37,8 @@ jobs:
       - name: Prepare build tools
         run: |
           set -euo pipefail
+          python3 ci/check-source-manifest.py
+          python3 ci/check-branding.py --ios
           command -v xcodegen >/dev/null || brew install xcodegen
           command -v rsvg-convert >/dev/null || brew install librsvg
           xcodebuild -version | tee toolchain.log
@@ -60,7 +62,7 @@ jobs:
           swift test --package-path v2/ios --parallel 2>&1 | tee swift-domain.log
       - name: Prepare simulator
         if: inputs.validation_scope != 'compile'
-        run: AIRSIM_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
+        run: VOXORA_SIMULATOR_PREFLIGHT_ONLY=1 bash ci/test-ios.sh
       - name: Generate project
         run: |
           set -euo pipefail
@@ -72,7 +74,7 @@ jobs:
         if: inputs.validation_scope != 'history-swipe'
         run: |
           set -euo pipefail
-          xcodebuild -project v2/ios/AirSIMCloudV2.xcodeproj -scheme AirSIMCloudV2 -configuration Release \
+          xcodebuild -project v2/ios/VoxoraCloudV2.xcodeproj -scheme VoxoraCloudV2 -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios-device \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-device.log
           mkdir -p build/package/Payload
@@ -88,7 +90,7 @@ jobs:
           for name,expected in source['file_sha256'].items():
               assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==expected,name
           info=plistlib.loads(Path('build/ios-device/Build/Products/Release-iphoneos',os.environ['APP_PRODUCT']+'.app','Info.plist').read_bytes())
-          assert info['CFBundleIdentifier']==source.get('main_bundle_id','com.starryxhs.airsim')
+          assert info['CFBundleIdentifier']==source.get('main_bundle_id','com.voxora.ios')
           assert str(info['CFBundleVersion'])==str(source['build'])
           Path('build/build-info.json').write_text(json.dumps(dict(public_commit=os.environ['GITHUB_SHA'],source_revision=source['source_revision'],build=str(source['build']),validation_scope='compile',signed=False,real_device_acceptance=False,source_hashes_verified=len(source['file_sha256'])),indent=2))
           PY
@@ -112,7 +114,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ${{ inputs.project_spec == 'project-testflight.yml' && 'Voxora-iOS-27-audit' || 'AirSIM-iOS-27-audit' }}
+          name: Voxora-iOS-27-audit
           path: |
             build/*.ipa
             build/screenshots/*.png

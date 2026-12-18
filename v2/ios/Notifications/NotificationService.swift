@@ -1,5 +1,5 @@
 import UserNotifications
-import AirSIMMedia
+import VoxoraMedia
 import CryptoKit
 
 /// Until local decryption has authenticated the tenant, member and pinned peer,

@@ -1,16 +1,40 @@
 import Foundation
 import CryptoKit
-import AirSIMMedia
+import VoxoraMedia
 typealias MediaPeerKeyProvider = @Sendable (SessionOwner,String)throws -> E2ETrustRecord?
 
 enum CloudMediaError: LocalizedError {
     case unavailable, invalidFrame, unconfirmed, untrustedPeer
+    case gatewayRejected(String), connectionClosed(Int), networkInterrupted, sessionExpired
+    var retryable: Bool {
+        switch self {
+        case .invalidFrame, .untrustedPeer: false
+        case .gatewayRejected(let code):
+            !["media_key_unavailable", "media_audio_permission_denied", "gateway_identity_changed"].contains(code)
+        default: true
+        }
+    }
     var errorDescription: String? {
         switch self {
         case .unavailable: "通话音频暂不可用，请检查网关的音频桥状态"
         case .invalidFrame: "通话音频校验失败，已停止音频连接"
         case .unconfirmed: "网关尚未确认音频连接，请检查设备状态"
         case .untrustedPeer: "请在“我的—设备状态”中扫描网关二维码，完成加密配置后重试"
+        case .connectionClosed(let code): "媒体连接关闭（\(code)）"
+        case .networkInterrupted: "音频网络连接中断"
+        case .sessionExpired: "本次音频会话已到期，请重新建立音频连接"
+        case .gatewayRejected(let code):
+            switch code {
+            case "media_key_unavailable": "网关加密配置不可用，请在设备状态中重新扫码配对"
+            case "media_audio_permission_denied": "网关音频权限不可用，请检查安卓的 Shizuku 授权"
+            case "gateway_identity_changed": "网关授权已变化，请检查设备状态"
+            case "media_audio_capture_route_discovery", "media_audio_capture_route", "media_audio_playback_route":
+                "安卓电话音频路由尚未就绪"
+            case "media_audio_capture_create", "media_audio_capture_start": "安卓电话音频采集未能启动"
+            case "media_audio_playback_create": "安卓电话音频输出未能启动"
+            case "media_audio_unavailable": "安卓电话音频服务未能启动"
+            default: "网关未能启动本次通话音频"
+            }
         }
     }
 }
@@ -53,7 +77,7 @@ actor CloudMediaTransport {
     func start(call: CallDTO, auth: SessionCredentials, early: Bool,
                ready: @escaping @MainActor @Sendable () -> Void = {},
                receive: @escaping @MainActor @Sendable (Data) -> Void,
-               failed: @escaping @MainActor @Sendable (String) -> Void) async throws {
+               failed: @escaping @MainActor @Sendable (CloudMediaError) -> Void) async throws {
         let auth = try await api.credentials(for: auth)
         try Task.checkCancellation()
         guard lease == nil else { throw CloudMediaError.unavailable }
@@ -91,6 +115,9 @@ actor CloudMediaTransport {
         do {
             let accepted = try await api.post(CommandResponse.self, path: "commands", body: command, auth: auth)
             guard accepted.commandId == commandId else { throw CloudError.invalidResponse }
+            if ["failed", "expired", "cancelled"].contains(accepted.state) {
+                throw CloudMediaError.gatewayRejected(accepted.resultCode ?? "media_start_failed")
+            }
             var confirmed = ["leased", "completed"].contains(accepted.state)
             // A lease is usable only after the gateway has claimed the start command.
             for _ in 0..<20 {
@@ -100,7 +127,9 @@ actor CloudMediaTransport {
                 let state = try await api.get(CommandResponse.self, path: "commands/\(commandId)", auth: auth)
                 guard state.commandId == commandId else { throw CloudError.invalidResponse }
                 if ["leased", "completed"].contains(state.state) { confirmed = true; break }
-                if ["failed", "expired", "cancelled"].contains(state.state) { throw CloudMediaError.unavailable }
+                if ["failed", "expired", "cancelled"].contains(state.state) {
+                    throw CloudMediaError.gatewayRejected(state.resultCode ?? "media_start_failed")
+                }
                 try await Task.sleep(for: .milliseconds(250))
             }
             guard confirmed else { throw CloudMediaError.unconfirmed }
@@ -109,12 +138,12 @@ actor CloudMediaTransport {
             var request = URLRequest(url: try CloudAPI.socketEndpoint("media/socket"))
             request.timeoutInterval = 10
             let fields = [
-                "Authorization": "Bearer \(auth.accessToken)", "x-airsim-principal-id": auth.session.principalId,
-                "x-airsim-account-id": auth.session.accountId, "x-airsim-device-id": auth.session.deviceId,
-                "x-airsim-gateway-id": call.gatewayId, "x-airsim-call-id": call.callId,
-                "x-airsim-call-generation": String(call.generation), "x-airsim-actual-line-id": call.actualLineId,
-                "x-airsim-media-session-id": id, "x-airsim-media-state": early ? "early" : "active",
-                "x-airsim-media-expires-at": String(expiresAt), "x-airsim-media-role": "client"
+                "Authorization": "Bearer \(auth.accessToken)", "x-voxora-principal-id": auth.session.principalId,
+                "x-voxora-account-id": auth.session.accountId, "x-voxora-device-id": auth.session.deviceId,
+                "x-voxora-gateway-id": call.gatewayId, "x-voxora-call-id": call.callId,
+                "x-voxora-call-generation": String(call.generation), "x-voxora-actual-line-id": call.actualLineId,
+                "x-voxora-media-session-id": id, "x-voxora-media-state": early ? "early" : "active",
+                "x-voxora-media-expires-at": String(expiresAt), "x-voxora-media-role": "client"
             ]
             for (name, value) in fields { request.setValue(value, forHTTPHeaderField: name) }
             let config = URLSessionConfiguration.ephemeral
@@ -138,17 +167,30 @@ actor CloudMediaTransport {
                 } catch {
                     guard let self, await self.isCurrent(id), !Task.isCancelled else { return }
                     let detail = ws.closeCode.rawValue
-                    let message = error is CloudMediaError || error is MediaCipherError
-                        ? "下行音频校验失败" : (detail > 0 ? "媒体连接关闭（\(detail)）" : "音频网络连接中断")
-                    await failed(message)
+                    let integrityFailure = error is CloudMediaError || error is MediaCipherError
+                    var reason: CloudMediaError = integrityFailure
+                        ? .invalidFrame : (detail > 0 ? .connectionClosed(detail) : .networkInterrupted)
+                    // A gateway can fail audio startup after claiming the command.
+                    // Resolve that exact command rather than treating a permanent
+                    // permission/key rejection as a new network connection attempt.
+                    if !integrityFailure,
+                       let result = try? await self.api.get(CommandResponse.self, path: "commands/\(commandId)", auth: auth),
+                       result.commandId == commandId, result.state == "failed" {
+                        reason = .gatewayRejected(result.resultCode ?? "media_start_failed")
+                    }
+                    guard await self.isCurrent(id), !Task.isCancelled else { return }
+                    await failed(reason)
                     if await self.isCurrent(id) { await self.stop(leaseID: id) }
                 }
             }
             expiry = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(3_590_000)) } catch { return }
+                do {
+                    let remaining = max(0, expiresAt - Int64(Date().timeIntervalSince1970 * 1000))
+                    try await Task.sleep(for: .milliseconds(remaining))
+                } catch { return }
                 guard let self, await self.isCurrent(id) else { return }
                 await self.stop(leaseID: id)
-                await failed("本次音频会话已到期，请重新建立音频连接")
+                await failed(.sessionExpired)
             }
         } catch {
             await stop(leaseID: id)

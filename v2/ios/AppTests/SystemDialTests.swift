@@ -1,6 +1,6 @@
 import XCTest
 import Intents
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class SystemDialTests: XCTestCase {
     private func routedStore() throws -> CloudStore {

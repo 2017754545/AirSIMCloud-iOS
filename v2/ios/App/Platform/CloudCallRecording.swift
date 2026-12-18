@@ -14,7 +14,7 @@ struct CallRecording: Identifiable {
 // Only this serial queue touches PCM files. Directional sample clocks are independent;
 // network bursts never compete for eight slots or a UI timer's next 20ms tick.
 private final class CallRecordingWriter: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "airsim.recording.writer", qos: .utility)
+    private let queue = DispatchQueue(label: "voxora.recording.writer", qos: .utility)
     private let lock = NSLock()
     private var queued = 0
     private var accepting = true

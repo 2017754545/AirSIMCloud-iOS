@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class NotificationRoutingTests: XCTestCase {
     private func login(_ account: String = "a") -> SessionCredentials {
@@ -35,7 +35,7 @@ import Synchronization
         try coordinator.restore(login())
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SessionStubProtocol.self]
-        configuration.httpAdditionalHeaders = ["x-airsim-unit-test":run]
+        configuration.httpAdditionalHeaders = ["x-voxora-unit-test":run]
         let store=CloudStore(loadSession:false,sessionCoordinator:coordinator,configuration:configuration)
         // Routing fixtures supply already decoded SMS; cryptographic admission
         // has independent authenticated-envelope and cross-tenant tests.

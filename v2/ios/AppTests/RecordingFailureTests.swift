@@ -1,7 +1,7 @@
 import XCTest
 import Synchronization
 import AVFAudio
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class RecordingFailureTests: XCTestCase {
     private let frame = Data((0..<160).flatMap { _ in [UInt8(0), UInt8(64)] })

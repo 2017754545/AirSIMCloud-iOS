@@ -105,7 +105,7 @@ def sign_verified(source, destination, config_path, config, approval, envelope, 
         private_pem = Path(directory) / "identity.pem"
         certificate_pem = Path(directory) / "certificate.pem"
         entitlements_file = Path(directory) / "entitlements.plist"
-        requested = plistlib.loads((Path(__file__).resolve().parents[1] / "Config" / "AirSIMCloud.entitlements").read_bytes())
+        requested = plistlib.loads((Path(__file__).resolve().parents[1] / "Config" / "VoxoraCloud.entitlements").read_bytes())
         allowed = profile["Entitlements"]
         for name, value in requested.items():
             permission = allowed.get(name)

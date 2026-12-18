@@ -1,6 +1,6 @@
 import XCTest
 import SwiftUI
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 final class AppearanceTests: XCTestCase {
     func testSystemAppearanceResolvesBothPalettesWithoutForcingAScheme() {

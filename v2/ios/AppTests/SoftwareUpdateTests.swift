@@ -1,7 +1,7 @@
 import XCTest
 import CryptoKit
 import Security
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 final class SoftwareUpdateTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -62,7 +62,7 @@ final class SoftwareUpdateTests: XCTestCase {
         XCTAssertThrowsError(try verify(substituted))
     }
     func testDownloadsCannotEscapeTheTrustedOriginRevisionOrTicketExpiry() throws {
-        for host in ["http://airsim.bg5ipl.top", "https://attacker.invalid", "https://user@airsim.bg5ipl.top", "https://airsim.bg5ipl.top:444"] {
+        for host in ["http://voxora.bg5ipl.top", "https://attacker.invalid", "https://user@voxora.bg5ipl.top", "https://voxora.bg5ipl.top:444"] {
             XCTAssertThrowsError(try verify(response(host: host)))
         }
         for expiry in [1_800_000_000, 1_800_003_606] { XCTAssertThrowsError(try verify(response(seconds: expiry))) }
@@ -97,7 +97,7 @@ final class SoftwareUpdateTests: XCTestCase {
         XCTAssertEqual(try P256.Signing.PublicKey(pemRepresentation: UpdateTrustKey.pem).x963Representation.count, 65)
     }
     func testPreviouslySeenSignedReleaseCannotBeReplayedAcrossWatermarkReloads() throws {
-        let service = "com.starryxhs.airsim.tests.update-watermark." + UUID().uuidString
+        let service = "com.voxora.tests.update-watermark." + UUID().uuidString
         defer { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary) }
         let watermark = SoftwareUpdateWatermark(service: service)
         let newer = try response([release(build: 200139)])

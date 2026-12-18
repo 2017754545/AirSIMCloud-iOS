@@ -57,7 +57,7 @@ def verify_evidence(config,run,artifact,archive,ipa,manifest,workflow):
         and run.get("path")==WORKFLOW and run.get("repository",{}).get("full_name")==REPOSITORY
         and run.get("repository",{}).get("id")==REPOSITORY_ID,"CI identity differs from approved source")
     require(hashlib.sha256(workflow).hexdigest()==config["workflow_sha256"],"CI workflow is not trusted")
-    require(artifact.get("name")==("Voxora-iOS-27-audit" if config.get("bundle_id")=="com.voxora.ios" else "AirSIM-iOS-27-audit") and not artifact.get("expired")
+    require(artifact.get("name")==("Voxora-iOS-27-audit" if config.get("bundle_id")=="com.voxora.ios" else "Voxora-iOS-27-audit") and not artifact.get("expired")
         and artifact.get("workflow_run",{}).get("id")==run["id"],"CI artifact identity is invalid")
     require(artifact.get("digest")=="sha256:"+hashlib.sha256(archive).hexdigest(),"CI archive digest mismatch")
     require(manifest.get("source_revision")==config["source_revision"] and str(manifest.get("build"))==str(config["build"]),"CI source manifest differs")
@@ -78,7 +78,7 @@ def verify_evidence(config,run,artifact,archive,ipa,manifest,workflow):
         devices=tests.get("devicesAndConfigurations",[])
         require(len(devices)==1 and devices[0].get("device",{}).get("deviceName")=="iPhone 16 Pro Max"
             and int(devices[0]["device"]["osVersion"].split(".")[0])>=27,"required simulator was not tested")
-        original=entry("build/"+("Voxora" if config.get("bundle_id")=="com.voxora.ios" else "AirSIMCloudV2")+"-BUILD-ONLY-unsigned.ipa",256*1024*1024)
+        original=entry("build/"+("Voxora" if config.get("bundle_id")=="com.voxora.ios" else "VoxoraCloudV2")+"-BUILD-ONLY-unsigned.ipa",256*1024*1024)
         require(hashlib.sha256(original).digest()==hashlib.sha256(ipa).digest(),"signing input differs from the original CI artifact")
     with zipfile.ZipFile(io.BytesIO(ipa)) as z:
         names=[n for n in z.namelist() if n.startswith("Payload/") and n.count("/")==2 and n.endswith(".app/Info.plist")]
@@ -107,7 +107,7 @@ def issue(config_path,run_id,archive_path,ipa_path,output):
     token=read_file(external(config["github_token_file"]),4096,private=True).decode("utf-8-sig").strip() if config.get("github_token_file") else None
     run=api("/actions/runs/"+str(int(run_id)),token)
     artifacts=api("/actions/runs/"+str(int(run_id))+"/artifacts?per_page=100",token)
-    matches=[a for a in artifacts["artifacts"] if a["name"]==("Voxora-iOS-27-audit" if config.get("bundle_id")=="com.voxora.ios" else "AirSIM-iOS-27-audit")]
+    matches=[a for a in artifacts["artifacts"] if a["name"]==("Voxora-iOS-27-audit" if config.get("bundle_id")=="com.voxora.ios" else "Voxora-iOS-27-audit")]
     require(len(matches)==1,"expected one original CI artifact")
     artifact=api("/actions/artifacts/"+str(matches[0]["id"]),token)
     manifest=api("/contents/SOURCE.json?ref="+config["public_commit"],token)

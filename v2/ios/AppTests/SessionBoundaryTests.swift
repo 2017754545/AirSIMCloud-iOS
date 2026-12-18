@@ -1,8 +1,8 @@
 import XCTest
 import Synchronization
 import CryptoKit
-import AirSIMMedia
-@testable import AirSIMCloudV2
+import VoxoraMedia
+@testable import VoxoraCloudV2
 
 @MainActor final class SessionBoundaryTests: XCTestCase {
     func testQualifiedLoginAcceptsSuccessfulResponseAndRejectsOtherTenant() async throws {
@@ -46,7 +46,7 @@ import AirSIMMedia
     private func configuration(_ run: String, protocolClass: AnyClass) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [protocolClass]
-        config.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        config.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         return config
     }
     private func eventually(_ predicate: () -> Bool) async -> Bool {
@@ -316,7 +316,7 @@ import AirSIMMedia
         try await checkLeaseAbsence(status: 409, code: "media_lease_unavailable", permitsNextStart: true)
     }
     func testFailedMediaRetriesSameCallAndHangupCancelsRecovery() async throws {
-        let run = UUID().uuidString, scenario = MediaRecoveryScenario()
+        let run = UUID().uuidString, scenario = MediaRecoveryScenario(startFailureCode: "media_audio_capture_route_discovery")
         SessionStubProtocol.install(run) { scenario.reply($0) }
         defer { SessionStubProtocol.remove(run) }
         let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
@@ -338,6 +338,50 @@ import AirSIMMedia
         try await Task.sleep(for: .milliseconds(2200))
         XCTAssertEqual(scenario.starts, 2)
         XCTAssertFalse(audio.recordingSelected)
+    }
+    func testPermanentGatewayAudioRejectionDoesNotLoopOrReplacePairing() async throws {
+        for code in ["media_key_unavailable", "media_audio_permission_denied", "gateway_identity_changed"] {
+            let run = UUID().uuidString, scenario = MediaRecoveryScenario(startFailureCode: code)
+            SessionStubProtocol.install(run) { scenario.reply($0) }
+            defer { SessionStubProtocol.remove(run) }
+            let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+            let auth = credential("permanent-" + code); try coordinator.restore(auth)
+            let audio = testAudio(api: CloudAPI(coordinator: coordinator,
+                configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
+            let call = CallDTO(gatewayId: "gateway-a", callId: "exact-call", generation: 7, actualLineId: "sim-2",
+                state: "active", peer: "", startedAt: now)
+            let gateway = GatewayDTO(gatewayId: "gateway-a", kind: "android", online: true, capabilities: ["media"], lines: [])
+            audio.setSystemAudio(true); audio.update(call: call, auth: auth, gateway: gateway)
+            let rejected = await eventually { scenario.starts == 1 && scenario.stops.count == 1 }
+            XCTAssertTrue(rejected)
+            try await Task.sleep(for: .milliseconds(1300))
+            XCTAssertEqual(scenario.starts, 1)
+            XCTAssertEqual(audio.reconnectAttempts, 0)
+            XCTAssertFalse(audio.status.contains("自动重连"))
+            XCTAssertEqual(coordinator.credentials?.owner, auth.owner)
+            XCTAssertTrue(scenario.stops.allSatisfy { $0.call == call.callId && $0.generation == 7 && $0.line == "sim-2" })
+            audio.endCall()
+        }
+    }
+    func testMediaStartReturnsExactGatewayFailureBeforeOpeningAudio() async throws {
+        let run = UUID().uuidString, scenario = MediaRecoveryScenario(startFailureCode: "media_audio_playback_create")
+        SessionStubProtocol.install(run) { scenario.reply($0) }; defer { SessionStubProtocol.remove(run) }
+        let coordinator = CloudSessionCoordinator(persist: { _ in }, erase: {}, clock: { self.now })
+        let auth = credential("start-code"); try coordinator.restore(auth)
+        let transport = testTransport(api: CloudAPI(coordinator: coordinator,
+            configuration: configuration(run, protocolClass: SessionStubProtocol.self)))
+        let call = CallDTO(gatewayId: "gateway-a", callId: "exact-call", generation: 7, actualLineId: "sim-2",
+            state: "active", peer: "", startedAt: now)
+        let opened = Mutex(false)
+        do {
+            try await transport.start(call: call, auth: auth, early: false, ready: { opened.withLock { $0 = true } },
+                receive: { _ in }, failed: { _ in })
+            XCTFail("A rejected gateway start must not succeed")
+        } catch CloudMediaError.gatewayRejected(let code) {
+            XCTAssertEqual(code, "media_audio_playback_create")
+        }
+        XCTAssertFalse(opened.withLock { $0 }); XCTAssertEqual(scenario.starts, 1)
+        XCTAssertEqual(scenario.stops.count, 1)
     }
     func testAmbiguousOrUnrelatedErrorsKeepTheSameCleanupOperation() async throws {
         try await checkLeaseAbsence(status: 503, code: "media_lease_unavailable", permitsNextStart: false)
@@ -419,8 +463,10 @@ private final class MediaRecoveryScenario: @unchecked Sendable {
     private let terminal: String?
     private let failureStatus: Int?
     private let failureCode: String
-    init(terminal: String? = nil, failureStatus: Int? = nil, failureCode: String = "") {
+    private let startFailureCode: String
+    init(terminal: String? = nil, failureStatus: Int? = nil, failureCode: String = "", startFailureCode: String = "media_start_failed") {
         self.terminal = terminal; self.failureStatus = failureStatus; self.failureCode = failureCode
+        self.startFailureCode = startFailureCode
     }
     var stops: [MediaBoundaryScenario.Stop] { state.withLock { $0.stops } }
     var starts: Int { state.withLock { $0.starts } }
@@ -442,7 +488,7 @@ private final class MediaRecoveryScenario: @unchecked Sendable {
                 "state": isFirstOperation ? terminal ?? "completed" : "completed"]))
         }
         // Synthetic rejection: no socket and no carrier command is executed.
-        return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "failed"]))
+        return .init(status: 200, body: try! JSONSerialization.data(withJSONObject: ["command_id": operation, "state": "failed", "result_code": startFailureCode]))
     }
 }
 
@@ -527,7 +573,7 @@ private final class SnapshotProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        guard let handler = Self.handlers.withLock({ $0[request.value(forHTTPHeaderField: "x-airsim-unit-test") ?? ""] }) else {
+        guard let handler = Self.handlers.withLock({ $0[request.value(forHTTPHeaderField: "x-voxora-unit-test") ?? ""] }) else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotLoadFromNetwork)); return
         }
         handler(self)

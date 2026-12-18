@@ -8,7 +8,7 @@ import UIKit
     @Environment(\.scenePhase) private var phase
     init() {
         #if DEBUG
-        if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] {
+        if let page = ProcessInfo.processInfo.environment["VOXORA_UI_CAPTURE"] {
             _store = State(initialValue: ScreenshotHost.makeStore(for: page))
             return
         }
@@ -20,7 +20,7 @@ import UIKit
             let theme = CloudTheme.restored(themeName)
             Group {
                 #if DEBUG
-                if let page = ProcessInfo.processInfo.environment["AIRSIM_UI_CAPTURE"] { ScreenshotHost(page: page, store: store) }
+                if let page = ProcessInfo.processInfo.environment["VOXORA_UI_CAPTURE"] { ScreenshotHost(page: page, store: store) }
                 else { CloudRootView(store: store) }
                 #else
                 CloudRootView(store: store)
@@ -61,7 +61,7 @@ import UIKit
         guard !store.previewMode else { return }
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
-        if environment["XCTestConfigurationFilePath"] != nil && environment["AIRSIM_TEST_LAUNCH_PERMISSIONS"] != "1" { return }
+        if environment["XCTestConfigurationFilePath"] != nil && environment["VOXORA_TEST_LAUNCH_PERMISSIONS"] != "1" { return }
         #endif
         await CloudLaunchPermissions.shared.requestIfNeeded()
     }

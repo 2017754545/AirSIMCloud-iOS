@@ -322,8 +322,7 @@ extension Error {
 
 actor CloudAPI {
     // The signed TestFlight application must never use the existing V2 service.
-    static let baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "VoxoraDistribution") as? String == "testflight"
-        ? "https://voxora.bg5ipl.top/v2/" : "https://airsim.bg5ipl.top/v2/")!
+    static let baseURL = URL(string: "https://voxora.bg5ipl.top/v2/")!
     static func trusted(_ url: URL) -> Bool {
         url.scheme == "https" && url.host == baseURL.host && (url.port ?? 443) == (baseURL.port ?? 443)
             && url.user == nil && url.password == nil && url.path.hasPrefix("/v2/")
@@ -430,8 +429,8 @@ actor CloudAPI {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let auth {
             request.setValue("Bearer \(auth.accessToken)", forHTTPHeaderField: "Authorization")
-            request.setValue(auth.session.accountId, forHTTPHeaderField: "x-airsim-account-id")
-            request.setValue(auth.session.principalId, forHTTPHeaderField: "x-airsim-principal-id")
+            request.setValue(auth.session.accountId, forHTTPHeaderField: "x-voxora-account-id")
+            request.setValue(auth.session.principalId, forHTTPHeaderField: "x-voxora-principal-id")
         }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, data.count <= 1_048_576,

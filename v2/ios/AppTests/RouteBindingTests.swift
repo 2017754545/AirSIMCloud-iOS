@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class RouteBindingTests: XCTestCase {
     func testSMSSearchFindsOlderContentBeforeDeduplicatingConversation() {
@@ -52,7 +52,7 @@ import Synchronization
         try coordinator.restore(auth("old"))
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SessionStubProtocol.self]
-        config.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        config.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         return (run, CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: config, lineDefaults: defaults), coordinator)
     }
     func testCallAndSMSPreferencesSurviveNewStoreAndRemovedSIMDoesNotSelectAnother() async throws {

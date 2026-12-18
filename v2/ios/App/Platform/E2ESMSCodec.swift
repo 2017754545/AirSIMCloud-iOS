@@ -1,5 +1,5 @@
 import Foundation
-import AirSIMMedia
+import VoxoraMedia
 import CryptoKit
 
 @MainActor enum E2ESMSCodec {

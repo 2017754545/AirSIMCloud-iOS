@@ -1,6 +1,6 @@
 import Foundation
 import Security
-import AirSIMMedia
+import VoxoraMedia
 
 enum SessionVault {
     private static let service = "com.starryxhs.airsim.v2.session"

@@ -9,8 +9,8 @@ def version(value):
     return tuple(int(x) for x in value.split("."))
 
 def main():
-    model = os.environ.get("AIRSIM_SIMULATOR_MODEL", "iPhone 16 Pro Max")
-    minimum = version(os.environ.get("AIRSIM_MINIMUM_SIMULATOR_OS", "27.0"))
+    model = os.environ.get("VOXORA_SIMULATOR_MODEL", "iPhone 16 Pro Max")
+    minimum = version(os.environ.get("VOXORA_MINIMUM_SIMULATOR_OS", "27.0"))
     runtimes = [r for r in json.loads(run("list", "runtimes", "-j"))["runtimes"]
                 if r.get("isAvailable") and ".iOS-" in r["identifier"] and version(r["version"]) >= minimum]
     if not runtimes:

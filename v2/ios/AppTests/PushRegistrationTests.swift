@@ -1,6 +1,6 @@
 import XCTest
 import Synchronization
-@testable import AirSIMCloudV2
+@testable import VoxoraCloudV2
 
 @MainActor final class PushRegistrationTests: XCTestCase {
     private func credential(_ token: String, account: String = "account-a", principal: String = "owner-a") -> SessionCredentials {
@@ -15,7 +15,7 @@ import Synchronization
         try coordinator.restore(credential("old"))
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [PushRegistrationProtocol.self]
-        configuration.httpAdditionalHeaders = ["x-airsim-unit-test": run]
+        configuration.httpAdditionalHeaders = ["x-voxora-unit-test": run]
         let store = CloudStore(loadSession: false, sessionCoordinator: coordinator, configuration: configuration)
         let runtime = CloudRuntime.makeForTesting()
         runtime.store = store
@@ -85,8 +85,8 @@ private final class PushRegistrationGate: @unchecked Sendable {
         }
         let record = Record(token: token, kind: kind,
             authorization: value.request.value(forHTTPHeaderField: "Authorization") ?? "",
-            account: value.request.value(forHTTPHeaderField: "x-airsim-account-id") ?? "",
-            principal: value.request.value(forHTTPHeaderField: "x-airsim-principal-id") ?? "")
+            account: value.request.value(forHTTPHeaderField: "x-voxora-account-id") ?? "",
+            principal: value.request.value(forHTTPHeaderField: "x-voxora-principal-id") ?? "")
         let held = state.withLock { s in
             s.records.append(record)
             if !s.didHold { s.didHold = true; s.first = value; return true }
@@ -109,7 +109,7 @@ private final class PushRegistrationProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        guard let handler = Self.handlers.withLock({ $0[request.value(forHTTPHeaderField: "x-airsim-unit-test") ?? ""] }) else {
+        guard let handler = Self.handlers.withLock({ $0[request.value(forHTTPHeaderField: "x-voxora-unit-test") ?? ""] }) else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotLoadFromNetwork)); return
         }
         handler(self)

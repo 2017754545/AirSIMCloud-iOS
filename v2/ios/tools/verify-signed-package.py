@@ -30,7 +30,7 @@ def verify(source, expected):
     require(source.stat().st_size <= 256 * 1024 * 1024, "package too large")
     actual = hashlib.sha256(source.read_bytes()).hexdigest()
     require(actual == expected, "signed package digest mismatch")
-    with tempfile.TemporaryDirectory(prefix="airsim-signed-check-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="voxora-signed-check-") as temporary:
         root = Path(temporary)
         with zipfile.ZipFile(source) as archive:
             entries = archive.infolist()
