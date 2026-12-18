@@ -1,0 +1,54 @@
+{
+  "domain": "voxora.gateway-release.v1",
+  "payload": {
+    "version": "2.0.12",
+    "linux_build": 200032,
+    "source_revision": "ef725f16b589165c53c7e5bc07ca06882d110718",
+    "platform": "linux",
+    "distribution": "testflight",
+    "files": {
+      "Voxora-Gateway-arm64.tar.gz": {
+        "sha256": "6d33c8d71078420709fdd18a18d51762ef854f79e2c1fc4ba8722318ac7c0e57",
+        "bytes": 3313250
+      },
+      "Voxora-Testflight-Gateway-arm64.tar.gz": {
+        "sha256": "6d33c8d71078420709fdd18a18d51762ef854f79e2c1fc4ba8722318ac7c0e57",
+        "bytes": 3313250
+      },
+      "Voxora-Gateway-amd64.tar.gz": {
+        "sha256": "a8d50234887001ee7539f44aa3e7acfca52ce8d1f681c2557aa2c7b0f655323f",
+        "bytes": 3673517
+      },
+      "Voxora-Testflight-Gateway-amd64.tar.gz": {
+        "sha256": "a8d50234887001ee7539f44aa3e7acfca52ce8d1f681c2557aa2c7b0f655323f",
+        "bytes": 3673517
+      },
+      "Voxora-Gateway-armv7.tar.gz": {
+        "sha256": "2f048f9c85d2cb67acb225dcd0d23174f8318fe7e8c0b665a91b80faa5b8a5a6",
+        "bytes": 3555178
+      },
+      "Voxora-Testflight-Gateway-armv7.tar.gz": {
+        "sha256": "2f048f9c85d2cb67acb225dcd0d23174f8318fe7e8c0b665a91b80faa5b8a5a6",
+        "bytes": 3555178
+      },
+      "Voxora-Linux-SETUP.md": {
+        "sha256": "7351f3e62b998914825056ede2eb2aa8007f9b09252452301920998ac411e77d",
+        "bytes": 5277
+      },
+      "Voxora-release-public.pem": {
+        "sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+        "bytes": 113
+      },
+      "linux-gateway.json": {
+        "sha256": "9bf33011016d63ba852d186353983a280080fc8233a7b4581f49d26b857cfe85",
+        "bytes": 4626
+      },
+      "README.md": {
+        "sha256": "071897c37a1800b70f2f5e0366270a038dd22205bc4eb652f995265699b15e46",
+        "bytes": 3262
+      }
+    }
+  },
+  "signer_public_key_sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+  "signature": "roCT8wgwf6Ck2rEKd1fQHiIIzI+AEXGXZK4fTWKQ8OgEjrHVllbTEXiGPcVoP6oNQUtlfcDRnfl2FJmQPQdiBg=="
+}

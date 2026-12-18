@@ -1,114 +1,107 @@
 {
+  "schema": 2,
   "project": "Voxora",
-  "projects": {
-    "gateway": "Voxora Linux gateway (2017754545/Voxora-cloud, v2/u30air)",
-    "device-plugin": "Voxora device plugin for mu300-openwrt (voxora-mu300 0.1.0-r25, derived from upstream airsim-mu300 r25)",
-    "firmware": "mu300-openwrt (dikeckaan/mu300-linux, upstream firmware and kernel)"
-  },
-  "version": "2.0.11",
-  "source_commit": "8f2826a1fd91045bf8c6662601122e480efadbd1",
-  "rename_commit": "dcdb7de",
-  "toolchain": "go1.27.5",
-  "built_at": "2026-12-16T11:32:00Z",
-  "release_notes": "All product identifiers renamed from AirSIM/airsim to Voxora/voxora across cloud, iOS, Android, Linux gateway and the MU300 device plugin: Go module github.com/2017754545/voxora-cloud/v2/*, VOXORA_* env vars, x-voxora-* headers, VOXORA-MEDIA-V2 HKDF labels, VOXORA-CLOUD-V2 signature domain, voxora_* database roles and voxora database, voxora_device_events LISTEN channel, voxora-cloud-v2-* services, voxora-cloud-u30air-v2 gateway binary, Android applicationId com.voxora.android (testflight flavor com.voxora.gateway), iOS targets VoxoraCloudV2/VoxoraDomain/VoxoraMedia with bundle com.voxora.ios, device paths /usr/lib/voxora*, /etc/config/voxora, /etc/init.d/voxora*, apk package voxora-mu300. Shared security/media vectors regenerated for the new labels; migration 025 moves the NOTIFY channel; deploy/migrate-legacy-database.sh renames roles and database on existing clusters. Frozen external tokens kept: production domain airsim.bg5ipl.top, upstream AirSIM license notice, prebuilt device-agent interface (AIRSIMPCM1/AIRSIMREADY, X-AirSIM-Internal-Call-Owner, AIRSIM_* env), persisted hash separators (airsim-login-name-v1, airsim-apns-token-v1, airsim-audit-target-v1, airsim-audit-actor-v1). Device side: voxora-mu300d rebuilt from renamed r25 source; audio + media plane for the 7.3.0 kernel (25 audio modules, agdsp.bin+cvs+audio_structure+dsp_vbc, alsa userland, voxora-bootstrap); stock 7.2.8 kernel has CONFIG_SOUND unset and cannot place calls.",
+  "version": "2.0.12",
+  "build": 200032,
+  "source_commit": "ef725f16b589165c53c7e5bc07ca06882d110718",
+  "toolchain": "go1.27.4",
+  "built_at": "2026-12-18",
+  "distribution": "isolated-testflight",
+  "release_notes": "Voxora CLI, LuCI, RPC, service and package paths; authenticated QR pairing with automatic endpoint key configuration; current signature/media compatibility; safe QR writer concurrency, startup failure reporting and narrow-screen layout.",
   "packages": [
     {
       "name": "Voxora-Gateway-arm64.tar.gz",
       "project": "Voxora Linux gateway",
-      "variant": "v2",
+      "variant": "testflight",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "bytes": 3253571,
-      "sha256": "4b4e9c21f816e6307775c7a1c3d89fb1567bdfe1057edd4c5cefac7593103e3c",
+      "version": "2.0.12",
+      "build": 200032,
+      "bytes": 3313250,
+      "sha256": "6d33c8d71078420709fdd18a18d51762ef854f79e2c1fc4ba8722318ac7c0e57",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Gateway-arm64.tar.gz"
     },
     {
       "name": "Voxora-Gateway-amd64.tar.gz",
       "project": "Voxora Linux gateway",
-      "variant": "v2",
+      "variant": "testflight",
       "arch": "amd64",
       "format": "openwrt-rootfs",
-      "bytes": 3613160,
-      "sha256": "db6fbdb41a9ba152b12777c36806f185a9f95137af847a8050a46eba3efd0c8c",
+      "version": "2.0.12",
+      "build": 200032,
+      "bytes": 3673517,
+      "sha256": "a8d50234887001ee7539f44aa3e7acfca52ce8d1f681c2557aa2c7b0f655323f",
       "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Gateway-amd64.tar.gz"
     },
     {
-      "name": "Voxora-Testflight-Gateway-arm64.tar.gz",
+      "name": "Voxora-Gateway-armv7.tar.gz",
       "project": "Voxora Linux gateway",
       "variant": "testflight",
-      "arch": "arm64",
-      "format": "openwrt-rootfs",
-      "bytes": 3314319,
-      "sha256": "ca75da6d688b0aef08b37e159347ce3e6038d8aa2f775cdc367927c355fec75b",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-arm64.tar.gz"
-    },
-    {
-      "name": "Voxora-Testflight-Gateway-amd64.tar.gz",
-      "project": "Voxora Linux gateway",
-      "variant": "testflight",
-      "arch": "amd64",
-      "format": "openwrt-rootfs",
-      "bytes": 3674242,
-      "sha256": "e89d95ac514ebc63882b80707c405e3fd82880ab4a6a5ab4fade777bbe3e8ee0",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Testflight-Gateway-amd64.tar.gz"
-    },
-    {
-      "name": "voxora-cloud-u30air-v2-linux-arm",
-      "project": "Voxora Linux gateway",
-      "variant": "v2-bare",
       "arch": "armv7",
-      "format": "binary",
-      "bytes": 8323232,
-      "sha256": "990b1cbdc063005aa0eb3d3e038f03e6fe0edc59a80c14850ae9af1c474e854c",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/voxora-cloud-u30air-v2-linux-arm"
-    },
+      "format": "openwrt-rootfs",
+      "version": "2.0.12",
+      "build": 200032,
+      "bytes": 3555178,
+      "sha256": "2f048f9c85d2cb67acb225dcd0d23174f8318fe7e8c0b665a91b80faa5b8a5a6",
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Gateway-armv7.tar.gz"
+    }
+  ],
+  "aliases": {
+    "Voxora-Testflight-Gateway-arm64.tar.gz": "Voxora-Gateway-arm64.tar.gz",
+    "Voxora-Testflight-Gateway-amd64.tar.gz": "Voxora-Gateway-amd64.tar.gz",
+    "Voxora-Testflight-Gateway-armv7.tar.gz": "Voxora-Gateway-armv7.tar.gz"
+  },
+  "signed_manifest": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/Voxora-Linux-manifest.json",
+  "public_key_sha256": "ea945a4f4983bb09156f206be0720d0b4f1886d0238ea41c991e10a8c09b825e",
+  "historical_device_components": [
     {
       "name": "mu300-openwrt-voxora-mu300-r25-arm64.tar.gz",
-      "project": "Voxora device plugin (for mu300-openwrt)",
-      "variant": "device-runtime",
       "arch": "arm64",
       "format": "openwrt-rootfs",
-      "kernel": "7.3.0",
       "bytes": 12389152,
       "sha256": "aaf7d4e2c51cfe5a0a00c7f94b581d5abb0c47359f82dc3a1b9dc28e6ffd050c",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-voxora-mu300-r25-arm64.tar.gz"
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-archive-before-200032/mu300-openwrt-voxora-mu300-r25-arm64.tar.gz",
+      "status": "historical_unchanged_not_validated_in_this_release"
     },
     {
       "name": "mu300-openwrt-voxora-mu300-r25-arm64.apk",
-      "project": "Voxora device plugin (for mu300-openwrt)",
-      "variant": "device-runtime-apk",
       "arch": "aarch64_generic",
       "format": "openwrt-apk",
-      "package": "voxora-mu300",
-      "package_version": "0.1.0-r25",
-      "provides": ["luci-app-airsim"],
-      "replaces": ["luci-app-airsim"],
-      "kernel": "7.3.0",
       "bytes": 12328051,
       "sha256": "2303702c5b06ea167ceab56e92a367d6e9c44f51dee7419a709d350e81ab1287",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-voxora-mu300-r25-arm64.apk"
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-archive-before-200032/mu300-openwrt-voxora-mu300-r25-arm64.apk",
+      "status": "historical_unchanged_not_validated_in_this_release"
     },
     {
       "name": "mu300-openwrt-kernel-7.3.0-arm64.tar.gz",
-      "project": "mu300-openwrt (upstream firmware)",
-      "variant": "kernel",
       "arch": "arm64",
       "format": "mu300-kernel-bundle",
-      "kernel": "7.3.0",
-      "modules": 59,
       "bytes": 9892742,
       "sha256": "b6f5b9c3266c767812581b2e1a15676e94fdbec5ab2014471f37248893693c48",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-openwrt-kernel-7.3.0-arm64.tar.gz"
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-archive-before-200032/mu300-openwrt-kernel-7.3.0-arm64.tar.gz",
+      "status": "historical_unchanged_not_validated_in_this_release"
     },
     {
       "name": "mu300-update-7.3-capable",
-      "project": "mu300-openwrt (upstream firmware)",
-      "variant": "updater",
       "arch": "arm64",
       "format": "script",
       "bytes": 302019,
       "sha256": "cda543e8c077e92fffbea947a4662f571a5718ae9b82fba6491801674a6df12e",
-      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-gateway-download/mu300-update-7.3-capable"
+      "url": "https://raw.githubusercontent.com/2017754545/Voxora-iOS/voxora-linux-archive-before-200032/mu300-update-7.3-capable",
+      "status": "historical_unchanged_not_validated_in_this_release"
     }
-  ]
+  ],
+  "validation": {
+    "go_race_tests": 100,
+    "go_vet": true,
+    "independent_qr_matrices": 53,
+    "local_fixture_layouts": 6,
+    "physical_sim_call_tested": false
+  },
+  "installation": {
+    "automatic_start": false,
+    "automatic_hardware_takeover": false,
+    "separate_service": "voxora-testflight-gateway",
+    "settings_directory": "/etc/voxora-testflight/"
+  }
 }
