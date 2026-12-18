@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Verify all three TestFlight bundle signatures
         env:
-          VOXORA_SIGNED_ASSET_URL: ${{ secrets.VOXORA_INTERNAL_IPA_URL }}
+          VOXORA_SIGNED_ASSET_URL: ${{ secrets.VOXORA_INTERNAL_IPA_URL || secrets.AIRSIM_INTERNAL_IPA_URL }}
           VOXORA_SIGNED_SHA256: ${{ inputs.sha256 }}
           VOXORA_ENCRYPTED_SHA256: ${{ inputs.encrypted_sha256 }}
           VOXORA_CERTIFICATE_SHA256: ${{ inputs.certificate_sha256 }}
