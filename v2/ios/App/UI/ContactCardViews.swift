@@ -37,11 +37,7 @@ struct NativeContactAvatar: View {
 }
 
 struct NativeContactBackdrop: View {
-    @Environment(\.palette) private var p
-    var body: some View {
-        LinearGradient(colors: [p.tint.opacity(0.12), p.background], startPoint: .top, endPoint: .bottom)
-            .background(p.background).ignoresSafeArea()
-    }
+    var body: some View { ClearGlassBackdrop() }
 }
 
 struct NativeContactAction: View {
@@ -81,7 +77,10 @@ struct PhoneLocationLabel: View {
     @Environment(\.palette) private var p
     @Environment(\.phoneLookup) private var lookup
     var body: some View {
-        Group {
+        // Keep a concrete view alive before the first result exists. An empty
+        // Group has no appearing child to start its lookup task.
+        ZStack(alignment: .leading) {
+            Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
             if let label = PhoneLocationDirectory.label(number) ?? lookup?.label(number) {
                 Text(label).font(font).foregroundStyle(p.subtle)
                     .accessibilityIdentifier("phone.location")

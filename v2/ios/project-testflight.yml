@@ -2,8 +2,8 @@ include: [project.yml]
 settings:
   base:
     DEVELOPMENT_TEAM: HWUA93HFW5
-    MARKETING_VERSION: '2.0.12'
-    CURRENT_PROJECT_VERSION: '200169'
+    MARKETING_VERSION: '2.0.13'
+    CURRENT_PROJECT_VERSION: '200170'
     VOXORA_PUSH_ENVIRONMENT: production
     VOXORA_DISTRIBUTION: testflight
 targets:

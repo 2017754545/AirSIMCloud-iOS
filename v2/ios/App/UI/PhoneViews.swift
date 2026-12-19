@@ -39,8 +39,9 @@ struct HomeView: View {
             }.onDelete { indices in
                 let selected=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil }
                 Task { await store.deleteHistory(calls:selected) }
-            }.listRowBackground(p.card.opacity(0.82))
+            }.listRowBackground(Color.clear)
         }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("通话").accessibilityIdentifier("home.title")
             .searchable(text: $query, prompt: "搜索联系人或号码")
             .refreshable { await store.refresh() }

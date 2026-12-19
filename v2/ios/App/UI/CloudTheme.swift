@@ -11,7 +11,7 @@ enum CloudTheme: String, CaseIterable, Identifiable, Codable, Sendable {
     func resolved(for systemScheme: ColorScheme) -> CloudTheme { self == .system ? (systemScheme == .dark ? .dark : .light) : self }
     var palette: Palette {
         switch self {
-        case .light: Palette(bg: 0xf1f5ff, surface: 0xffffff, field: 0xe8effb, ink: 0x14213d, sub: 0x43546f, muted: 0x586880, accent: 0x2563d9, green: 0x247552, red: 0xc63645)
+        case .light: Palette(bg: 0xf5f7fb, surface: 0xffffff, field: 0xe8effb, ink: 0x14213d, sub: 0x43546f, muted: 0x586880, accent: 0x2563d9, green: 0x247552, red: 0xc63645)
         case .system, .dark: Palette(bg: 0x0b1426, surface: 0x19283f, field: 0x25354e, ink: 0xffffff, sub: 0xcbd6e8, muted: 0xa5b5cc, accent: 0x80b7ff, green: 0x71d6ab, red: 0xff8e99)
         }
     }
@@ -78,8 +78,8 @@ struct ClearGlassBackdrop: View {
         if reduceTransparency { p.background.ignoresSafeArea() }
         else {
             LinearGradient(colors: scheme == .dark
-                ? [Color(hex: 0x0b1426), Color(hex: 0x172940), Color(hex: 0x201d38)]
-                : [Color(hex: 0xf1f7ff), Color(hex: 0xe7efff), Color(hex: 0xf0ecff)],
+                ? [Color(hex: 0x0b1426), Color(hex: 0x0e1829), Color(hex: 0x111a2c)]
+                : [Color(hex: 0xf5f8fc), Color(hex: 0xf3f6fb), Color(hex: 0xf5f5fb)],
                 startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
         }
     }

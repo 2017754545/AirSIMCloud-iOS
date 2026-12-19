@@ -63,11 +63,7 @@ struct LoginView: View {
         .onChange(of: password) { _, _ in verification.invalidate(); totp = "" }
     }
     private var backdrop: some View {
-        LinearGradient(colors: dark ? [Color(hex: 0x091222), Color(hex: 0x15213A), Color(hex: 0x171A30)] :
-                       [Color(hex: 0xF1F7FF), Color(hex: 0xE5EDFE), Color(hex: 0xF0ECFF)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(alignment: .topLeading) {
-                Circle().fill(Color.cyan.opacity(dark ? 0.08 : 0.06)).frame(width: 340, height: 340).blur(radius: 70).offset(x: -160, y: -80)
-            }.ignoresSafeArea().accessibilityHidden(true)
+        ClearGlassBackdrop().accessibilityHidden(true)
     }
     private func brand(iconSize: CGFloat) -> some View {
         VStack(spacing: 10) {
