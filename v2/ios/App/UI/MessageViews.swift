@@ -31,7 +31,7 @@ struct MessagesView: View {
                                 .font(.subheadline).lineLimit(2).accessibilityLabel(message.body)
                         }
                     }.padding(.vertical, 6)
-                }.listRowBackground(p.card.opacity(0.82)).listRowSeparator(.hidden, edges: .top)
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden, edges: .top)
                     .accessibilityValue(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
                     .contextMenu {
                         Button("删除会话", systemImage:"trash", role:.destructive) { deletingThreads=[message];confirmDelete=true }
@@ -41,6 +41,7 @@ struct MessagesView: View {
                 deletingThreads=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil };confirmDelete=true
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("信息").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("messages.title")
             .modifier(MessageSearchToolbar(store: store, query: $query))
             .refreshable { await store.refresh() }
@@ -164,7 +165,7 @@ struct MessageThreadView: View {
                     }.buttonStyle(.plain).frame(maxWidth: 260)
                         .accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
                     PhoneLocationLabel(number: message.peer)
-                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity).background(p.card.opacity(0.82))
+                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity)
             }
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)

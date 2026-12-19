@@ -43,7 +43,12 @@ case "${VOXORA_VALIDATION_SCOPE:-navigation}" in
   appearance) TEST_SELECTION=(-only-testing:VoxoraCloudV2Tests
     -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testPrimaryPagesAcrossAppearanceModes
-    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea) ;;
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testProMaxLayoutsKeepControlsInsideSafeArea
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testSMSFullBodySheetReturnsToThreadAcrossAppearanceModes
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testConversationKeepsHistoryPositionAndFollowsLatest
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testCallMetadataRemainsReadableAcrossPalettes
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testVoicemailAndNativeContactFormsAcrossPalettes
+    -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testSecondaryAndTertiaryNavigationKeepsBackControls) ;;
   switches) TEST_SELECTION=(-only-testing:VoxoraCloudV2Tests
     -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testAppearancePickerOffersOnlyTwoPalettesAndSystem
     -only-testing:VoxoraCloudV2UITests/ThemeSmokeTests/testLoginAcrossAppearanceModes) ;;
@@ -192,7 +197,7 @@ if [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "history-swipe" ]; then
   TEST_ACTION=test-without-building
   set +e
 fi
-if [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
+if [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "security-login" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "appearance" ]; then
   xcodebuild -project v2/ios/VoxoraCloudV2.xcodeproj -scheme VoxoraCloudV2 \
     -parallel-testing-enabled NO \
     -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/ios-simulator \
@@ -245,7 +250,7 @@ if [ -d build/ThemeSmoke.xcresult ]; then
   xcrun xcresulttool export diagnostics --path build/ThemeSmoke.xcresult --output-path build/test-diagnostics || echo 'Native diagnostics remain in xcresult'
   xcrun xcresulttool get test-results summary --path build/ThemeSmoke.xcresult > build/tests-summary.json || true
 fi
-if [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "security-login" ]; then
+if [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "call-feedback" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "history" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "gateway" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "security-login" ] || [ "${VOXORA_VALIDATION_SCOPE:-navigation}" = "appearance" ]; then
   cp build/tests-summary.json build/ui-tests-summary.json
   python3 ci/merge-ios-test-summaries.py build/unit-tests-summary.json build/ui-tests-summary.json build/tests-summary.json
   if [ "$UNIT_RESULT" -ne 0 ]; then RESULT=$UNIT_RESULT; fi

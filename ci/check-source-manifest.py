@@ -23,7 +23,7 @@ if sys.argv[1:] == ["--write"]:
         "release_status": "unreleased_candidate",
         "revision_binding": "Obtain the actual commit from Git or the separately signed build approval",
         "base_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root).decode().strip(),
-        "candidate_versions": {"ios": "2.0.12 (200169)", "android": "2.0.12 (200042)", "cloud": "2.0.17 (200047)"},
+        "candidate_versions": {"ios": "2.0.13 (200170)", "android": "2.0.12 (200042)", "cloud": "2.0.19 (200049)", "linux": "2.0.15 (200035)"},
         "historical_snapshot": "docs/history/source-200159.json",
         "note": "An inventory is not evidence of manual review, compilation, signing, upload, deployment or device acceptance.",
         "file_sha256": inventory(),

@@ -483,7 +483,7 @@ struct ContactsView: View {
                 Section {
                     if store.contactPermission == .limited { Button("添加可访问的联系人") { manageAccess = true } }
                     Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-                }.listRowBackground(p.card.opacity(0.82))
+                }.listRowBackground(Color.clear)
             }
             if store.loadingContacts { ProgressView("正在读取通讯录…").listRowBackground(Color.clear) }
             if let message = store.contactMessage { Text(message).font(.footnote).foregroundStyle(p.subtle).listRowBackground(Color.clear) }
@@ -505,12 +505,13 @@ struct ContactsView: View {
                             }.padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("contact.\(contact.id)")
-                            .listRowBackground(p.card.opacity(0.82))
+                            .listRowBackground(Color.clear)
                     }
                 }.nativeSectionIndex(group.key)
             }
             if !matches.isEmpty { Text("\(store.contacts.count) 位联系人").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("联系人").searchable(text: $query, prompt: "搜索姓名或号码")
             .navigationDestination(item: $selectedContact) { ContactDetailView(store: store, contact: $0) }
             .task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }

@@ -135,7 +135,8 @@ struct CloudPage<Content: View>: View {
         ScrollView { VStack(alignment: .leading, spacing: 20) { content }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity) }
             .scrollDismissesKeyboard(.interactively)
             .font(.body)
-            .background(p.background).navigationTitle(title)
+            .background { ClearGlassBackdrop() }.navigationTitle(title)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar(.visible, for: .navigationBar)
     }
 }
@@ -155,5 +156,6 @@ struct NativeSettingsPage<Content: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
     }
 }

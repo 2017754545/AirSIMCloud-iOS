@@ -11,7 +11,7 @@ on:
         description: Native regression scope
         type: choice
         default: history
-        options: [history, history-swipe, gateway, security, security-login, call-feedback, compile]
+        options: [history, history-swipe, gateway, security, security-login, call-feedback, appearance, compile]
 permissions:
   contents: read
 concurrency:
@@ -26,7 +26,7 @@ jobs:
       VOXORA_SIMULATOR_MODEL: iPhone 16 Pro Max
       VOXORA_MINIMUM_SIMULATOR_OS: '27.0'
       VOXORA_VALIDATION_SCOPE: ${{ inputs.validation_scope || 'history' }}
-      VOXORA_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login' || inputs.validation_scope == 'call-feedback') && '0' || '1' }}
+      VOXORA_AUDIT_BASELINE: ${{ (inputs.validation_scope == 'history-swipe' || inputs.validation_scope == 'security' || inputs.validation_scope == 'security-login' || inputs.validation_scope == 'call-feedback' || inputs.validation_scope == 'appearance') && '0' || '1' }}
       CM_COMMIT: ${{ github.sha }}
       PROJECT_SPEC: ${{ inputs.project_spec || 'project-testflight.yml' }}
       APP_PRODUCT: Voxora
