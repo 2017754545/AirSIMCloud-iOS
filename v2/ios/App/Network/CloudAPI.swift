@@ -97,6 +97,7 @@ struct GatewayDTO: Decodable, Sendable, Identifiable, Hashable {
     var lastSeenAt: Double? = nil
     var status: String? = nil
     var joinExpiresAt: Double? = nil
+    var battery: GatewayBatteryDTO? = nil
     var isPending: Bool { status == "pending" }
     func hasLiveJoinClaim(at date: Date = Date()) -> Bool {
         isPending && joinExpiresAt.map { $0.isFinite && $0 > date.timeIntervalSince1970 * 1000 } == true

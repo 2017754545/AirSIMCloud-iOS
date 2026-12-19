@@ -1,6 +1,28 @@
 import XCTest
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testGatewayBatteryStatesRemainTruthfulAcrossPalettes() {
+        for theme in ["light", "dark"] {
+            let app=XCUIApplication()
+            app.launchEnvironment["VOXORA_UI_CAPTURE"]="battery-devices"
+            app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320"
+            app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="740"
+            app.launchArguments=["-cloud-v2-theme",theme];app.launch()
+            let current=app.buttons["gateway.device.xiaomi"]
+            XCTAssertTrue(current.waitForExistence(timeout:10))
+            XCTAssertTrue(current.label.contains("68%"));XCTAssertTrue(current.label.contains("充电中"))
+            XCTAssertTrue(app.buttons["gateway.device.linux"].label.contains("42%"))
+            XCTAssertTrue(app.buttons["gateway.device.unknown"].label.contains("未知"))
+            let stale=app.buttons["gateway.device.stale"]
+            XCTAssertTrue(stale.label.contains("已过期"));XCTAssertFalse(stale.label.contains("100%"))
+            XCTAssertTrue(app.buttons["gateway.device.unreported"].label.contains("未上报"))
+            let list=XCTAttachment(screenshot:app.screenshot());list.name="battery-list-compact-\(theme)";list.lifetime = .keepAlways;add(list)
+            current.tap()
+            XCTAssertTrue(app.descendants(matching:.any)["gateway.battery.xiaomi"].waitForExistence(timeout:5))
+            let detail=XCTAttachment(screenshot:app.screenshot());detail.name="battery-detail-compact-\(theme)";detail.lifetime = .keepAlways;add(detail)
+            app.terminate()
+        }
+    }
     @MainActor private func valueRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // LabeledContent exposes a title/value accessibility element on iOS 27,
         // rather than two independently addressable static text elements.
