@@ -1,4 +1,6 @@
 import XCTest
+import SwiftUI
+import UIKit
 @testable import VoxoraCloudV2
 
 @MainActor final class PhoneLocationLookupTests: XCTestCase {
@@ -20,6 +22,31 @@ import XCTest
         });lookup.bind(a)
         await lookup.load("+8613800138000");await lookup.load("13800139999")
         XCTAssertEqual(sent,["1380013"]);XCTAssertEqual(lookup.label("13800131234"),"北京 · 中国移动")
+    }
+    func testFirstVisibleLabelStartsLookupWithoutAnyCachedText() async throws {
+        let coordinator = CloudSessionCoordinator(), a = auth("tenant-first-label")
+        coordinator.usePreview(a)
+        let requested = expectation(description: "visible empty label requests its prefix")
+        var prefixes: [String] = []
+        let lookup = PhoneLocationLookup(api: CloudAPI(coordinator: coordinator), coordinator: coordinator, defaults: nil,
+            query: { prefix, credentials in
+                XCTAssertEqual(credentials.owner, a.owner)
+                prefixes.append(prefix); requested.fulfill(); return self.reply
+            })
+        lookup.bind(a)
+        XCTAssertNil(lookup.label("13800138000"))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: PhoneLocationLabel(number: "13800138000").environment(\.phoneLookup, lookup))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        host.view.layoutIfNeeded()
+        // Do not call load manually until the actual SwiftUI task has run.
+        await fulfillment(of: [requested], timeout: 3)
+        await lookup.load("13800138000")
+        XCTAssertEqual(prefixes, ["1380013"])
+        XCTAssertEqual(lookup.label("13800138000"), "北京 · 中国移动")
     }
     func testLateLookupCannotPopulateAReplacementAccount() async {
         let coordinator=CloudSessionCoordinator(),a=auth("tenant-a"),b=auth("tenant-b");coordinator.usePreview(a)

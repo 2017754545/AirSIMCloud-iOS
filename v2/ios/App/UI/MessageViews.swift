@@ -31,7 +31,7 @@ struct MessagesView: View {
                                 .font(.subheadline).lineLimit(2).accessibilityLabel(message.body)
                         }
                     }.padding(.vertical, 6)
-                }.listRowBackground(p.card.opacity(0.82)).listRowSeparator(.hidden, edges: .top)
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden, edges: .top)
                     .accessibilityValue(lineCaption(store, gateway: message.gatewayId, line: message.actualLineId))
                     .contextMenu {
                         Button("删除会话", systemImage:"trash", role:.destructive) { deletingThreads=[message];confirmDelete=true }
@@ -41,6 +41,7 @@ struct MessagesView: View {
                 deletingThreads=indices.compactMap { filtered.indices.contains($0) ? filtered[$0] : nil };confirmDelete=true
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("信息").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("messages.title")
             .modifier(MessageSearchToolbar(store: store, query: $query))
             .refreshable { await store.refresh() }
@@ -96,6 +97,7 @@ struct MessageThreadView: View {
     @State private var showingContact = false
     @State private var atLatest: Bool
     @State private var hasNewMessages = false
+    @State private var scrollingToLatest = false
     private var navigationOverlap: CGFloat { if #available(iOS 26.0, *) { 54 } else { 44 } }
     @FocusState private var composerFocused: Bool
     private var threadMessages: [SMSDTO] {
@@ -103,7 +105,7 @@ struct MessageThreadView: View {
         return values.sorted { $0.occurredAt < $1.occurredAt }
     }
     var body: some View {
-        ScrollViewReader { proxy in
+        ScrollViewReader { _ in
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(Array(threadMessages.enumerated()), id: \.element.id) { index, item in
@@ -118,32 +120,43 @@ struct MessageThreadView: View {
                     .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .scrollPosition(id: $positionedMessageID, anchor: .center)
+            .scrollPosition(id: $positionedMessageID, anchor: initialMessageID == nil ? .bottom : .center)
             .defaultScrollAnchor(initialMessageID == nil ? .bottom : .top, for: .initialOffset)
             .defaultScrollAnchor(atLatest ? .bottom : nil, for: .sizeChanges)
             .onScrollGeometryChange(for: ConversationScrollMetrics.self) { geometry in
                 ConversationScrollMetrics(contentHeight: geometry.contentSize.height, visibleBottom: geometry.visibleRect.maxY)
             } action: { previous, current in
                 // Content growth must retain the reading position observed before the new message.
-                if previous.contentHeight == current.contentHeight {
+                if current.visibleBottom >= current.contentHeight - 60 {
+                    atLatest = true; hasNewMessages = false; scrollingToLatest = false
+                } else if !scrollingToLatest && previous.contentHeight == current.contentHeight {
                     atLatest = current.visibleBottom >= current.contentHeight - 60
-                    if atLatest { hasNewMessages = false }
                 }
             }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { scrollingToLatest = false }
+            }
             .onChange(of: threadMessages.last?.id) { _, latest in
-                guard latest != nil else { return }
-                if atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
+                guard let latest else { return }
+                if atLatest {
+                    scrollingToLatest = true
+                    withAnimation { positionedMessageID = latest }
+                }
                 else { hasNewMessages = true }
             }
             .onChange(of: threadMessages.isEmpty) { _, empty in if empty { dismiss() } }
             .onChange(of: composerFocused) { _, focused in
-                if focused && atLatest { withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) } }
+                if focused && atLatest, let latest = threadMessages.last?.id {
+                    scrollingToLatest = true
+                    withAnimation { positionedMessageID = latest }
+                }
             }
             .overlay(alignment: .bottomTrailing) {
                 if hasNewMessages {
                     Button("新消息", systemImage: "arrow.down") {
-                        atLatest = true; hasNewMessages = false
-                        withAnimation { proxy.scrollTo("thread.bottom", anchor: .bottom) }
+                        guard let latest = threadMessages.last?.id else { return }
+                        atLatest = true; hasNewMessages = false; scrollingToLatest = true
+                        withAnimation { positionedMessageID = latest }
                     }.font(.subheadline.weight(.medium)).padding(12)
                         .background(p.card, in: Capsule()).padding(16)
                         .accessibilityIdentifier("thread.newMessages")
@@ -164,7 +177,7 @@ struct MessageThreadView: View {
                     }.buttonStyle(.plain).frame(maxWidth: 260)
                         .accessibilityLabel("联系人详情").accessibilityIdentifier("thread.contact")
                     PhoneLocationLabel(number: message.peer)
-                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity).background(p.card.opacity(0.82))
+                }.padding(.top, -navigationOverlap).padding(.bottom, 10).frame(maxWidth: .infinity)
             }
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)

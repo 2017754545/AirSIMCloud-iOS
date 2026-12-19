@@ -43,6 +43,19 @@ struct ScreenshotHost: View {
         let line = LineDTO(lineId: "sim-1", slotIndex: 0, displayLabel: "主卡", carrierLabel: "中国移动", displayNumber: "138 0000 0000", callCapable: true, smsCapable: true)
         let gateway = GatewayDTO(gatewayId: "xiaomi", kind: "android", online: true, capabilities: ["call", "sms"], lines: [line])
         store.gateways = [gateway]
+        if page == "battery-devices" {
+            let now = Date().timeIntervalSince1970 * 1000
+            let values: [(String, String, String, GatewayBatteryDTO?)] = [
+                ("xiaomi", "android", "演示安卓网关", .init(state: "current", percent: 68, charging: true, observedAt: now, receivedAt: now)),
+                ("linux", "u30air", "演示 Linux 网关", .init(state: "current", percent: 42, charging: false, observedAt: now, receivedAt: now)),
+                ("unknown", "android", "未知电量网关", .init(state: "unknown")),
+                ("stale", "u30air", "过期电量网关", .init(state: "stale", percent: 100)),
+                ("unreported", "android", "未上报电量网关", nil)
+            ]
+            store.gateways = values.map { id, kind, name, battery in
+                GatewayDTO(gatewayId: id, kind: kind, online: true, capabilities: [], lines: [], displayName: name, battery: battery)
+            }
+        }
         if page == "gateway-pending" || page == "gateway-pending-user" {
             store.gateways[0].online = false; store.gateways[0].status = "pending"
             store.gateways[0].joinExpiresAt = Date().timeIntervalSince1970 * 1000 + 300_000
@@ -156,7 +169,7 @@ struct ScreenshotHost: View {
             else if page == "compose" { NavigationStack { ComposeSMSView(store: store) } }
             else if page == "pairing" { QRPairingSheet(store: store) }
             else if page == "legacy-join" { JoinGatewaySheet(store: store) }
-            else if page == "devices" || page == "empty-devices" || page == "gateway-pending" || page == "gateway-pending-user" { NavigationStack { DevicesView(store: store) } }
+            else if page == "devices" || page == "battery-devices" || page == "empty-devices" || page == "gateway-pending" || page == "gateway-pending-user" { NavigationStack { DevicesView(store: store) } }
             else if page == "gateway" || page == "gateway-changing" {
                 NavigationStack {
                     GatewayDetailView(store: store, gatewayID: "xiaomi")

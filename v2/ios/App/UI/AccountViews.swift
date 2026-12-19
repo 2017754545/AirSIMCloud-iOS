@@ -149,7 +149,12 @@ struct DevicesView: View {
                 }
                 if visible.isEmpty { EmptyCloudView(title: "暂无已配置网关", message: qrMode ? "在安卓打开配对二维码，使用此 iPhone 扫码添加" : "在网关登录同一账号，获取 6 位数字加入码后在此确认", symbol: "iphone") }
                 ForEach(visible) { gateway in
-                    NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: { NativeValueRow(title: gateway.name, value: gateway.statusText) }
+                    NavigationLink { GatewayDetailView(store: store, gatewayID: gateway.id) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            NativeValueRow(title: gateway.name, value: gateway.statusText)
+                            if !gateway.isPending { GatewayBatteryIndicator(gateway: gateway) }
+                        }
+                    }
                         .accessibilityIdentifier("gateway.device.\(gateway.id)")
                 }
                 if canManage {
@@ -238,6 +243,13 @@ struct GatewayDetailView: View {
                     NativeValueRow(title: "云端状态", value: gateway.statusText)
                     NativeValueRow(title: "设备类型", value: gateway.deviceTypeName)
                     NativeValueRow(title: "最近上报", value: gateway.lastSeenAt.map { cloudDate($0) } ?? "尚未上报")
+                    if !gateway.isPending {
+                        HStack {
+                            Text("设备电量")
+                            Spacer(minLength: 12)
+                            GatewayBatteryIndicator(gateway: gateway)
+                        }
+                    }
                 }
                 if gateway.isPending && account.canManageGateways(store) {
                     Section {
@@ -483,7 +495,7 @@ struct ContactsView: View {
                 Section {
                     if store.contactPermission == .limited { Button("添加可访问的联系人") { manageAccess = true } }
                     Button("打开通讯录权限设置") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-                }.listRowBackground(p.card.opacity(0.82))
+                }.listRowBackground(Color.clear)
             }
             if store.loadingContacts { ProgressView("正在读取通讯录…").listRowBackground(Color.clear) }
             if let message = store.contactMessage { Text(message).font(.footnote).foregroundStyle(p.subtle).listRowBackground(Color.clear) }
@@ -505,12 +517,13 @@ struct ContactsView: View {
                             }.padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("contact.\(contact.id)")
-                            .listRowBackground(p.card.opacity(0.82))
+                            .listRowBackground(Color.clear)
                     }
                 }.nativeSectionIndex(group.key)
             }
             if !matches.isEmpty { Text("\(store.contacts.count) 位联系人").font(.footnote).foregroundStyle(p.subtle).frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }.listStyle(.plain).scrollContentBackground(.hidden).background { ClearGlassBackdrop() }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("联系人").searchable(text: $query, prompt: "搜索姓名或号码")
             .navigationDestination(item: $selectedContact) { ContactDetailView(store: store, contact: $0) }
             .task { if !store.previewMode && store.contactPermission != .notDetermined { await store.loadContacts() } }

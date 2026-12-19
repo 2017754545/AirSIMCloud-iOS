@@ -1,6 +1,29 @@
 import XCTest
+import UIKit
 
 final class ThemeSmokeTests: XCTestCase {
+    @MainActor func testGatewayBatteryStatesRemainTruthfulAcrossPalettes() {
+        for theme in ["light", "dark"] {
+            let app=XCUIApplication()
+            app.launchEnvironment["VOXORA_UI_CAPTURE"]="battery-devices"
+            app.launchEnvironment["VOXORA_CAPTURE_WIDTH"]="320"
+            app.launchEnvironment["VOXORA_CAPTURE_HEIGHT"]="740"
+            app.launchArguments=["-cloud-v2-theme",theme];app.launch()
+            let current=app.buttons["gateway.device.xiaomi"]
+            XCTAssertTrue(current.waitForExistence(timeout:10))
+            XCTAssertTrue(current.label.contains("68%"));XCTAssertTrue(current.label.contains("充电中"))
+            XCTAssertTrue(app.buttons["gateway.device.linux"].label.contains("42%"))
+            XCTAssertTrue(app.buttons["gateway.device.unknown"].label.contains("未知"))
+            let stale=app.buttons["gateway.device.stale"]
+            XCTAssertTrue(stale.label.contains("已过期"));XCTAssertFalse(stale.label.contains("100%"))
+            XCTAssertTrue(app.buttons["gateway.device.unreported"].label.contains("未上报"))
+            let list=XCTAttachment(screenshot:app.screenshot());list.name="battery-list-compact-\(theme)";list.lifetime = .keepAlways;add(list)
+            current.tap()
+            XCTAssertTrue(app.descendants(matching:.any)["gateway.battery.xiaomi"].waitForExistence(timeout:5))
+            let detail=XCTAttachment(screenshot:app.screenshot());detail.name="battery-detail-compact-\(theme)";detail.lifetime = .keepAlways;add(detail)
+            app.terminate()
+        }
+    }
     @MainActor private func valueRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // LabeledContent exposes a title/value accessibility element on iOS 27,
         // rather than two independently addressable static text elements.
@@ -1078,7 +1101,32 @@ final class ThemeSmokeTests: XCTestCase {
             XCTAssertTrue(app.buttons["login.submit"].isHittable)
             XCTAssertFalse(app.switches["login.rememberDevice"].exists)
             XCTAssertFalse(app.staticTexts["输入分配给你的用户名，无需填写账户前缀。"].exists)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            let capture = app.screenshot()
+            let brand = app.descendants(matching: .any)["login.brand"].firstMatch
+            XCTAssertTrue(brand.exists)
+            let image = try XCTUnwrap(capture.image.cgImage)
+            let scale = CGFloat(image.width) / app.frame.width
+            let icon = CGRect(x: brand.frame.midX - 36, y: brand.frame.minY,
+                              width: 72, height: 72).applying(CGAffineTransform(scaleX: scale, y: scale))
+            let crop = try XCTUnwrap(image.cropping(to: icon))
+            var pixels = [UInt8](repeating: 0, count: 32 * 32 * 4)
+            let counts = try pixels.withUnsafeMutableBytes { bytes -> (Int, Int) in
+                let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 32, height: 32,
+                    bitsPerComponent: 8, bytesPerRow: 32 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                context.draw(crop, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+                let rgba = bytes.bindMemory(to: UInt8.self)
+                var blue = 0, purple = 0
+                for offset in stride(from: 0, to: rgba.count, by: 4) {
+                    let red = Int(rgba[offset]), green = Int(rgba[offset + 1]), blueValue = Int(rgba[offset + 2])
+                    if blueValue > red + 30 && blueValue > 80 && green > red + 15 { blue += 1 }
+                    if red > green + 30 && blueValue > green + 50 { purple += 1 }
+                }
+                return (blue, purple)
+            }
+            XCTAssertGreaterThan(counts.0, 6, "The actual brand mark must retain blue pixels in \(theme)")
+            XCTAssertGreaterThan(counts.1, 6, "The actual brand mark must retain purple pixels in \(theme)")
+            let screenshot = XCTAttachment(screenshot: capture)
             screenshot.name = "login-\(theme)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
